@@ -16,49 +16,11 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
-
-def _text(node: ts.Node, source: str) -> str:
-    return source[node.start_byte:node.end_byte]
-
-
-def _children(node: ts.Node) -> list[ts.Node]:
-    return list(node.children)
+# Import shared utilities from base.py
+from .base import _add_node, _child_by_name, _children, _text
 
 
-def _child_by_field(node: ts.Node, field: str) -> ts.Node | None:
-    for i, c in enumerate(node.children):
-        if node.field_name_for_child(i) == field:
-            return c
-    return None
 
-
-def _add_node(
-    graph: Graph,
-    kind: NodeKind,
-    qn: str,
-    path: Path,
-    line_start: int,
-    line_end: int,
-    source: str | None = None,
-    props: dict | None = None,
-) -> NodeId:
-    existing = graph.find_by_qname(qn)
-    if existing is not None:
-        return existing
-    node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
-    if source is not None:
-        node = node.with_source_text(source)
-    default_props = {"dialect": "javascript"}
-    if props:
-        default_props.update(props)
-    if default_props:
-        for k, v in default_props.items():
-            node = node.with_property(k, v)
-    graph.add_node(node)
-    result = graph.find_by_qname(qn)
-    assert result is not None, f"Node not found after add: {qn}"
-    return result
 
 
 def _emit_call(
@@ -98,11 +60,11 @@ def _call_target_name(node: ts.Node, source: str) -> tuple[str, str | None] | No
         parts = text.split("::")
         return (parts[-1], "::".join(parts[:-1]) if len(parts) > 1 else None)
     if node.type == "member_expression":
-        prop = _child_by_field(node, "property")
+        prop = _child_by_name(node, "property")
         if prop:
             return (_text(prop, source), None)
     if node.type == "field_expression":
-        field = _child_by_field(node, "field")
+        field = _child_by_name(node, "field")
         if field:
             return (_text(field, source), None)
     return None
@@ -110,7 +72,7 @@ def _call_target_name(node: ts.Node, source: str) -> tuple[str, str | None] | No
 
 def _extract_receiver(func_node: ts.Node, source: str) -> str | None:
     if func_node.type == "member_expression":
-        obj = _child_by_field(func_node, "object")
+        obj = _child_by_name(func_node, "object")
         if obj:
             return _text(obj, source)
     if func_node.type in ("scoped_identifier", "scoped_type_identifier"):
@@ -149,7 +111,7 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
         if child.type == "export_statement":
             _walk(child, source, graph, file_qn, path, parent_id, parent_is_class, parent_is_method)
         elif child.type == "function_declaration":
-            name_node = _child_by_field(child, "name")
+            name_node = _child_by_name(child, "name")
             if not name_node:
                 continue
             name = _text(name_node, source)
@@ -161,7 +123,7 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                 props["decorators"] = decorators
             fn_id = _add_node(graph, kind, qn, path, child.start_point.row, child.end_point.row, source, props)
             graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _emit_calls_in_tree(body, graph, fn_id, source)
                 _walk(body, source, graph, file_qn, path, fn_id, False, False)
@@ -171,25 +133,25 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
             kind = NodeKind.METHOD if parent_is_class else NodeKind.FUNCTION
             fn_id = _add_node(graph, kind, qn, path, child.start_point.row, child.end_point.row, source)
             graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _emit_calls_in_tree(body, graph, fn_id, source)
                 _walk(body, source, graph, file_qn, path, fn_id, False, False)
 
         elif child.type == "function_expression":
-            name_node = _child_by_field(child, "name")
+            name_node = _child_by_name(child, "name")
             name = _text(name_node, source) if name_node else f"anonymous_{child.start_point.row}"
             qn = f"{file_qn}::{name}"
             kind = NodeKind.METHOD if parent_is_class else NodeKind.FUNCTION
             fn_id = _add_node(graph, kind, qn, path, child.start_point.row, child.end_point.row, source)
             graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _emit_calls_in_tree(body, graph, fn_id, source)
                 _walk(body, source, graph, file_qn, path, fn_id, False, False)
 
         elif child.type == "method_definition":
-            name_node = _child_by_field(child, "name")
+            name_node = _child_by_name(child, "name")
             if not name_node:
                 continue
             name = _text(name_node, source)
@@ -200,13 +162,13 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                 props["decorators"] = decorators
             fn_id = _add_node(graph, NodeKind.METHOD, qn, path, child.start_point.row, child.end_point.row, source, props)
             graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _emit_calls_in_tree(body, graph, fn_id, source)
                 _walk(body, source, graph, file_qn, path, fn_id, True, False)
 
         elif child.type == "class_declaration":
-            name_node = _child_by_field(child, "name")
+            name_node = _child_by_name(child, "name")
             if not name_node:
                 continue
             name = _text(name_node, source)
@@ -220,7 +182,7 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
             graph.add_edge(parent_id, class_id, Edge.extracted(EdgeKind.DEFINES))
 
             # Extends
-            superclass = _child_by_field(child, "superclass")
+            superclass = _child_by_name(child, "superclass")
             if superclass is None:
                 heritage = next(
                     (item for item in _children(child) if item.type == "class_heritage"),
@@ -235,17 +197,17 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                 super_id = _add_node(graph, NodeKind.CLASS, super_qn, Path(""), 0, 0)
                 graph.add_edge(class_id, super_id, Edge.extracted(EdgeKind.INHERITS))
 
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _walk(body, source, graph, file_qn, path, class_id, True, False)
 
         elif child.type == "class_expression":
-            name_node = _child_by_field(child, "name")
+            name_node = _child_by_name(child, "name")
             name = _text(name_node, source) if name_node else f"anon_class_{child.start_point.row}"
             qn = f"{file_qn}::{name}"
             class_id = _add_node(graph, NodeKind.CLASS, qn, path, child.start_point.row, child.end_point.row, source)
             graph.add_edge(parent_id, class_id, Edge.extracted(EdgeKind.DEFINES))
-            superclass = _child_by_field(child, "superclass")
+            superclass = _child_by_name(child, "superclass")
             if superclass is None:
                 heritage = next(
                     (item for item in _children(child) if item.type == "class_heritage"),
@@ -258,7 +220,7 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                 super_qn = f"type::{_text(superclass, source)}"
                 super_id = _add_node(graph, NodeKind.CLASS, super_qn, Path(""), 0, 0)
                 graph.add_edge(class_id, super_id, Edge.extracted(EdgeKind.INHERITS))
-            body = _child_by_field(child, "body")
+            body = _child_by_name(child, "body")
             if body:
                 _walk(body, source, graph, file_qn, path, class_id, True, False)
 
@@ -266,8 +228,8 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
             for declaration in _children(child):
                 if declaration.type != "variable_declarator":
                     continue
-                name_node = _child_by_field(declaration, "name")
-                value_node = _child_by_field(declaration, "value")
+                name_node = _child_by_name(declaration, "name")
+                value_node = _child_by_name(declaration, "value")
                 if (
                     name_node is None
                     or value_node is None
@@ -285,12 +247,12 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                     _text(value_node, source),
                 )
                 graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-                body = _child_by_field(value_node, "body")
+                body = _child_by_name(value_node, "body")
                 if body:
                     _emit_calls_in_tree(body, graph, fn_id, source)
 
         elif child.type == "import_statement":
-            source_node = _child_by_field(child, "source")
+            source_node = _child_by_name(child, "source")
             if source_node is None:
                 source_node = next((c for c in _children(child) if c.type == "string"), None)
             if source_node:
@@ -300,7 +262,7 @@ def _walk(node: ts.Node, source: str, graph: Graph, file_qn: str, path: Path, pa
                 graph.add_edge(parent_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
 
         elif child.type == "export_statement":
-            source_node = _child_by_field(child, "source")
+            source_node = _child_by_name(child, "source")
             if source_node:
                 src_text = _text(source_node, source).strip().strip('"').strip("'")
                 mod_qn = f"module::{src_text}"

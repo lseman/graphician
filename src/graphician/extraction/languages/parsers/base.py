@@ -19,17 +19,21 @@ _SUPPRESS_CALLS = frozenset([
 ])
 
 
-def _text(node: ts.Node | None, source: bytes | None = None) -> str:
+def _text(node: ts.Node | None, source: bytes | str | None = None) -> str:
     """Get text content of a tree-sitter node.
     
     Handles None nodes safely (returns empty string).
     Uses byte-slicing when source is provided (safer for tree-sitter 0.26+).
     Falls back to node.text when source is not provided.
+    Accepts both bytes and str for source.
     """
     if node is None:
         return ""
     if source is not None:
-        return source[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+        sliced = source[node.start_byte:node.end_byte]
+        if isinstance(sliced, bytes):
+            return sliced.decode("utf-8", errors="replace")
+        return sliced
     raw = node.text
     if raw is None:
         return ""

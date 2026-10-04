@@ -17,6 +17,9 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
+# Import shared utilities from base.py
+from .base import _text
+
 _SUPPRESS_CALLS = frozenset(["std::panic", "std::result", "std::option", "std::vec",
     "std::vec::Vec", "std::option::Option", "std::result::Result",
     "std::boxed::Box", "std::sync", "std::rc", "std::cell",
@@ -94,11 +97,7 @@ def _should_suppress_rust_call(name: str) -> bool:
     return lower in _SUPPRESS_CALLS
 
 
-def _text(node: ts.Node) -> str:
-    raw = node.text
-    if raw is None:
-        return ""
-    return raw.decode("utf-8", errors="replace")
+
 
 
 def _child_by_field(node: ts.Node, field: str) -> ts.Node | None:

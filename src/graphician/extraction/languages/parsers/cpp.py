@@ -25,46 +25,11 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
-
-def _text(node: ts.Node) -> str:
-    raw = node.text
-    if raw is None:
-        return ""
-    return raw.decode("utf-8", errors="replace")
+# Import shared utilities from base.py
+from .base import _add_node, _children, _text
 
 
-def _children(node: ts.Node) -> list[ts.Node]:
 
-    return list(node.children)
-
-
-def _add_node(
-    graph: Graph,
-    kind: NodeKind,
-    qn: str,
-    path: Path,
-    line_start: int,
-    line_end: int,
-    source: str | None = None,
-    props: dict | None = None,
-) -> NodeId:
-    existing = graph.find_by_qname(qn)
-    if existing is not None:
-        return existing
-    node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
-    if source is not None:
-        node = node.with_source_text(source)
-    default_props = {"dialect": "cpp"}
-    if props:
-        default_props.update(props)
-    if default_props:
-        for k, v in default_props.items():
-            node = node.with_property(k, v)
-    graph.add_node(node)
-    result = graph.find_by_qname(qn)
-    assert result is not None, f"Node not found after add: {qn}"
-    return result
 
 
 def _emit_calls(

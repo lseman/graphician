@@ -71,7 +71,7 @@ def cycles_json(graph, limit: int = 25) -> dict[str, Any]:
     Returns:
         Cycles with member nodes.
     """
-    from ....analysis.structure import cyclic_components
+    from ....analysis import cyclic_components
 
     components = sorted(cyclic_components(graph), key=lambda item: -len(item.nodes))
     cycles = []
@@ -109,7 +109,7 @@ def core_json(graph, limit: int = 25) -> dict[str, Any]:
     Returns:
         Core nodes with degree info.
     """
-    from ....analysis.structure import core_numbers
+    from ....analysis import core_numbers
 
     core_nodes = []
     ranked = sorted(core_numbers(graph).items(), key=lambda item: -item[1])
@@ -142,7 +142,7 @@ def articulation_json(graph, limit: int = 25) -> dict[str, Any]:
     Returns:
         Articulation points with info.
     """
-    from ....analysis.structure import find_articulation_points
+    from ....analysis import find_articulation_points
 
     raw = find_articulation_points(graph)
     points = []
@@ -304,7 +304,7 @@ def diagnostics_json(db_path: str, limit: int = 25) -> dict[str, Any]:
     store = GraphStore(db_path)
     try:
         graph = store.load_graph()
-        from ....analysis.structure import call_resolution_stats
+        from ....analysis import call_resolution_stats
 
         calls = call_resolution_stats(graph)
         warnings: list[dict[str, Any]] = []

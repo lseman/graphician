@@ -85,7 +85,7 @@ def benchmark_store(
         store.fts_search(query, 25)
         search_ms.append((timer() - started) * 1000.0)
 
-    from .structure import call_resolution_stats
+    from .utilities import call_resolution_stats
 
     calls = call_resolution_stats(graph)
     embedding_count, embedding_model = store.get_embedding_stats() or (0, None)

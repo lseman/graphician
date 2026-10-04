@@ -29,7 +29,7 @@ from ...analysis.coverage import graph_coverage
 from ...analysis.diff import graph_diff
 from ...analysis.impact import compute_impact
 from ...analysis.search import hybrid_search
-from ...analysis.structure import (
+from ...analysis import (
     find_articulation_points,
     find_counterfactual,
     find_cycles,

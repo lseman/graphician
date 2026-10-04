@@ -70,24 +70,40 @@ from .search import (
     task_aware_search,
 )
 from .semsearch import semantic_search
-from .structure import (
-    BridgeScore,
+from .export import export_graphml  # noqa: F401 -- re-exported for `graphician.analysis`
+
+# Graph algorithms (low-level)
+from .graph_algorithms import (
     Component,
     CoreNumber,
-    HubNode,
     approx_betweenness,
-    bridge_scores,
-    call_resolution_stats,
-    compute_surprise_scoring,
     core_numbers,
     cyclic_components,
-    export_graphml,
+)
+
+# Scoring (bridge + surprise)
+from .scoring import (
+    BridgeScore,
+    bridge_scores,
+    compute_surprise_scoring,
+)
+
+# Analysis tools (high-level queries)
+from .analysis_tools import (
+    HubNode,
     find_articulation_points,
     find_counterfactual,
     find_cycles,
-    find_dead_code,
     find_god_nodes,
     find_large_functions,
+    find_motifs,
+)
+
+# Utilities and wrappers
+from .utilities import (
+    call_resolution_stats,
+    find_dead_code,
+    graph_summary,
     rename_preview,
 )
 
@@ -172,6 +188,7 @@ __all__ = [
     "find_top_paths",
     "fts_ranked_search",
     "graph_coverage",
+    "graph_summary",
     # Search
     "hybrid_search",
     "is_rank_noise",

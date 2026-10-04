@@ -16,7 +16,7 @@ from typing import Any
 from .analysis.impact.engine import find_impact
 from .analysis.impact.types import ImpactQuery
 from .analysis.paths import callees_of, callers_of, max_depth_from
-from .analysis.structure import call_resolution_stats
+from .analysis.utilities import call_resolution_stats
 from .core.id import NodeId
 from .extraction.flows import compute_flows
 from .persistence.store import GraphStore

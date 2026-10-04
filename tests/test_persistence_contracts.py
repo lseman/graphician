@@ -14,10 +14,12 @@ from graphician.persistence.embeddings import ExternalEmbeddingConfig
 from graphician.persistence.fts import FTSIndex, build_fts5_query
 from graphician.persistence.store import (
     GraphStore,
-    _graph_from_payload,
-    _graph_to_payload,
     edge_identity,
     parse_confidence,
+)
+from graphician.persistence.utils import (
+    graph_from_payload as _graph_from_payload,
+    graph_to_payload as _graph_to_payload,
 )
 
 

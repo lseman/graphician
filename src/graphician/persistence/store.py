@@ -13,7 +13,6 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +30,13 @@ from .embeddings.local import (
     embedding_source_text,
     encode_embedding,
     semantic_embedding,
+)
+from .utils import (
+    confidence_class_name,
+    graph_from_payload,
+    graph_to_payload,
+    now_iso,
+    now_unix,
 )
 
 logger = logging.getLogger(__name__)
@@ -284,7 +290,7 @@ class GraphStore:
                         conf_class = (
                             edge.confidence.class_name()
                             if hasattr(edge.confidence, "class_name")
-                            else _confidence_class_name(edge.confidence)
+                            else confidence_class_name(edge.confidence)
                         )
                         conf_score = (
                             edge.confidence.score()
@@ -321,17 +327,17 @@ class GraphStore:
             # Update file hashes
             if file_hashes:
                 self._conn.execute("DELETE FROM file_state")
-                now_unix = int(_now_unix())
+                now_unix_ts = int(now_unix())
                 self._conn.executemany(
                     """INSERT OR REPLACE INTO file_state
                        (path, hash, indexed_at_unix) VALUES (?, ?, ?)""",
-                    [(path, hash_val, now_unix) for path, hash_val in file_hashes.items()],
+                    [(path, hash_val, now_unix_ts) for path, hash_val in file_hashes.items()],
                 )
 
             # Update metadata
             self._set_metadata("node_count", str(graph.node_count()))
             self._set_metadata("edge_count", str(graph.edge_count()))
-            self._set_metadata("last_updated", _now_iso())
+            self._set_metadata("last_updated", now_iso())
 
     def _native_sqlite_available(self, operation: Any) -> bool:
         """Return whether a separate native connection can address this store."""
@@ -347,14 +353,14 @@ class GraphStore:
         if save_graph_sqlite is None:
             raise RuntimeError("native graph persistence is unavailable")
         node_rows, edge_rows = self._native_graph_rows(graph)
-        now_iso = _now_iso()
+        ts_iso = now_iso()
         save_graph_sqlite(
             str(self.db_path),
             node_rows,
             edge_rows,
             list(file_hashes.items()) if file_hashes else None,
-            now_iso,
-            int(_now_unix()),
+            ts_iso,
+            int(now_unix()),
         )
 
     def _native_graph_rows(self, graph: Graph) -> tuple[list[Any], list[Any]]:
@@ -385,7 +391,7 @@ class GraphStore:
                     target.value,
                     edge.kind.value,
                     edge.confidence.score(),
-                    _confidence_class_name(edge.confidence),
+                    confidence_class_name(edge.confidence),
                     json.dumps(edge.properties),
                     edge.valid_from,
                     edge.valid_to,
@@ -520,7 +526,7 @@ class GraphStore:
                 if src_node is None or dst_node is None:
                     continue
                 confidence = edge.confidence.score()
-                conf_class = _confidence_class_name(edge.confidence)
+                conf_class = confidence_class_name(edge.confidence)
                 properties = json.dumps(edge.properties)
                 key = (
                     qname_to_db_id[src_node.qualified_name],
@@ -580,15 +586,15 @@ class GraphStore:
 
             if file_hashes is not None:
                 self._conn.execute("DELETE FROM file_state")
-                now_unix = int(_now_unix())
+                now_unix_ts = int(now_unix())
                 self._conn.executemany(
                     "INSERT INTO file_state (path, hash, indexed_at_unix) VALUES (?, ?, ?)",
-                    [(path, value, now_unix) for path, value in file_hashes.items()],
+                    [(path, value, now_unix_ts) for path, value in file_hashes.items()],
                 )
 
             self._set_metadata("node_count", str(graph.node_count()))
             self._set_metadata("edge_count", str(graph.edge_count()))
-            self._set_metadata("last_updated", _now_iso())
+            self._set_metadata("last_updated", now_iso())
 
         if embedding_model == DEFAULT_EMBEDDING_MODEL and changed_node_ids:
             self._rebuild_local_embeddings_for_ids(changed_node_ids)
@@ -607,8 +613,8 @@ class GraphStore:
             node_rows,
             edge_rows,
             list(file_hashes.items()) if file_hashes is not None else None,
-            _now_iso(),
-            int(_now_unix()),
+            now_iso(),
+            int(now_unix()),
         )
 
     def _rebuild_local_embeddings_for_ids(self, node_ids: set[int]) -> None:
@@ -704,7 +710,7 @@ class GraphStore:
         dst_db_id: int,
     ) -> None:
         """Insert an edge."""
-        conf_class = edge.confidence.class_name() if hasattr(edge.confidence, 'class_name') else _confidence_class_name(edge.confidence)
+        conf_class = edge.confidence.class_name() if hasattr(edge.confidence, 'class_name') else confidence_class_name(edge.confidence)
         conf_score = edge.confidence.score() if hasattr(edge.confidence, 'score') else 1.0
         self._conn.execute(
             """INSERT INTO edges
@@ -864,19 +870,19 @@ class GraphStore:
 
     def set_file_hash(self, path: str, hash_val: str) -> None:
         """Store a file hash for incremental update detection."""
-        now_unix = int(_now_unix())
+        now_unix_ts = int(now_unix())
         self._conn.execute(
             "INSERT OR REPLACE INTO file_state (path, hash, indexed_at_unix) VALUES (?, ?, ?)",
-            (path, hash_val, now_unix),
+            (path, hash_val, now_unix_ts),
         )
 
     def set_file_hashes(self, hashes: dict[str, str]) -> None:
         """Bulk store file hashes."""
-        now_unix = int(_now_unix())
+        now_unix_ts = int(now_unix())
         self._conn.execute("DELETE FROM file_state")
         self._conn.executemany(
             "INSERT OR REPLACE INTO file_state (path, hash, indexed_at_unix) VALUES (?, ?, ?)",
-            [(p, h, now_unix) for p, h in hashes.items()],
+            [(p, h, now_unix_ts) for p, h in hashes.items()],
         )
 
     def get_changed_files(self, current_hashes: dict[str, str]) -> tuple[list[str], list[str]]:
@@ -915,11 +921,11 @@ class GraphStore:
         if not label.strip():
             raise ValueError("snapshot label must not be empty")
         graph = self.load_graph()
-        payload = json.dumps(_graph_to_payload(graph), separators=(",", ":"))
+        payload = json.dumps(graph_to_payload(graph), separators=(",", ":"))
         with self._conn:
             self._conn.execute(
                 "INSERT OR REPLACE INTO graph_snapshots(label, created_at, payload) VALUES (?, ?, ?)",
-                (label, _now_iso(), payload),
+                (label, now_iso(), payload),
             )
 
     def list_snapshots(self) -> list[dict[str, Any]]:
@@ -934,7 +940,7 @@ class GraphStore:
         ).fetchone()
         if row is None:
             raise KeyError(f"snapshot not found: {label}")
-        return _graph_from_payload(json.loads(row["payload"]))
+        return graph_from_payload(json.loads(row["payload"]))
 
     def load_graph_at(self, revision: str) -> Graph:
         """Load a graph snapshot by commit/revision label."""
@@ -1245,7 +1251,7 @@ class GraphStore:
                 vf = edge.valid_from or valid_to
                 conf_class = edge.confidence.class_name() if hasattr(
                     edge.confidence, 'class_name'
-                ) else _confidence_class_name(edge.confidence)
+                ) else confidence_class_name(edge.confidence)
                 conf_score = edge.confidence.score() if hasattr(
                     edge.confidence, 'score'
                 ) else 1.0
@@ -1595,85 +1601,3 @@ class GraphStore:
             "SELECT id FROM nodes WHERE qualified_name = ?", (qname,)
         ).fetchone()
         return row["id"] if row else None
-
-
-def _now_iso() -> str:
-    """Get current time as ISO string."""
-    from datetime import datetime
-    return datetime.now(UTC).isoformat()
-
-
-def _now_unix() -> int:
-    """Get current time as Unix timestamp."""
-    from datetime import datetime
-    return int(datetime.now(UTC).timestamp())
-
-
-def _confidence_class_name(confidence: Confidence) -> str:
-    """Get the confidence class string for an Edge."""
-    if hasattr(confidence, 'value'):
-        return confidence.value
-    return str(confidence)
-
-
-def _graph_to_payload(graph: Graph) -> dict[str, Any]:
-    nodes = []
-    for _, node in graph.nodes():
-        nodes.append({
-            "kind": node.kind.value,
-            "name": node.name,
-            "qualified_name": node.qualified_name,
-            "source_uri": node.source_uri,
-            "line_start": node.line_start,
-            "line_end": node.line_end,
-            "properties": node.properties,
-            "source_text": node.source_text,
-            "valid_from": node.valid_from,
-            "valid_to": node.valid_to,
-        })
-    edges = []
-    for _, source, target, edge in graph.edges():
-        source_node = graph.node(source)
-        target_node = graph.node(target)
-        if source_node is None or target_node is None:
-            continue
-        edges.append({
-            "source": source_node.qualified_name,
-            "target": target_node.qualified_name,
-            "kind": edge.kind.value,
-            "confidence": edge.confidence.value,
-            "properties": edge.properties,
-            "valid_from": edge.valid_from,
-            "valid_to": edge.valid_to,
-        })
-    return {"nodes": nodes, "edges": edges}
-
-
-def _graph_from_payload(payload: dict[str, Any]) -> Graph:
-    graph = Graph()
-    for item in payload.get("nodes", []):
-        graph.add_node(Node(
-            kind=NodeKind(item["kind"]),
-            name=item["name"],
-            qualified_name=item["qualified_name"],
-            source_uri=item.get("source_uri"),
-            line_start=item.get("line_start"),
-            line_end=item.get("line_end"),
-            properties=item.get("properties", {}),
-            source_text=item.get("source_text"),
-            valid_from=item.get("valid_from"),
-            valid_to=item.get("valid_to"),
-        ))
-    for item in payload.get("edges", []):
-        source = graph.find_by_qname(item["source"])
-        target = graph.find_by_qname(item["target"])
-        if source is None or target is None:
-            continue
-        graph.add_edge(source, target, Edge(
-            kind=EdgeKind(item["kind"]),
-            confidence=Confidence(item["confidence"]),
-            properties=item.get("properties", {}),
-            valid_from=item.get("valid_from"),
-            valid_to=item.get("valid_to"),
-        ))
-    return graph

@@ -22,7 +22,7 @@ from ....analysis.communities import (
     knowledge_gaps,
 )
 from ....analysis.control_flow import analyze_all_functions, analyze_function_flow
-from ....analysis.structure import find_dead_code
+from ....analysis import find_dead_code
 from ....core.edge import EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
@@ -226,23 +226,15 @@ def _apply_guardrails(
 
 
 def _graph_summary_json(graph: Graph) -> dict[str, Any]:
-    """Generate a compact graph summary."""
-    kind_counts: dict[str, int] = {}
-    source_counts: dict[str, int] = {}
-    for _, node in graph.nodes():
-        kind = str(node.kind)
-        kind_counts[kind] = kind_counts.get(kind, 0) + 1
-        if node.source_uri:
-            source_counts[node.source_uri] = source_counts.get(node.source_uri, 0) + 1
+    """Generate a compact graph summary with source breakdown."""
+    from ....analysis.utilities import graph_summary
 
-    kinds = sorted(kind_counts.items(), key=lambda x: -x[1])
-    sources = sorted(source_counts.items(), key=lambda x: -x[1])[:5]
-
+    summary = graph_summary(graph, include_sources=True)
     return {
-        "node_count": graph.node_count(),
-        "edge_count": graph.edge_count(),
-        "kind_counts": [{"kind": k, "count": c} for k, c in kinds],
-        "top_sources": [{"source": s, "nodes": c} for s, c in sources],
+        "node_count": summary["node_count"],
+        "edge_count": summary["edge_count"],
+        "kind_counts": [{"kind": k, "count": c} for k, c in summary["kind_counts"]],
+        "top_sources": summary.get("top_sources", []),
     }
 
 
@@ -728,7 +720,7 @@ def handle_control_flow(
 
 def _status(graph: Graph) -> dict[str, Any]:
     """Status response with graph stats."""
-    from ....analysis.structure import call_resolution_stats
+    from ....analysis import call_resolution_stats
 
     calls = call_resolution_stats(graph)
 

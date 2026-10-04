@@ -10,7 +10,7 @@ from typing import Any
 from ..core.edge import EdgeKind
 from ..core.graph import Graph
 from ..core.node import Node, NodeKind
-from .structure import call_resolution_stats
+from .utilities import call_resolution_stats
 
 _SOURCE_KINDS = {
     NodeKind.MODULE,

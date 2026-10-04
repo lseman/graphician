@@ -33,7 +33,7 @@ from ...analysis.impact import compute_impact
 from ...analysis.patterns import detect_patterns
 from ...analysis.search import hybrid_search
 from ...analysis.semsearch import EmbeddingIndex
-from ...analysis.structure import (
+from ...analysis import (
     compute_surprise_scoring,
     export_graphml,
     find_articulation_points,
@@ -51,6 +51,7 @@ from ...core.id import NodeId
 from ...core.node import NodeKind
 from ...persistence.store import GraphStore
 from ..cli.response import tool_response_cached
+from . import mcp_tools
 from ..cli.response.paths import handle_paths
 
 logger = logging.getLogger(__name__)
@@ -148,44 +149,12 @@ class GraphicianMCP:
         }
 
     def _handle_tools_list(self, msg_id: Any) -> dict[str, Any]:
-        """List available tools."""
+        """List all available MCP tools (per-tool granularity)."""
         return {
             "jsonrpc": "2.0",
             "id": msg_id,
             "result": {
-                "tools": [
-                    {
-                        "name": "graphician",
-                        "description": (
-                            "Query the Graphician codebase graph. "
-                            "Operations: minimal_context, search, impact, traverse, paths, "
-                            "callers_of, callees_of, flows, affected_flows, communities, "
-                            "bridge_nodes, hub_nodes, god_nodes, cycles, articulation, "
-                            "core, gaps, surprises, diagnostics, counterfactual, motifs, "
-                            "suggested_questions, dedup, patterns, report, wiki, "
-                            "rename_preview, find_related, export_graphml, health, "
-                            "diagnostics, status, core, graph_diff, snapshot_diff, "
-                            "differential, detect_changes, risk, review_context, "
-                            "context_pack, token_savings, token_benchmark, large_functions, "
-                            "community_split, dead_code, knowledge_gaps, blast_radius, "
-                            "test_coverage, architecture, architecture_overview."
-                        ),
-                        "inputSchema": {
-                            "type": "object",
-                            "properties": {
-                                "operation": {
-                                    "type": "string",
-                                    "description": "Operation name (e.g., minimal_context, search, impact)",
-                                },
-                                "params": {
-                                    "type": "object",
-                                    "description": "Operation-specific parameters",
-                                },
-                            },
-                            "required": ["operation"],
-                        },
-                    }
-                ],
+                "tools": mcp_tools.TOOL_DEFS,
             },
         }
 
@@ -196,66 +165,72 @@ class GraphicianMCP:
     ) -> dict[str, Any]:
         """Handle a tool call.
 
-        Uses the structured response system for hint generation,
-        guardrails, and caching (in server mode).
+        Dispatches to the appropriate handler based on tool name.
+        Supports both per-tool granularity (new) and legacy 'graphician' operation.
         """
         self._ensure_initialized()
         if self.graph is None:
             return self._send_error(-32603, "Graph not loaded", msg_id)
 
-        operation = params.get("operation", "")
+        tool_name = params.get("tool_name", params.get("operation", ""))
         tool_params = params.get("params", {})
 
+        # If tool_name is an operation (legacy), also check if it maps to a named tool
+        if tool_name in mcp_tools.TOOL_MAP and "operation" in params:
+            # Legacy format: {"operation": "search", "params": {...}}
+            pass  # Use tool_name as-is, it's already the operation name
+        elif "operation" in params:
+            # Legacy graphician tool: {"operation": "search", "params": {...}}
+            # Map operation to handler directly
+            return self._handle_legacy_operation(tool_name, tool_params, msg_id)
+
         try:
-            # Use response system for operations it covers
-            response_ops = {
-                "status",
-                "search",
-                "context_pack",
-                "impact",
-                "detect_changes",
-                "risk",
-                "review_context",
-                "traverse",
-                "large_functions",
-                "bridge_nodes",
-                "cycles",
-                "core",
-                "articulation",
-                "gaps",
-                "surprises",
-                "diagnostics",
-                "counterfactual",
-                "suggested_questions",
-                "architecture_overview",
-                "architecture",
-                "god_nodes",
-                "flows",
-                "affected_flows",
-                "blast_radius",
-                "test_coverage",
-                "hub_nodes",
-                "community_split",
-                "dead_code",
-                "find_related",
-                "minimal_context",
-                "context",
-                "export_graphml",
-                "paths",
-                "rename_preview",
-                "snapshot_diff",
-                "differential",
-                "token_savings",
-                "token_benchmark",
+            result = self._dispatch_tool(tool_name, tool_params)
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(result, indent=2),
+                        }
+                    ],
+                },
             }
+        except Exception as e:
+            logger.exception("Tool execution error")
+            return self._send_error(-32603, str(e), msg_id)
 
-            if operation in response_ops:
-                # Use structured response system (with hints, guardrails, caching)
-                result = tool_response_cached(self.db_path, operation, tool_params)
-            else:
-                # Fallback to legacy operation handlers
-                result = self._execute_operation(operation, tool_params)
+    def _dispatch_tool(self, tool_name: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Dispatch a tool call to its handler."""
+        # Use response system for operations it covers
+        response_ops = {
+            "status", "search", "context_pack", "impact", "detect_changes",
+            "risk", "review_context", "traverse", "large_functions",
+            "bridge_nodes", "cycles", "core", "articulation", "gaps",
+            "surprises", "diagnostics", "counterfactual", "suggested_questions",
+            "architecture_overview", "architecture", "god_nodes", "flows",
+            "affected_flows", "blast_radius", "test_coverage", "hub_nodes",
+            "community_split", "dead_code", "find_related", "minimal_context",
+            "context", "export_graphml", "paths", "rename_preview",
+            "snapshot_diff", "differential", "token_savings", "token_benchmark",
+        }
 
+        if tool_name in response_ops:
+            return tool_response_cached(self.db_path, tool_name, params)
+        else:
+            return self._execute_operation(tool_name, params)
+
+    def _handle_legacy_operation(
+        self,
+        operation: str,
+        params: dict[str, Any],
+        msg_id: Any,
+    ) -> dict[str, Any]:
+        """Handle legacy graphician tool format (backward compat)."""
+        try:
+            result = self._execute_operation(operation, params)
             return {
                 "jsonrpc": "2.0",
                 "id": msg_id,
@@ -924,8 +899,15 @@ class GraphicianMCP:
         "4. Never request more than 3 tool calls per turn unless absolutely necessary.\n"
         "5. Prefer targeted queries (search with a specific symbol) over broad scans\n"
         "   (list_communities with full members).\n"
-        "6. When reviewing changes: detect_changes(detail_level=\"minimal\") → only\n"
-        "   expand on high-risk items.\n"
+        "6. When reviewing changes: detect_changes → only expand on high-risk items.\n"
+        "\n"
+        "## Available Tools (use specific tools, not the legacy 'graphician' tool)\n"
+        "- Search: search_graph, get_code_snippet, get_file_outline\n"
+        "- Trace: trace_path, callers_of, callees_of, paths_between, traverse_graph\n"
+        "- Analyze: impact_analysis, counterfactual, motifs, patterns, dedup\n"
+        "- Architecture: architecture_overview, communities, god_nodes, bridge_nodes, hub_nodes\n"
+        "- Health: status, diagnostics, gaps, knowledge_gaps, dead_code, test_coverage\n"
+        "- Context: context_pack, find_related, suggested_questions\n"
     )
 
     def _handle_prompts_list(self, msg_id: Any) -> dict[str, Any]:

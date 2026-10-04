@@ -19,15 +19,21 @@ _SUPPRESS_CALLS = frozenset([
 ])
 
 
-def _text(node: ts.Node | None, source: bytes) -> str:
+def _text(node: ts.Node | None, source: bytes | None = None) -> str:
     """Get text content of a tree-sitter node.
     
     Handles None nodes safely (returns empty string).
-    Uses byte-slicing which is safer than node.text for tree-sitter 0.26+.
+    Uses byte-slicing when source is provided (safer for tree-sitter 0.26+).
+    Falls back to node.text when source is not provided.
     """
     if node is None:
         return ""
-    return source[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+    if source is not None:
+        return source[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+    raw = node.text
+    if raw is None:
+        return ""
+    return raw.decode("utf-8", errors="replace")
 
 
 def _children(node: ts.Node) -> list[ts.Node]:
@@ -91,15 +97,15 @@ def _add_node(
     source: str | bytes | None = None,
     props: dict | None = None,
     dialect: str | None = None,
-) -> int:
-    """Add a node and return its index. Returns -1 if already exists.
+) -> NodeId:
+    """Add a node and return its NodeId.
     
     Args:
         dialect: Optional language dialect property (e.g., "python", "java").
     """
     existing = graph.find_by_qname(qn)
     if existing is not None:
-        return existing.value
+        return existing
     node = Node.new(kind, qn)
     uri = str(path)
     node = node.with_source(uri, line_start + 1, line_end + 1)  # Convert to 1-based
@@ -115,7 +121,7 @@ def _add_node(
     graph.add_node(node)
     result = graph.find_by_qname(qn)
     assert result is not None, f"Node not found after add: {qn}"
-    return result.value
+    return result
 
 
 def _scoped_qname(file_qn: str, scope: list[str], name: str) -> str:

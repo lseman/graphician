@@ -12,35 +12,15 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
-
-def _text(node: ts.Node | None, source: bytes) -> str:
-    """Decode a node's source text via byte-slicing rather than node.text.
-
-    node.text has triggered intermittent use-after-free segfaults in the
-    tree-sitter 0.26 Python binding on complex trees; slicing the source
-    buffer we already hold is equivalent and safe.
-    """
-    if node is None:
-        return ""
-    return source[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
-
-
-def _extract_decorators(node: ts.Node, source: bytes) -> list[str]:
-    decorators = []
-    for child in node.children:
-        if child.type == "decorated":
-            for c in child.children:
-                if c.type == "decorator":
-                    for cc in c.children:
-                        if cc.type != "@":
-                            text = _text(cc, source).strip()
-                            if text:
-                                decorators.append(text)
-    return decorators if decorators else []
-
-
-def _is_test_name(name: str) -> bool:
-    return name.startswith("test_") or name.endswith("_test")
+# Import shared utilities from base.py
+from .base import (
+    _add_node,
+    _children,
+    _emit_calls,
+    _extract_decorators,
+    _is_test_name,
+    _text,
+)
 
 
 # Protocol/ABC base classes that make a class a trait

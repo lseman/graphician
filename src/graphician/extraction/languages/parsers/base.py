@@ -19,8 +19,14 @@ _SUPPRESS_CALLS = frozenset([
 ])
 
 
-def _text(node: ts.Node, source: bytes) -> str:
-    """Get text content of a tree-sitter node."""
+def _text(node: ts.Node | None, source: bytes) -> str:
+    """Get text content of a tree-sitter node.
+    
+    Handles None nodes safely (returns empty string).
+    Uses byte-slicing which is safer than node.text for tree-sitter 0.26+.
+    """
+    if node is None:
+        return ""
     return source[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
 
 
@@ -82,18 +88,27 @@ def _add_node(
     path: Path,
     line_start: int,
     line_end: int,
-    source: bytes | None = None,
+    source: str | bytes | None = None,
     props: dict | None = None,
+    dialect: str | None = None,
 ) -> int:
-    """Add a node and return its index. Returns -1 if already exists."""
+    """Add a node and return its index. Returns -1 if already exists.
+    
+    Args:
+        dialect: Optional language dialect property (e.g., "python", "java").
+    """
     existing = graph.find_by_qname(qn)
     if existing is not None:
         return existing.value
     node = Node.new(kind, qn)
     uri = str(path)
-    node = node.with_source(uri, line_start, line_end)
+    node = node.with_source(uri, line_start + 1, line_end + 1)  # Convert to 1-based
     if source is not None:
-        node = node.with_source_text(source.decode("utf-8", errors="replace"))
+        if isinstance(source, bytes):
+            source = source.decode("utf-8", errors="replace")
+        node = node.with_source_text(source)
+    if dialect:
+        props = {**(props or {}), "dialect": dialect}
     if props:
         for k, v in props.items():
             node = node.with_property(k, v)

@@ -1,0 +1,12 @@
+# Include provider plugin directories
+recursive-include .claude-plugin *
+recursive-include .codex-plugin *
+recursive-include skills *
+recursive-include scripts *
+
+# Include documentation
+global-exclude __pycache__
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude .DS_Store
+global-exclude *.egg-info

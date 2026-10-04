@@ -30,8 +30,14 @@ Source code is parsed by tree-sitter into an AST, assembled into a property grap
 
 ## Installation
 
+### pip / pipx (Recommended)
+
 ```bash
+# Install via pip
 pip install graphician
+
+# Or install via pipx for a standalone, isolated CLI
+pipx install graphician
 ```
 
 ### Optional extras
@@ -44,7 +50,51 @@ pip install graphician
 
 ```bash
 pip install graphician[embeddings,jedi,dev]
+pipx install "graphician[embeddings,jedi]"
 ```
+
+### Provider Integrations
+
+Graphician includes pre-configured plugin directories for major AI coding assistants:
+
+| Provider | Plugin Directory | Setup |
+|----------|-----------------|-------|
+| **Claude Code** | `.claude-plugin/` | Auto-discovers when installed globally |
+| **Codex CLI** | `.codex-plugin/` | Configure via `.codex/mcp.json` |
+| **Pi (Agent)** | `skills/` | Add to your AGENTS.md |
+| **Cursor / VS Code** | Via `graphician install --mcp` | Auto-generates MCP configs |
+
+#### Quick Setup
+
+```bash
+# 1. Install graphician
+pipx install graphician
+
+# 2. Build your first graph
+g graphician build /path/to/your/project
+
+# 3. Install MCP configs for a repository (auto-detects Pi/Claude/Cursor/VS Code)
+graphician install --mcp --agents --repo /path/to/your/project
+```
+
+#### Pi Integration
+
+Add this to your `AGENTS.md`:
+
+```markdown
+# Graphician Agent Instructions
+
+- Start exploration with `graphician tool minimal_context --target "..."`
+- Use `impact`, `traverse`, and `review_context` for bounded context
+- Use `graphician gaps, bridge_nodes, large_functions` to find risky areas
+- Fall back to direct file reads only after Graphician identifies relevant symbols
+```
+
+#### Claude Code Integration
+
+1. Install graphician globally: `pip install graphician`
+2. Set the database path: `export GRAPHICIAN_DB_PATH=~/graphician/default.db`
+3. Claude Code will auto-discover the `.claude-plugin/plugin.json` configuration
 
 ## Quick Start
 

@@ -23,6 +23,12 @@ dependencies = [
 [project.scripts]
 graphician = "graphician.interfaces.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/lseman/graphician"
+Documentation = "https://github.com/lseman/graphician#readme"
+Repository = "https://github.com/lseman/graphician"
+Issues = "https://github.com/lseman/graphician/issues"
+
 [project.optional-dependencies]
 # The abi3 extension is bundled in platform wheels. Keep the extra as a
 # compatibility marker for existing ``graphician[native]`` install commands.
@@ -90,3 +96,6 @@ manifest-path = "graphician-native/Cargo.toml"
 python-source = "src"
 module-name = "graphician._extract.graphician_native"
 bindings = "pyo3"
+
+[project.entry-points."pipx.run"]
+graphician-postinstall = "scripts.postinstall:main"

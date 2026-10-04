@@ -1,0 +1,29 @@
+{
+  "name": "graphician",
+  "version": "0.1.1",
+  "description": "Local-first code graph for navigating, reviewing, and reasoning about a codebase. Exposes 40+ operations for structural analysis via MCP tools.",
+  "author": {
+    "name": "Logician",
+    "url": "https://github.com/lseman/graphician"
+  },
+  "homepage": "https://github.com/lseman/graphician#readme",
+  "repository": "https://github.com/lseman/graphician",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "code-graph",
+    "codebase-navigation",
+    "structural-analysis",
+    "call-graph",
+    "impact-analysis",
+    "semantic-search"
+  ],
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "graphician",
+    "shortDescription": "Local-first code graph for codebase navigation and structural analysis",
+    "developerName": "Logician",
+    "category": "Productivity"
+  }
+}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from graphician.analysis.structure import call_resolution_stats
+from graphician.analysis import call_resolution_stats
 from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.node import Node, NodeKind

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from graphician.analysis.structure import (
+from graphician.analysis import (
     approx_betweenness,
     bridge_scores,
     call_resolution_stats,

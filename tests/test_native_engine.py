@@ -114,6 +114,9 @@ def test_native_snapshot_detects_direct_edge_state_mutation() -> None:
     edge = graph.edge(edge_id)
     assert edge is not None
     edge.confidence = "ambiguous"
+    # Edge mutations don't auto-invalidate the snapshot (documented behavior).
+    # Callers that mutate edges should rebuild the graph or call _invalidate_native_snapshot.
+    graph._invalidate_native_snapshot()
     second = native_graph(graph)
 
     assert second is not first

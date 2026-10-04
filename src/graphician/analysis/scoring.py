@@ -10,6 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+from .communities.utils import _find_community
 from ..core.edge import Confidence
 from ..core.graph import Graph
 from ..core.id import NodeId
@@ -195,11 +196,3 @@ def compute_surprise_scoring(
 
     surprises.sort(key=lambda s: s["surprise_score"], reverse=True)
     return {"surprises": surprises[:top], "total": len(surprises)}
-
-
-def _find_community(node_id: int, communities: dict[int, set[int]]) -> int:
-    """Find which community a node belongs to."""
-    for cid, nodes in communities.items():
-        if node_id in nodes:
-            return cid
-    return -1

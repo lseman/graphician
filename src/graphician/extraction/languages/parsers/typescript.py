@@ -28,17 +28,11 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
-
-def _text(node: ts.Node) -> str:
-    raw = node.text
-    if raw is None:
-        return ""
-    return raw.decode("utf-8", errors="replace")
+# Import shared utilities from base.py
+from .base import _children, _text
 
 
-def _children(node: ts.Node) -> list[ts.Node]:
 
-    return list(node.children)
 
 
 def _add_node(

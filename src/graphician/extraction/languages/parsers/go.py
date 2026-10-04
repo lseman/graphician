@@ -18,6 +18,9 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
+# Import shared utilities from base.py
+from .base import _text
+
 # Names suppressed at call-resolution time
 _SUPPRESS_CALLS = frozenset([
     # Go std / common API
@@ -79,13 +82,6 @@ def should_suppress(name: str) -> bool:
     if lower in _GO_BUILTIN_CALLS:
         return True
     return lower in _GENERIC_NAMES
-
-
-def _text(node: ts.Node) -> str:
-    raw = node.text
-    if raw is None:
-        return ""
-    return raw.decode("utf-8", errors="replace")
 
 
 def _add_node(

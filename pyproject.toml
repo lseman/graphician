@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 graphician = "graphician.interfaces.cli:main"
+graphician-postinstall = "graphician.interfaces.cli.postinstall:main"
 
 [project.urls]
 Homepage = "https://github.com/lseman/graphician"
@@ -96,6 +97,3 @@ manifest-path = "graphician-native/Cargo.toml"
 python-source = "src"
 module-name = "graphician._extract.graphician_native"
 bindings = "pyo3"
-
-[project.entry-points."pipx.run"]
-graphician-postinstall = "scripts.postinstall:main"

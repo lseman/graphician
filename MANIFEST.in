@@ -2,7 +2,6 @@
 recursive-include .claude-plugin *
 recursive-include .codex-plugin *
 recursive-include skills *
-recursive-include scripts *
 
 # Include documentation
 global-exclude __pycache__

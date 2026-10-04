@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "graphician": {
+      "command": "/home/seman/.local/share/pipx/venvs/graphician/bin/python",
+      "args": [
+        "-m",
+        "graphician",
+        "--db",
+        "/home/seman/logician/ecosystem/graphician/graphician.db",
+        "mcp-server"
+      ],
+      "env": {}
+    }
+  }
+}

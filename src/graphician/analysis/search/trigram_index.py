@@ -16,6 +16,7 @@ import math
 from typing import Any
 
 from ...core.graph import Graph
+from ...core.id import NodeId
 from ...core.node import Node
 from .fuzzy import _fuzzy_score
 from .vocabulary import (
@@ -134,7 +135,7 @@ def _trigram_candidates(
     needles: list[str],
     *,
     guard_frac: float = 0.10,
-) -> list[str] | None:
+) -> list[NodeId] | None:
     """Node IDs whose searchable text could contain any needle as a substring.
 
     Uses trigram intersection to find a candidate set that is a superset of
@@ -211,28 +212,22 @@ def _compute_idf(graph: Graph, terms: list[str]) -> dict[str, float]:
 
     Cached on the graph object alongside the trigram index.
     """
-    cache_key = "_idf_cache"
-    cache = getattr(graph, cache_key, None)
-    if cache is not None:
-        return {t: cache.get(t, math.log(1 + graph.node_count())) for t in terms}
-
-    n = graph.node_count()
-    # Count document frequency for each term across the whole graph
-    term_set = set(terms)
-    df: dict[str, int] = {t: 0 for t in term_set}
-
-    for _, node in graph.nodes():
-        norm_label = node.normalized_name or node.name.lower()
-        source = (node.source_uri or "").lower()
-        for t in term_set:
-            if t in norm_label or t in source:
-                df[t] += 1
-
-    idf = {t: math.log(1 + n / max(df.get(t, 1), 1)) for t in terms}
-    # Cache for this graph
+    cache = getattr(graph, "_idf_cache", None)
     if cache is None:
-        setattr(graph, cache_key, idf)
-    return idf
+        cache = {}
+        graph.__dict__["_idf_cache"] = cache
+    missing = set(terms) - cache.keys()
+    if missing:
+        n = graph.node_count()
+        df = dict.fromkeys(missing, 0)
+        for _, node in graph.nodes():
+            label = node.normalized_name or node.name.lower()
+            source = (node.source_uri or "").lower()
+            for term in missing:
+                if term in label or term in source:
+                    df[term] += 1
+        cache.update({term: math.log(1 + n / max(count, 1)) for term, count in df.items()})
+    return {term: cache[term] for term in terms}
 
 
 def _score_tiered(
@@ -242,7 +237,8 @@ def _score_tiered(
     limit: int = 20,
     fuzzy_on_candidates: bool = True,
     _min_score: float = 0.3,
-) -> list[tuple[float, str]]:
+    prefer_definitions: bool = False,
+) -> list[tuple[float, NodeId]]:
     """Tiered scoring with trigram prefilter.
 
     This is the core search engine: a single-pass scorer that:
@@ -289,9 +285,11 @@ def _score_tiered(
         else graph.nodes()
     )
 
-    scored: list[tuple[float, str]] = []
+    scored: list[tuple[float, NodeId]] = []
 
     for nid, node in nodes_iter:
+        if node is None:
+            continue
         score = 0.0
         matched = 0
 
@@ -352,7 +350,8 @@ def _score_tiered(
     if fuzzy_on_candidates and scored:
         # Sort by tiered score first, apply fuzzy as tiebreaker to top N
         scored.sort(key=lambda s: -s[0])
-        top_n = min(limit * 3, len(scored))
+        # Candidate oversampling must not multiply the quadratic fuzzy work.
+        top_n = min(limit * 3, 60, len(scored))
         # Build a lookup: nid -> (score, position)
         nid_to_idx: dict[str, int] = {str(nid): i for i, (_, nid) in enumerate(scored)}
         top_ids = [nid for _, nid in scored[:top_n]]
@@ -370,11 +369,16 @@ def _score_tiered(
                 # Apply a small boost (fuzzy confidence adds confidence)
                 scored[pos] = (current_score * (1.0 + fuzzy_score_val * 0.05), nid)
 
-    # Final sort: score desc, then shorter label first, then nid asc
-    scored.sort(key=lambda s: (
-        -s[0],
-        len(graph.node(s[1]).name),
-        str(s[1]),
-    ))
+    # Apply definition preference before truncation, so synthetic exact names
+    # cannot crowd source-backed candidates out of the retrieval pool.
+    def sort_key(item: tuple[float, NodeId]) -> tuple[int, float, int, int]:
+        score, nid = item
+        node = graph.node(nid)
+        assert node is not None
+        preferred = (prefer_definitions and bool(node.source_uri)
+                     and node.source_uri != "." and node.kind.value != "variable")
+        return (-int(preferred), -score, len(node.name), nid.value)
+
+    scored.sort(key=sort_key)
 
     return scored[:limit]

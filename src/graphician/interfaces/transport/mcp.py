@@ -20,6 +20,18 @@ import sys
 from collections import deque
 from typing import Any
 
+from ...analysis import (
+    compute_surprise_scoring,
+    export_graphml,
+    find_articulation_points,
+    find_counterfactual,
+    find_cycles,
+    find_dead_code,
+    find_god_nodes,
+    find_large_functions,
+    find_motifs,
+    rename_preview,
+)
 from ...analysis.changes import compute_risk, compute_test_coverage, detect_changes
 from ...analysis.communities import (
     detect_communities,
@@ -33,26 +45,14 @@ from ...analysis.impact import compute_impact
 from ...analysis.patterns import detect_patterns
 from ...analysis.search import hybrid_search
 from ...analysis.semsearch import EmbeddingIndex
-from ...analysis import (
-    compute_surprise_scoring,
-    export_graphml,
-    find_articulation_points,
-    find_counterfactual,
-    find_cycles,
-    find_dead_code,
-    find_god_nodes,
-    find_large_functions,
-    find_motifs,
-    rename_preview,
-)
 from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import NodeKind
 from ...persistence.store import GraphStore
 from ..cli.response import tool_response_cached
-from . import mcp_tools
 from ..cli.response.paths import handle_paths
+from . import mcp_tools
 
 logger = logging.getLogger(__name__)
 
@@ -263,6 +263,7 @@ class GraphicianMCP:
                     graph,
                     params.get("query", ""),
                     limit=params.get("limit", 20),
+                    store=self.store,
                 )
             case "impact":
                 return compute_impact(

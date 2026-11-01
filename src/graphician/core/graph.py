@@ -43,6 +43,8 @@ class Graph:
 
     def _invalidate_native_snapshot(self) -> None:
         """Invalidate the optional native analysis snapshot."""
+        self.__dict__.pop("_trigram_index", None)
+        self.__dict__.pop("_idf_cache", None)
         self._native_revision += 1
         self._native_snapshot = None
         self._native_snapshot_key = None
@@ -63,6 +65,7 @@ class Graph:
         if qn in self._by_qname:
             idx = self._by_qname[qn]
             existing = self._nodes[idx]
+            self._invalidate_native_snapshot()
             # Merge: keep AST source info from existing, fill gaps from new
             if existing.source_uri is None:
                 existing.source_uri = node.source_uri
@@ -134,6 +137,9 @@ class Graph:
         node = self._nodes[idx]
         node.qualified_name = new_qn
         node.name = new_name
+        node.normalized_name = _normalize_identifier(new_name)
+        node.normalized_qname = _normalize_identifier(new_qn)
+        self._invalidate_native_snapshot()
         self._by_qname[new_qn] = idx
         return id
 

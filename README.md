@@ -22,7 +22,7 @@ Source code is parsed by tree-sitter into an AST, assembled into a property grap
 - **Code graph** — nodes for functions, classes, modules, calls, imports, data flows, and more
 - **Structural analysis** — call graphs, data flows, communities, centrality, cycles, bridges, dead code
 - **Change analysis** — git-aware diff detection, risk scoring, affected flows, test coverage gaps
-- **Semantic search** — BM25 + embedding-based search with reciprocal rank fusion
+- **Hybrid search** — identifier/trigram retrieval + SQLite FTS5 BM25 with reciprocal rank fusion; source-backed definitions rank ahead of synthetic variables
 - **Embeddings** — local sentence-transformers or external API backends
 - **Pattern detection** — framework-level patterns (React, Spring DI, SQLAlchemy, FastAPI, etc.)
 - **CLI & tool interface** — structured JSON commands for scripting and agent integration
@@ -116,7 +116,7 @@ graphician god-nodes --top 10
 ### Search and analyze
 
 ```bash
-# Semantic search
+# Hybrid search
 graphician search "authentication" --detail standard
 
 # Impact analysis
@@ -214,7 +214,22 @@ Node kinds: 13983 variable, 1360 function, 1090 flow, 752 method, 319 class, 293
 Edge kinds: 14759 data_flow, 11620 member_of, 6849 calls, 2367 defines, 2099 tested_by, 1092 imports, 1090 entry_of
 ```
 
+## Bounded agent context
+
+`minimal_context` accepts `limit` (default 50 nodes), `max_edges` (default 200),
+and `token_budget` (default 4000). Edges connect returned nodes only. Responses
+include `truncated` and `truncation_reasons`. The token budget estimates serialized
+node and edge records from JSON bytes / 4; response metadata is additional.
+For repeated queries, use `graphician worker` or the MCP server to reuse the
+in-process graph and search indexes.
+
 ## Benchmarks
+
+Search evaluation uses the same hybrid retrieval function as the CLI and agent
+tools. Build-performance results report the first search separately as
+`search_cold_ms`; `search_p50_ms` and `search_p95_ms` measure subsequent warm
+queries. Embedding generation remains available separately; default hybrid
+search does not query embedding vectors.
 
 Native (Rust/PyO3) vs. pure-Python implementations, measured on this repository:
 

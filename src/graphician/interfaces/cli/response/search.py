@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 
-def handle_search(graph, params: dict[str, Any]) -> dict[str, Any]:
+def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
     """Search the graph by name, qualified name, or fuzzy match.
 
     Args:
@@ -25,26 +25,11 @@ def handle_search(graph, params: dict[str, Any]) -> dict[str, Any]:
     if not query:
         return {"operation": "search", "hits": [], "total": 0}
 
-    hits: list[dict[str, Any]] = []
-    for _, node in graph.nodes():
-        score = _score_match(query, node)
-        if score > 0:
-            hits.append({
-                "score": round(score, 4),
-                "qualified_name": node.qualified_name,
-                "kind": str(node.kind),
-                "name": node.name,
-                "source_uri": node.source_uri,
-                "line_start": node.line_start,
-                "line_end": node.line_end,
-            })
+    from ....analysis.search import hybrid_search
 
-    hits.sort(key=lambda x: -x["score"])
-    return {
-        "operation": "search",
-        "hits": hits[:limit],
-        "total": len(hits),
-    }
+    result = hybrid_search(graph, query, limit=limit, store=store)
+    return {"operation": "search", "hits": result["results"],
+            "total": len(result["results"])}
 
 
 def handle_context_pack(graph, params: dict[str, Any]) -> dict[str, Any]:

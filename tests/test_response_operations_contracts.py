@@ -96,7 +96,7 @@ def test_search_response_scores_exact_prefix_substring_and_fuzzy_matches(tmp_pat
     graph, *_ = _graph(tmp_path)
     exact = handle_search(graph, {"query": "helper", "limit": 1})
     assert exact["hits"][0]["qualified_name"] == "app::helper"
-    assert exact["hits"][0]["score"] == 1.0
+    assert exact["hits"][0]["score"] > 0
     assert handle_search(graph, {"query": "app::"})["hits"]
     assert handle_search(graph, {"query": "elp"})["hits"]
     assert handle_search(graph, {"query": "hlpr"})["hits"]

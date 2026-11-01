@@ -19,6 +19,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ...analysis import (
+    find_articulation_points,
+    find_counterfactual,
+    find_cycles,
+    find_dead_code,
+    find_god_nodes,
+    find_large_functions,
+    find_motifs,
+)
 from ...analysis.changes import compute_risk, compute_test_coverage, detect_changes
 from ...analysis.communities import (
     detect_communities,
@@ -29,15 +38,6 @@ from ...analysis.coverage import graph_coverage
 from ...analysis.diff import graph_diff
 from ...analysis.impact import compute_impact
 from ...analysis.search import hybrid_search
-from ...analysis import (
-    find_articulation_points,
-    find_counterfactual,
-    find_cycles,
-    find_dead_code,
-    find_god_nodes,
-    find_large_functions,
-    find_motifs,
-)
 from ...core.graph import Graph
 from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
 from ...extraction.jedi import enrich_jedi_calls
@@ -717,6 +717,7 @@ def cmd_search(args: argparse.Namespace) -> None:
         args.query,
         intent=args.intent,
         limit=args.limit,
+        store=store,
     )
 
     print(json.dumps(result, indent=2))

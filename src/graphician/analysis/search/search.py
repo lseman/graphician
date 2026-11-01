@@ -9,13 +9,16 @@ See trigram_index.py for the core engine.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...core.graph import Graph
 from ...core.node import NodeKind
 from .trigram_index import _score_tiered
 from .types import SearchHit, SearchIntent
 from .vocabulary import _normalize_identifier, _tokenize
+
+if TYPE_CHECKING:
+    from ...persistence.store import GraphStore
 
 
 def ranked_search(
@@ -93,7 +96,7 @@ def search_by_name(
     scored = _score_tiered(
         graph, name, limit=limit, fuzzy_on_candidates=False,
     )
-    hits: list[SearchHit] = []
+    hits = []
     for rank, (score, nid) in enumerate(scored, start=1):
         node = graph.node(nid)
         if node is None:
@@ -122,11 +125,14 @@ def task_aware_search(
     The core matching is fast (trigram candidates only), and intent boosts
     are applied post-scoring.
     """
+    if limit <= 0 or not query.strip():
+        return []
+
     if intent is None:
         intent = SearchIntent.classify(query)
 
     # Core tiered scoring (trigram-based)
-    scored = _score_tiered(graph, query, limit=limit)
+    scored = _score_tiered(graph, query, limit=max(limit * 3, 50), prefer_definitions=True)
 
     hits: list[SearchHit] = []
     for rank, (base_score, nid) in enumerate(scored, start=1):
@@ -162,7 +168,11 @@ def task_aware_search(
                 reasons=reasons,
             ))
 
-    hits.sort(key=lambda h: h.score, reverse=True)
+    hits.sort(key=lambda h: (
+        bool(h.node.source_uri) and h.node.source_uri != "."
+        and h.node.kind is not NodeKind.VARIABLE,
+        h.score,
+    ), reverse=True)
     return hits[:limit]
 
 
@@ -171,6 +181,8 @@ def hybrid_search(
     query: str,
     intent: SearchIntent | str | None = None,
     limit: int = 20,
+    *,
+    store: GraphStore | None = None,
 ) -> dict[str, Any]:
     """Compatibility search API used by the CLI, MCP, and context packs.
 
@@ -184,7 +196,43 @@ def hybrid_search(
         except ValueError:
             intent = None
     resolved_intent = intent or SearchIntent.classify(query)
-    hits = task_aware_search(graph, query, limit=limit, intent=resolved_intent)
+    candidate_limit = max(limit * 3, 50) if limit > 0 else 0
+    hits = task_aware_search(graph, query, limit=candidate_limit, intent=resolved_intent)
+    if store is not None and limit > 0 and query.strip():
+        # Reciprocal rank fusion avoids comparing unrelated lexical scores.
+        by_qname = {hit.node.qualified_name: hit for hit in hits}
+        fused = {hit.node.qualified_name: 1 / (60 + rank)
+                 for rank, hit in enumerate(hits, 1)}
+        for rank, (qname, _score) in enumerate(store.fts_search(query, candidate_limit), 1):
+            nid = graph.find_by_qname(qname)
+            node = graph.node(nid) if nid is not None else None
+            if node is None or nid is None:
+                continue
+            fused[qname] = fused.get(qname, 0.0) + 1 / (60 + rank)
+            if qname not in by_qname:
+                by_qname[qname] = SearchHit(id=nid, node=node, score=0.0, rank=rank)
+            by_qname[qname].reasons.append("bm25_match")
+        hits = list(by_qname.values())
+        for hit in hits:
+            hit.score = fused[hit.node.qualified_name]
+        hits.sort(key=lambda hit: (
+            hit.node.qualified_name == query,
+            bool(hit.node.source_uri) and hit.node.source_uri != "."
+            and hit.node.kind is not NodeKind.VARIABLE,
+            hit.score,
+        ), reverse=True)
+    if not hits and query.strip() and limit > 0:
+        # Identifier abbreviations such as "hlpr" retain subsequence lookup.
+        needle = query.strip().lower()
+        for nid, node in graph.nodes():
+            characters = iter(node.qualified_name.lower())
+            if all(character in characters for character in needle):
+                hits.append(SearchHit(id=nid, node=node, score=0.4,
+                                      reasons=["subsequence_match"]))
+        hits.sort(key=lambda hit: (
+            not bool(hit.node.source_uri), len(hit.node.qualified_name), hit.node.qualified_name,
+        ))
+    hits = hits[:max(0, limit)]
     return {
         "query": query,
         "intent": resolved_intent.value,

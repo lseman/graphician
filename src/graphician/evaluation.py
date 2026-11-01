@@ -16,7 +16,9 @@ from typing import Any
 from .analysis.impact.engine import find_impact
 from .analysis.impact.types import ImpactQuery
 from .analysis.paths import callees_of, callers_of, max_depth_from
+from .analysis.search import hybrid_search
 from .analysis.utilities import call_resolution_stats
+from .core.graph import Graph
 from .core.id import NodeId
 from .extraction.flows import compute_flows
 from .persistence.store import GraphStore
@@ -105,8 +107,10 @@ def _repo_root(config: dict[str, Any]) -> Path:
     return current if current.name == config["name"] else Path(config["name"])
 
 
-def _search(store: GraphStore, query: str, limit: int) -> list[str]:
-    return [qualified_name for qualified_name, _score in store.fts_search(query, limit)]
+def _search(store: GraphStore, query: str, limit: int, graph: Graph | None = None) -> list[str]:
+    result = hybrid_search(graph if graph is not None else store.load_graph(), query,
+                           limit=limit, store=store)
+    return [hit["qualified_name"] for hit in result["results"]]
 
 
 def _token_efficiency(
@@ -119,7 +123,7 @@ def _token_efficiency(
     )
     rows: list[dict[str, Any]] = []
     for question in SAMPLE_QUESTIONS:
-        hits = _search(store, question, 50)
+        hits = _search(store, question, 50, graph)
         graph_tokens = 0
         for qname in hits:
             node_id = graph.find_by_qname(qname)
@@ -178,9 +182,10 @@ def _flow_completeness(
 
 
 def _search_quality(_repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
+    graph = store.load_graph()
     rows = []
     for query in config.get("search_queries", []):
-        hits = _search(store, query["query"], 20)
+        hits = _search(store, query["query"], 20, graph)
         expected = query["expected"].lower()
         expected_name = expected.rsplit("::", 1)[-1]
         rank = next(
@@ -223,9 +228,12 @@ def _build_performance(
         store.load_graph()
         loads.append((time.perf_counter_ns() - start) // 1_000)
     graph = store.load_graph()
+    start = time.perf_counter_ns()
+    _search(store, "graph query", 25, graph)
+    cold_search_ms = (time.perf_counter_ns() - start) / 1_000_000
     for _ in range(11):
         start = time.perf_counter_ns()
-        _search(store, "graph query", 25)
+        _search(store, "graph query", 25, graph)
         searches.append((time.perf_counter_ns() - start) // 1_000)
     status = store.status()
     calls = call_resolution_stats(graph)
@@ -239,6 +247,7 @@ def _build_performance(
             "fts_indexed_nodes": store.fts_stats(),
             "store_load_p50_ms": _percentile(loads, 50),
             "store_load_p95_ms": _percentile(loads, 95),
+            "search_cold_ms": round(cold_search_ms, 3),
             "search_p50_ms": _percentile(searches, 50),
             "search_p95_ms": _percentile(searches, 95),
             "call_resolution_rate": round(calls["rate"], 3),
@@ -255,7 +264,7 @@ def _multi_hop(_repo: Path, store: GraphStore, config: dict[str, Any]) -> list[d
     graph = store.load_graph()
     rows = []
     for task in config.get("multi_hop_tasks", []):
-        hits = _search(store, task["nl_query"], 10)
+        hits = _search(store, task["nl_query"], 10, graph)
         suffix = task["anchor_qualified_suffix"].lower()
         rank = next(
             (
@@ -399,7 +408,7 @@ def _agent_baseline(repo: Path, store: GraphStore, config: dict[str, Any]) -> li
         }
         if not relevant:
             continue
-        qnames = _search(store, query["query"], 20)
+        qnames = _search(store, query["query"], 20, graph)
         graph_files = {
             _normalize_path(node.source_uri)
             for qname in qnames

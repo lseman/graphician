@@ -12,17 +12,19 @@ Mirrors the Rust ``mod.rs`` as the response dispatcher.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections import deque
+from itertools import chain
 from pathlib import Path
 from typing import Any, ClassVar
 
+from ....analysis import find_dead_code
 from ....analysis.communities import (
     detect_communities,
     knowledge_gaps,
 )
 from ....analysis.control_flow import analyze_all_functions, analyze_function_flow
-from ....analysis import find_dead_code
 from ....core.edge import EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
@@ -196,6 +198,8 @@ def _apply_guardrails(
 
     pagination = {}
     for key in _PAGEABLE_KEYS:
+        if value.get("operation") == "minimal_context" and key == "nodes":
+            continue  # Neighborhood records and edges are budgeted together.
         if key in value and isinstance(value[key], list):
             total = len(value[key])
             start = min(offset, total)
@@ -283,7 +287,7 @@ def _tool_response(
                 _cache_put(db_path, graph)
 
         detail = DetailLevel.from_params(params)
-        response = _dispatch(operation, graph, params, detail, db_path)
+        response = _dispatch(operation, graph, params, detail, db_path, store)
         response = _apply_guardrails(response, graph, params, detail)
 
         # Attach hints
@@ -308,6 +312,7 @@ def _dispatch(
     params: dict[str, Any],
     detail: str,
     db_path: str,
+    store: GraphStore | None = None,
 ) -> dict[str, Any]:
     """Route operation to handler."""
     operation = {
@@ -326,7 +331,7 @@ def _dispatch(
     handlers = {
         "status": lambda: _status(graph),
         "freshness": lambda: _freshness(db_path),
-        "search": lambda: _compact_for_detail(handle_search(graph, params), detail),
+        "search": lambda: _compact_for_detail(handle_search(graph, params, store=store), detail),
         "context_pack": lambda: _compact_for_detail(
             handle_context_pack(graph, params), detail
         ),
@@ -510,24 +515,39 @@ def _resolve_node(graph: Graph, target: str) -> NodeId | None:
 
 
 def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
-    """Return a bounded bidirectional neighborhood around one symbol."""
+    """Return a bounded neighborhood; token_budget covers serialized records.
+
+    Tokens are conservatively estimated from UTF-8 JSON bytes / 4. Envelope
+    metadata is excluded. Edges connect returned nodes only.
+    """
     target = _required_str(params, "target")
     start = _resolve_node(graph, target)
     if start is None:
         return {"operation": "minimal_context", "error": f"target not found: {target}"}
 
     max_hops = max(0, min(int(params.get("max_hops", 2)), 8))
-    limit = max(1, min(_limit_param(params, 50), 500))
+    detail_limit = {"minimal": 10, "full": 200}.get(DetailLevel.from_params(params), 50)
+    page_limit = int(params.get("response_limit", params.get("page_limit", detail_limit)))
+    limit = max(1, min(_limit_param(params, 50), page_limit, 500))
+    edge_limit = max(0, min(int(params.get("max_edges", 200)), 2000))
+    token_budget = max(0, min(int(params.get("token_budget", 4000)), 32000))
+    used_tokens = 0
+    reasons: set[str] = set()
     queue = deque([(start, 0)])
     visited = {start}
+    selected: set[NodeId] = set()
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
-    while queue and len(nodes) < limit:
+
+    def cost(record: dict[str, Any]) -> int:
+        return (len(json.dumps(record, ensure_ascii=True).encode("utf-8")) + 3) // 4
+
+    while queue:
         node_id, depth = queue.popleft()
         node = graph.node(node_id)
         if node is None:
             continue
-        nodes.append({
+        record = {
             "qualified_name": node.qualified_name,
             "kind": node.kind.value,
             "name": node.name,
@@ -535,27 +555,50 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
             "line_start": node.line_start,
             "line_end": node.line_end,
             "depth": depth,
-        })
+        }
+        tokens = cost(record)
+        if used_tokens + tokens > token_budget:
+            reasons.add("token_budget")
+            break
+        nodes.append(record)
+        selected.add(node_id)
+        used_tokens += tokens
         if depth >= max_hops:
             continue
-        neighbors = [
-            (neighbor, edge, "out") for neighbor, edge in graph.out_neighbors(node_id)
-        ]
-        neighbors.extend(
-            (neighbor, edge, "in") for neighbor, edge in graph.in_neighbors(node_id)
-        )
-        for neighbor, edge, direction in neighbors:
-            neighbor_node = graph.node(neighbor)
-            if neighbor_node is None:
+        # Iterate lazily: a hub must not allocate its complete neighborhood.
+        for neighbor, _edge in chain(graph.out_neighbors(node_id), graph.in_neighbors(node_id)):
+            if neighbor in visited:
                 continue
-            edges.append({
-                "source": node.qualified_name if direction == "out" else neighbor_node.qualified_name,
-                "target": neighbor_node.qualified_name if direction == "out" else node.qualified_name,
-                "kind": edge.kind.value,
-            })
-            if neighbor not in visited:
-                visited.add(neighbor)
-                queue.append((neighbor, depth + 1))
+            if len(visited) >= limit:
+                reasons.add("node_limit")
+                break
+            visited.add(neighbor)
+            queue.append((neighbor, depth + 1))
+
+    seen_edges: set[tuple[str, str, str]] = set()
+    stop = False
+    for node_id in sorted(selected, key=lambda item: item.value):
+        node = graph.node(node_id)
+        assert node is not None
+        for neighbor, edge in graph.out_neighbors(node_id):
+            if neighbor not in selected:
+                continue
+            neighbor_node = graph.node(neighbor)
+            assert neighbor_node is not None
+            key = (node.qualified_name, neighbor_node.qualified_name, edge.kind.value)
+            if key in seen_edges:
+                continue
+            seen_edges.add(key)
+            record = {"source": key[0], "target": key[1], "kind": key[2]}
+            tokens = cost(record)
+            if len(edges) >= edge_limit or used_tokens + tokens > token_budget:
+                reasons.add("edge_limit" if len(edges) >= edge_limit else "token_budget")
+                stop = True
+                break
+            edges.append(record)
+            used_tokens += tokens
+        if stop:
+            break
 
     start_node = graph.node(start)
     return {
@@ -564,6 +607,11 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
         "mode": params.get("mode", "review"),
         "nodes": nodes,
         "edges": edges,
+        "token_budget": token_budget,
+        "used_tokens": used_tokens,
+        "token_budget_scope": "nodes_and_edges",
+        "truncated": bool(reasons),
+        "truncation_reasons": sorted(reasons),
     }
 
 

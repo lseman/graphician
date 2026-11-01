@@ -14,6 +14,7 @@ import hashlib
 import logging
 import os
 import re
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -348,6 +349,8 @@ class ExtractionPipeline:
         6. Build flows
         """
         root = root.resolve()
+        self.graph = Graph()
+        self._file_hashes = {}
         files = self.discover_files(root)
         logger.info("Discovered %d source files in %s", len(files), root)
 
@@ -394,58 +397,95 @@ class ExtractionPipeline:
         fragment._process_file(file_path, root)
         return fragment.graph, fragment._file_hashes
 
+    def _node_file(self, node: Node, root: Path) -> str | None:
+        """Recover file ownership for definitions and synthetic local nodes."""
+        if node.kind == NodeKind.FLOW:
+            return None
+        if node.source_uri and node.source_uri != ".":
+            path = Path(node.source_uri.replace("\\", "/"))
+            if path.is_absolute():
+                try:
+                    return path.relative_to(root).as_posix()
+                except ValueError:
+                    return None
+            return path.as_posix()
+        # Data-flow variables have no source URI, but embed their owner qname.
+        if "file::" in node.qualified_name:
+            return node.qualified_name.split("file::", 1)[1].split("::", 1)[0]
+        return None
+
     def update(
         self,
         root: Path,
         existing: Graph,
         changed: list[str],
         deleted: list[str],
+        *,
+        file_hashes: dict[str, str] | None = None,
     ) -> Graph:
-        """Incrementally replace changed code files in an existing graph.
+        """Replace changed files and their transitive reverse dependencies.
 
-        Documents and manifests can create shared semantic/package nodes, so
-        changes to those inputs deliberately fall back to a full rebuild.
+        Re-extract dependents before resolution: removing a callee also removes
+        incoming edges from unchanged callers. Reuse hashes already collected
+        by the CLI to avoid a second repository-wide filesystem scan.
         """
         root = root.resolve()
-        touched = [Path(path) for path in changed + deleted]
-        if any(
-            path.suffix.lower() in DOCUMENT_SUFFIXES
-            or path.name.lower() in MANIFEST_NAMES
-            for path in touched
-        ):
+        self.graph = existing
+        if not changed and not deleted:
+            if file_hashes is not None:
+                self._file_hashes = dict(file_hashes)
+            return existing
+
+        def relative(value: str) -> str:
+            path = Path(value.replace("\\", "/"))
+            return path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix()
+
+        deleted_paths = {relative(path) for path in deleted}
+        touched = {relative(path) for path in changed} | deleted_paths
+        owners = {nid: self._node_file(node, root) for nid, node in existing.nodes()}
+        dependents: dict[str, set[str]] = defaultdict(set)
+        for _, src, dst, edge in existing.edges():
+            if edge.kind == EdgeKind.TESTED_BY:
+                continue  # This is the reverse of a call dependency.
+            source, target = owners.get(src), owners.get(dst)
+            if source is not None and target is not None and source != target:
+                dependents[target].add(source)
+        affected = set(touched)
+        queue = deque(sorted(touched))
+        while queue:
+            for dependent in sorted(dependents.get(queue.popleft(), ())):
+                if dependent not in affected:
+                    affected.add(dependent)
+                    queue.append(dependent)
+
+        # Shared document/package nodes require a clean rebuild.
+        if any(Path(path).suffix.lower() in DOCUMENT_SUFFIXES
+               or Path(path).name.lower() in MANIFEST_NAMES for path in affected):
             return self.build(root)
 
-        self.graph = existing
-        self._file_hashes = {
+        self._file_hashes = dict(file_hashes) if file_hashes is not None else {
             path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in self.discover_files(root)
         }
-        touched_values = {path.as_posix() for path in touched}
-        remove_ids = []
-        for node_id, node in self.graph.nodes():
-            source = (node.source_uri or "").replace("\\", "/")
-            qname = node.qualified_name
-            if node.kind == NodeKind.FLOW or any(
-                source == value
-                or source.endswith(f"/{value}")
-                or qname.startswith(f"file::{value}")
-                for value in touched_values
-            ):
-                remove_ids.append(node_id)
+        remove_ids = [nid for nid, node in existing.nodes()
+                      if node.kind == NodeKind.FLOW or owners[nid] in affected]
         for node_id in remove_ids:
             self.graph.remove_node(node_id)
 
-        for relative in changed:
-            path = root / relative
-            if path.is_file() and self.is_supported(path):
-                self._process_file(path, root)
+        files = [root / path for path in sorted(affected)
+                 if path not in deleted_paths
+                 and (root / path).is_file() and self.is_supported(root / path)]
+        self._process_files(files, root)
         self._resolve_calls()
         self._resolve_type_placeholders()
         self._detect_patterns()
         self._derive_tested_by_edges()
-        self._enrich_data_flow()
+        self._enrich_data_flow(source_paths=affected)
         resolve_ts_path_aliases(self.graph, root)
         resolve_mentions(self.graph)
+        self._filter_cross_language_phantoms()
+        self._dedup_generic_relations()
+        self._create_stub_nodes()
         self._build_flows()
         return self.graph
 
@@ -1034,11 +1074,12 @@ class ExtractionPipeline:
         from .cross_language import enrich_with_cross_language_data
         return enrich_with_cross_language_data(self.graph)
 
-    def _enrich_data_flow(self) -> None:
+    def _enrich_data_flow(self, source_paths: set[str] | None = None) -> None:
         functions = [
             (node_id, node.source_text, node.source_uri or "")
             for node_id, node in self.graph.nodes()
             if node.kind in (NodeKind.FUNCTION, NodeKind.METHOD) and node.source_text
+            and (source_paths is None or node.source_uri in source_paths)
         ]
         for node_id, source_text, source_uri in functions:
             extract_data_flow(self.graph, node_id, source_text or "", source_path=source_uri)

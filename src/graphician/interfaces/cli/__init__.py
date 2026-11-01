@@ -26,8 +26,8 @@ from ...analysis import (
     find_dead_code,
     find_god_nodes,
     find_large_functions,
-    find_motifs,
 )
+from ...analysis.architecture import architecture_graph
 from ...analysis.changes import compute_risk, compute_test_coverage, detect_changes
 from ...analysis.communities import (
     detect_communities,
@@ -48,7 +48,7 @@ from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
 from ...persistence.store import GraphStore
 from .git import git_commit_hash, graph_freshness
-from .response import _minimal_context
+from .response import _minimal_context, _motifs
 from .response.paths import handle_paths
 
 logger = logging.getLogger(__name__)
@@ -160,6 +160,8 @@ def main() -> None:
     # architecture
     architecture_p = subparsers.add_parser("architecture", help="Architecture overview")
     architecture_p.add_argument("--detail-level", default="standard")
+    architecture_p.add_argument("--include-synthetic", action="store_true",
+                                help="Analyze the full graph, including variables and stubs")
 
     # communities
     comm_p = subparsers.add_parser("communities", help="Community detection")
@@ -485,7 +487,7 @@ def cmd_build(args: argparse.Namespace) -> None:
             previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
             if previous_revision and existing_status["node_count"]:
                 store.create_snapshot(previous_revision)
-            graph = pipeline.update(root, existing, changed, deleted)
+            graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
             evidence_path = root / ".graphician" / "compiler-evidence.json"
             if evidence_path.exists():
                 evidence = load_compiler_evidence(evidence_path)
@@ -562,8 +564,8 @@ def cmd_update(args: argparse.Namespace) -> None:
     current_hashes: dict[str, str] = {}
     for f in files:
         try:
-            content = f.read_text(encoding="utf-8", errors="replace")
-            current_hashes[str(f.relative_to(root))] = _hash(content)
+            content = f.read_bytes()
+            current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
         except OSError:
             pass
 
@@ -580,7 +582,7 @@ def cmd_update(args: argparse.Namespace) -> None:
         store.create_snapshot(previous_revision)
 
     existing = store.load_graph()
-    graph = pipeline.update(root, existing, changed, deleted)
+    graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
     evidence_path = root / ".graphician" / "compiler-evidence.json"
     if evidence_path.exists():
         apply_compiler_evidence(graph, load_compiler_evidence(evidence_path))
@@ -641,7 +643,7 @@ def cmd_rebuild(args: argparse.Namespace) -> None:
         return
 
     existing = store.load_graph()
-    graph = pipeline.update(root, existing, changed, deleted)
+    graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
     store.save_graph(graph, pipeline._file_hashes or current_hashes)
 
     # Stamp git HEAD for provenance.
@@ -830,11 +832,19 @@ def cmd_architecture(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
+    original_nodes, original_edges = graph.node_count(), graph.edge_count()
+    if not args.include_synthetic:
+        graph = architecture_graph(graph)
     comm = detect_communities(graph)
     hubs = find_hub_nodes(graph)
     gods = find_god_nodes(graph)
 
     result = {
+        "projection": "full" if args.include_synthetic else "code",
+        "node_count": graph.node_count(),
+        "edge_count": graph.edge_count(),
+        "original_node_count": original_nodes,
+        "original_edge_count": original_edges,
         "communities": comm["community_count"],
         "modularity": comm["quality"],
         "top_hubs": hubs["hub_nodes"][:10],
@@ -944,7 +954,7 @@ def cmd_motifs(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = find_motifs(graph, pattern=args.pattern)
+    result = _motifs(graph, {"built_in": args.pattern})
     print(json.dumps(result, indent=2))
     store.close()
 

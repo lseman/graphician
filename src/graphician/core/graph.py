@@ -45,6 +45,7 @@ class Graph:
         """Invalidate the optional native analysis snapshot."""
         self.__dict__.pop("_trigram_index", None)
         self.__dict__.pop("_idf_cache", None)
+        self.__dict__.pop("_architecture_projection", None)
         self._native_revision += 1
         self._native_snapshot = None
         self._native_snapshot_key = None

@@ -1,0 +1,72 @@
+"""Embedding retrieval must compare vectors from one encoder only."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+
+import pytest
+
+from graphician.core import Graph, Node, NodeKind
+from graphician.persistence.embeddings.local import semantic_embedding
+from graphician.persistence.store import DEFAULT_EMBEDDING_MODEL, GraphStore
+
+
+def store_with_nodes(tmp_path):
+    graph = Graph()
+    for name in ("first", "second", "third"):
+        graph.add_node(Node.new(NodeKind.FUNCTION, f"app::{name}"))
+    store = GraphStore(tmp_path / "graph.db")
+    store.save_graph(graph)
+    return store
+
+
+def test_hash_embeddings_keep_automatic_local_query_encoding(tmp_path):
+    with store_with_nodes(tmp_path) as store:
+        store.save_embeddings(DEFAULT_EMBEDDING_MODEL, {
+            "app::first": semantic_embedding("database transaction"),
+            "app::second": semantic_embedding("render user interface"),
+        })
+        assert store.semantic_search("database transaction", limit=1)[0][0] == "app::first"
+
+
+def test_learned_embeddings_require_matching_query_vector(tmp_path):
+    with store_with_nodes(tmp_path) as store:
+        store.save_embeddings("learned-model", {
+            "app::first": [1.0, 0.0], "app::second": [0.0, 1.0],
+        })
+        with pytest.raises(ValueError, match="same encoder"):
+            store.semantic_search("query")
+        assert store.semantic_search("query", query_vector=[1.0, 0.0]) == [("app::first", 1.0)]
+        with pytest.raises(ValueError, match="dimension"):
+            store.semantic_search("query", query_vector=[1.0, 0.0, 0.0])
+        with pytest.raises(ValueError, match="finite"):
+            store.semantic_search("query", query_vector=[float("nan"), 0.0])
+
+
+def test_mixed_models_require_selection_and_never_cross_spaces(tmp_path):
+    with store_with_nodes(tmp_path) as store:
+        store.save_embeddings("model-a", {"app::first": [1.0, 0.0]})
+        store.save_embeddings("model-b", {"app::second": [1.0, 0.0], "app::third": [0.0, 1.0]})
+        with pytest.raises(ValueError, match="specify model"):
+            store.semantic_search("query", query_vector=[1.0, 0.0])
+        assert store.semantic_search("query", query_vector=[1.0, 0.0], model="model-a") == [
+            ("app::first", 1.0)
+        ]
+        assert store.semantic_search("query", query_vector=[1.0, 0.0], model="model-b") == [
+            ("app::second", 1.0)
+        ]
+
+
+def test_motif_cli_uses_builtin_dispatch(tmp_path):
+    with store_with_nodes(tmp_path) as store:
+        db_path = str(store.db_path)
+    result = subprocess.run(
+        [sys.executable, "-m", "graphician", "--db", db_path, "motifs", "--built-in", "diamond"],
+        capture_output=True, text=True, check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["operation"] == "motifs"
+    assert payload["built_in"] == "diamond"
+    assert payload["match_count"] == 0

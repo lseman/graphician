@@ -16,11 +16,9 @@ from ..._extract import (
 from ..._extract import (
     CommunityOptions as RustCommunityOptions,
 )
-from ..._extract import (
-    NativeGraph as RustNativeGraph,
-)
 from ...core.graph import Graph
 from ...core.id import NodeId
+from ..native import native_graph
 from .core import CommunityOptions
 
 
@@ -33,24 +31,11 @@ def detect_native(
     if not HAS_RUST or RustCommunityOptions is None:
         return None
 
-    # Collect node IDs and edges from the Python Graph
-    node_ids: list[int] = []
-    node_id_map: dict[int, int] = {}  # source node_id value -> NativeGraph index
-    for i, (node_id, _node) in enumerate(graph.nodes()):
-        node_ids.append(node_id.value)
-        node_id_map[node_id.value] = i
-
-    edges: list[tuple[int, int, str, str]] = []
-    for _edge_id, src, dst, edge in graph.edges():
-        edges.append(
-            (src.value, dst.value, edge.kind.value, edge.confidence.value)
-        )
-
-    if not node_ids:
+    snapshot = native_graph(graph)
+    if snapshot is None:
+        return None
+    if graph.node_count() == 0:
         return {}
-
-    # Build the native graph -- O(V+E) with indexed adjacency, no string conversion
-    native_graph = RustNativeGraph(node_ids, edges)
 
     native_options = RustCommunityOptions(
         resolution=options.resolution,
@@ -61,7 +46,7 @@ def detect_native(
     )
 
     # Dispatch to the native-from-native-graph function
-    functions: dict[str, Callable[..., dict[int, int]]] = {
+    functions: dict[str, Callable[..., dict[int, int]] | None] = {
         "louvain": community_detection_louvain_from_native,
         "leiden": community_detection_leiden_from_native,
         "infomap": community_detection_infomap_from_native,
@@ -70,5 +55,5 @@ def detect_native(
     if function is None:
         return None
 
-    labels = function(native_graph, native_options)
+    labels = function(snapshot, native_options)
     return {NodeId(int(node_id)): int(label) for node_id, label in labels.items()}

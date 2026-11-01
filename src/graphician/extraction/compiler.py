@@ -9,6 +9,7 @@ from typing import Any
 
 from ..core.edge import Confidence, Edge, EdgeKind
 from ..core.graph import Graph
+from ..core.id import NodeId
 
 COMPILER_EVIDENCE_VERSION = 1
 
@@ -44,7 +45,7 @@ def load_compiler_evidence(path: Path) -> CompilerEvidenceFile:
     if not isinstance(raw, dict):
         raise ValueError(f"invalid compiler evidence {path}: expected an object")
     version = raw.get("version")
-    if version != COMPILER_EVIDENCE_VERSION:
+    if type(version) is not int or version != COMPILER_EVIDENCE_VERSION:
         raise ValueError(
             f"unsupported compiler evidence version {version!r}; "
             f"expected {COMPILER_EVIDENCE_VERSION}"
@@ -65,8 +66,9 @@ def load_compiler_evidence(path: Path) -> CompilerEvidenceFile:
             kind = EdgeKind(item["kind"])
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"invalid compiler evidence edge {index}: {exc}") from exc
-        if not isinstance(source, str) or not isinstance(target, str):
-            raise ValueError(f"compiler evidence edge {index} endpoints must be strings")
+        if (not isinstance(source, str) or not isinstance(target, str)
+                or not source.strip() or not target.strip()):
+            raise ValueError(f"compiler evidence edge {index} endpoints must be non-empty strings")
         detail = item.get("detail")
         if detail is not None and not isinstance(detail, str):
             raise ValueError(f"compiler evidence edge {index} detail must be a string")
@@ -79,34 +81,49 @@ def apply_compiler_evidence(
 ) -> CompilerEnrichmentReport:
     """Add compiler edges and upgrade matching heuristic edges in place."""
     report = CompilerEnrichmentReport()
+    indexed: dict[tuple[NodeId, NodeId, EdgeKind], list[Edge]] = {}
+    for _, src_id, dst_id, edge in graph.edges():
+        indexed.setdefault((src_id, dst_id, edge.kind), []).append(edge)
     for item in evidence.edges:
         source = graph.find_by_qname(item.source)
         target = graph.find_by_qname(item.target)
         if source is None or target is None:
             report.unresolved += 1
             continue
-        existing = next(
-            (
-                edge
-                for _, src, dst, edge in graph.edges()
-                if src == source and dst == target and edge.kind == item.kind
-            ),
-            None,
-        )
-        if existing is None:
-            existing = Edge.extracted(item.kind)
-            _stamp_provenance(existing, evidence.provider, item.detail)
-            graph.add_edge(source, target, existing)
+        key = (source, target, item.kind)
+        matches = indexed.get(key)
+        if not matches:
+            edge = Edge.extracted(item.kind)
+            _stamp_provenance(edge, evidence.provider, item.detail)
+            graph.add_edge(source, target, edge)
+            indexed[key] = [edge]
             report.added += 1
         else:
-            existing.confidence = Confidence.EXTRACTED
-            _stamp_provenance(existing, evidence.provider, item.detail)
-            report.upgraded += 1
+            for edge in matches:
+                previous = (edge.confidence, dict(edge.properties))
+                edge.confidence = Confidence.EXTRACTED
+                _stamp_provenance(edge, evidence.provider, item.detail)
+                if previous != (edge.confidence, edge.properties):
+                    report.upgraded += 1
+    if report.upgraded:
+        # Confidence and metadata edits bypass structural graph mutations.
+        graph._invalidate_native_snapshot()
     return report
 
 
 def _stamp_provenance(edge: Edge, provider: str, detail: str | None) -> None:
+    proof = {"provider": provider}
+    if detail is not None:
+        proof["detail"] = detail
+    previous = edge.properties.get("compiler_evidence", [])
+    if not isinstance(previous, list):
+        previous = []
+    if proof not in previous:
+        edge.properties["compiler_evidence"] = [*previous, proof]
     edge.properties["provenance"] = "compiler"
     edge.properties["provider"] = provider
+    edge.properties["score"] = 1.0
     if detail is not None:
         edge.properties["evidence_detail"] = detail
+    else:
+        edge.properties.pop("evidence_detail", None)

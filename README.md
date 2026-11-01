@@ -214,6 +214,39 @@ Node kinds: 13983 variable, 1360 function, 1090 flow, 752 method, 319 class, 293
 Edge kinds: 14759 data_flow, 11620 member_of, 6849 calls, 2367 defines, 2099 tested_by, 1092 imports, 1090 entry_of
 ```
 
+## Architecture analysis
+
+Architecture views analyze source-backed code and structural dependencies by
+default, excluding local variables, execution flows, prose, external stubs, and
+unresolved placeholders. The overview uses Louvain community detection rather
+than grouping symbols by filename. Responses identify the projection and report
+both original and analyzed graph sizes.
+
+Use `graphician architecture --include-synthetic` or the architecture tool's
+`include_synthetic: true` parameter to analyze the full graph. Filtered graphs
+and native analysis snapshots are cached until the source graph changes.
+
+Compiler evidence ingestion indexes existing edges once, preserves provider
+proofs in `compiler_evidence`, and refreshes cached analyses when confidence is
+upgraded. Reapplying unchanged evidence does not add duplicate edges or proofs.
+
+## Incremental updates
+
+Code updates re-extract changed files and their transitive reverse dependencies,
+so replacing a callee preserves relationships from unchanged callers. CLI builds
+reuse file hashes already collected during change detection. Data-flow extraction
+runs for affected files; resolution and execution-flow analysis still run globally.
+Document and manifest changes trigger a clean rebuild.
+
+## Embedding query compatibility
+
+`GraphStore.semantic_search()` automatically encodes queries only for the built-in
+`ariadne-hash-v2` model. For learned or external indexes, pass a `query_vector`
+produced by the same encoder. If the database contains multiple embedding models,
+also specify `model`. Search checks vector dimensions and never compares different
+model spaces. Retrieval streams stored vectors and retains the top results without
+materializing and sorting the full score list.
+
 ## Bounded agent context
 
 `minimal_context` accepts `limit` (default 50 nodes), `max_edges` (default 200),

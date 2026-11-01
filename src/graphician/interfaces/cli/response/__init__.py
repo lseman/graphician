@@ -409,8 +409,12 @@ def _dispatch(
             ),
             detail,
         ),
-        "architecture_overview": lambda: architecture_overview_json(graph, detail),
-        "architecture": lambda: architecture_overview_json(graph, detail),
+        "architecture_overview": lambda: architecture_overview_json(
+            graph, detail, include_synthetic=params.get("include_synthetic", False) is True,
+        ),
+        "architecture": lambda: architecture_overview_json(
+            graph, detail, include_synthetic=params.get("include_synthetic", False) is True,
+        ),
         "god_nodes": lambda: _compact_for_detail(handle_god_nodes(graph, params), detail),
         "flows": lambda: _compact_for_detail(handle_flows(graph, params), detail),
         "affected_flows": lambda: _compact_for_detail(

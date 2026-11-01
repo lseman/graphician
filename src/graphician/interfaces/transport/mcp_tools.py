@@ -21,42 +21,8 @@ with individual schemas, enabling better agent tool selection and IDE integratio
 
 from __future__ import annotations
 
-import json
 import logging
-from typing import Any, Callable
-
-from ...analysis.changes import compute_risk, compute_test_coverage, detect_changes
-from ...analysis.communities import (
-    detect_communities,
-    find_bridge_nodes,
-    find_hub_nodes,
-)
-from ...analysis.context_pack import build_context_pack
-from ...analysis.dedup import deduplicate_nodes
-from ...analysis.diff import graph_diff
-from ...analysis.impact import compute_impact
-from ...analysis.patterns import detect_patterns
-from ...analysis.search import hybrid_search
-from ...analysis.semsearch import EmbeddingIndex
-from ...analysis import (
-    compute_surprise_scoring,
-    export_graphml,
-    find_articulation_points,
-    find_counterfactual,
-    find_cycles,
-    find_dead_code,
-    find_god_nodes,
-    find_large_functions,
-    find_motifs,
-    rename_preview,
-)
-from ...core.edge import EdgeKind
-from ...core.graph import Graph
-from ...core.id import NodeId
-from ...core.node import NodeKind
-from ...persistence.store import GraphStore
-from ..cli.response import tool_response_cached
-from ..cli.response.paths import handle_paths
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -305,6 +271,8 @@ TOOL_DEFS = [
         {
             "type": "object",
             "properties": {
+                "include_synthetic": {"type": "boolean", "default": False,
+                                      "description": "Analyze all nodes instead of source-backed code"},
                 "aspects": {"type": "array", "items": {"type": "string"}},
             },
         },

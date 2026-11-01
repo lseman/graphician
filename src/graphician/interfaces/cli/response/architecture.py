@@ -7,8 +7,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....analysis.architecture import architecture_graph
+from ....analysis.communities import louvain
+from ....core.graph import Graph
 
-def architecture_overview_json(graph, detail: str = "standard") -> dict[str, Any]:
+
+def architecture_overview_json(
+    graph: Graph, detail: str = "standard", *, include_synthetic: bool = False,
+) -> dict[str, Any]:
     """Architecture overview at community level.
 
     Args:
@@ -20,7 +26,10 @@ def architecture_overview_json(graph, detail: str = "standard") -> dict[str, Any
     """
     from .analysis import articulation_json, core_json, cycles_json
 
-    communities = _detect_communities(graph)
+    original_nodes, original_edges = graph.node_count(), graph.edge_count()
+    if not include_synthetic:
+        graph = architecture_graph(graph)
+    communities = louvain(graph)
     by_comm: dict[int, list] = {}
     for node_id, community in communities.items():
         by_comm.setdefault(community, []).append(node_id)
@@ -38,6 +47,10 @@ def architecture_overview_json(graph, detail: str = "standard") -> dict[str, Any
     return {
         "operation": "architecture_overview",
         "detail_level": detail,
+        "projection": "full" if include_synthetic else "code",
+        "community_algorithm": "louvain",
+        "original_node_count": original_nodes,
+        "original_edge_count": original_edges,
         "node_count": graph.node_count(),
         "edge_count": graph.edge_count(),
         "community_count": len(by_comm),

@@ -109,3 +109,35 @@ def test_flow_criticality_and_test_detection_boundaries() -> None:
     assert _compute_criticality(graph, [], "empty", False) == 0
     assert _is_test_node(_node("test_it", is_test=True))
     assert not _is_test_node(_node("helper", is_test="no"))
+
+
+def test_native_flow_tracing_handles_placeholder_nodes_with_sparse_ids():
+    from graphician._extract import HAS_RUST, NativeGraph
+
+    if not HAS_RUST or NativeGraph is None:
+        pytest.skip("native graph unavailable")
+    graph = Graph()
+    removed = graph.add_node(_node("removed"))
+    main = graph.add_node(_node("main"))
+    handler = graph.add_node(_node("handler"))
+    missing = graph.add_node(Node.new(NodeKind.FUNCTION, "call::missing"))
+    graph.remove_node(removed)
+    graph.add_edge(main, handler, Edge.extracted(EdgeKind.CALLS))
+    graph.add_edge(handler, missing, Edge.extracted(EdgeKind.CALLS))
+    assert compute_flows_with_options(graph, FlowOptions(min_flow_size=2)) >= 1
+    flow = graph.find_by_qname("flow::app::main")
+    assert flow is not None
+    members = {source for source, edge in graph.in_neighbors(flow) if edge.kind is EdgeKind.MEMBER_OF}
+    assert handler in members
+    assert missing not in members
+
+
+def test_native_flow_count_excludes_entries_below_minimum_size():
+    from graphician._extract import HAS_RUST, NativeGraph
+
+    if not HAS_RUST or NativeGraph is None:
+        pytest.skip("native graph unavailable")
+    graph = Graph()
+    graph.add_node(_node("main"))
+    assert compute_flows_with_options(graph, FlowOptions(min_flow_size=2)) == 0
+    assert all_flows(graph) == []

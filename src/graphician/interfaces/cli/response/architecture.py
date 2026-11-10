@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....analysis.architecture import architecture_graph
-from ....analysis.communities import louvain
+from ....analysis.communities import louvain, split_oversized
 from ....core.graph import Graph
 
 
@@ -73,75 +73,37 @@ def architecture_overview_json(
     }
 
 
-def community_split_json(graph, threshold: float = 0.25, min_size: int = 10) -> dict[str, Any]:
-    """Split oversized communities and report new communities.
-
-    Args:
-        graph: The code graph.
-        threshold: Cohesion threshold for splitting.
-        min_size: Minimum community size to keep.
-
-    Returns:
-        Community split analysis.
-    """
-    communities = _detect_communities(graph)
-
-    # Detect oversized communities (> min_size nodes)
-    by_comm: dict[int, list] = {}
-    for node_id, community in communities.items():
-        by_comm.setdefault(community, []).append(node_id)
-
-    new_communities = 0
-    final_communities: dict[int, list] = {}
-
-    for cid, members in by_comm.items():
-        if len(members) > min_size:
-            # Split into halves
-            mid = len(members) // 2
-            final_communities[cid] = members[:mid]
-            final_communities[cid + 1000] = members[mid:]
-            new_communities += 1
-        else:
-            final_communities[cid] = members
-
-    comm_list = [
-        {
-            "id": cid,
-            "size": len(members),
-            "sample": [str(m) for m in members[:5]],
-        }
-        for cid, members in final_communities.items()
-    ]
-
+def community_split_json(
+    graph: Graph, threshold: float = 0.25, min_size: int = 10,
+    *, include_synthetic: bool = False,
+) -> dict[str, Any]:
+    """Refine graph communities; threshold is a fraction of analyzed nodes."""
+    original_nodes, original_edges = graph.node_count(), graph.edge_count()
+    if not include_synthetic:
+        graph = architecture_graph(graph)
+    result = split_oversized(graph, threshold_pct=threshold, min_size=min_size)
     return {
         "operation": "community_split",
+        "algorithm": result["algorithm"],
+        "projection": "full" if include_synthetic else "code",
+        "original_node_count": original_nodes,
+        "original_edge_count": original_edges,
+        "node_count": graph.node_count(),
+        "edge_count": graph.edge_count(),
         "threshold": threshold,
+        "size_threshold": result["threshold"],
         "min_size": min_size,
-        "new_communities": new_communities,
-        "communities": comm_list,
+        "new_communities": result["final_count"] - result["original_count"],
+        "original_count": result["original_count"],
+        "final_count": result["final_count"],
+        "splits": result["splits"],
+        "unsplit_communities": result["unsplit_communities"],
+        "communities": [
+            {"id": community["id"], "size": community["size"],
+             "sample": community["nodes"][:5]}
+            for community in result["communities"]
+        ],
     }
-
-
-# ── Helpers ────────────────────────────────────────────────────────
-
-
-def _detect_communities(graph) -> dict[Any, int]:
-    """Detect communities using connected components (simple heuristic)."""
-    # Use Louvain-like approach: group nodes by source file
-    file_groups: dict[str, int] = {}
-    node_id = 0
-    communities: dict[Any, int] = {}
-
-    for current_id, node in graph.nodes():
-        source = node.source_uri or ""
-        if not source:
-            continue
-        if source not in file_groups:
-            file_groups[source] = node_id
-            node_id += 1
-        communities[current_id] = file_groups[source]
-
-    return communities
 
 
 def _compute_cohesion(graph, by_comm: dict[int, list]) -> dict[int, float]:

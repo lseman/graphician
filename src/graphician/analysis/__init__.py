@@ -1,3 +1,13 @@
+# Analysis tools (high-level queries)
+from .analysis_tools import (
+    HubNode,
+    find_articulation_points,
+    find_counterfactual,
+    find_cycles,
+    find_god_nodes,
+    find_large_functions,
+    find_motifs,
+)
 from .centrality import (
     is_rank_noise,
     pagerank,
@@ -26,7 +36,17 @@ from .control_flow import (
 )
 from .coverage import graph_coverage
 from .dedup import DedupOptions, DedupResult, deduplicate_nodes
+from .export import export_graphml
 from .flows import FlowOptions, compute_flows
+
+# Graph algorithms (low-level)
+from .graph_algorithms import (
+    Component,
+    CoreNumber,
+    approx_betweenness,
+    core_numbers,
+    cyclic_components,
+)
 from .motifs import (
     Motif,
     MotifBuilder,
@@ -36,7 +56,6 @@ from .motifs import (
     NamePattern,
     diamond_inheritance_motif,
     doc_function_triangle,
-    find_motifs,
     security_audit_motif,
 )
 from .paths import (
@@ -60,6 +79,13 @@ from .refactoring import (
 from .refactoring import (
     rename_preview as _refactor_rename_preview,
 )
+
+# Scoring (bridge + surprise)
+from .scoring import (
+    BridgeScore,
+    bridge_scores,
+    compute_surprise_scoring,
+)
 from .search import (
     SearchHit,
     SearchIntent,
@@ -70,34 +96,6 @@ from .search import (
     task_aware_search,
 )
 from .semsearch import semantic_search
-from .export import export_graphml  # noqa: F401 -- re-exported for `graphician.analysis`
-
-# Graph algorithms (low-level)
-from .graph_algorithms import (
-    Component,
-    CoreNumber,
-    approx_betweenness,
-    core_numbers,
-    cyclic_components,
-)
-
-# Scoring (bridge + surprise)
-from .scoring import (
-    BridgeScore,
-    bridge_scores,
-    compute_surprise_scoring,
-)
-
-# Analysis tools (high-level queries)
-from .analysis_tools import (
-    HubNode,
-    find_articulation_points,
-    find_counterfactual,
-    find_cycles,
-    find_god_nodes,
-    find_large_functions,
-    find_motifs,
-)
 
 # Utilities and wrappers
 from .utilities import (

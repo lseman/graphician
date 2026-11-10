@@ -227,7 +227,7 @@ def _weighted_transitions(
             if neighbor not in node_index:
                 continue
             idx = node_index[neighbor]
-            w = _edge_weight(edge.kind) * max(edge.confidence.score(), 0.05)
+            w = _edge_weight(edge.kind) * edge.score()
             edges.append((idx, w))
         total = sum(w for _, w in edges)
         transitions.append({"edges": edges, "total": total})

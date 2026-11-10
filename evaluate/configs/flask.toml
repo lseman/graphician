@@ -1,0 +1,72 @@
+name = "flask"
+url = "https://github.com/pallets/flask"
+commit = "49943b5a94413a530761350f04e896f76e8d620e"
+evaluation_note = "Source-verified validation queries frozen before the first Flask ranking run. Graph reranking settings were selected on other repositories. Small manual set; not agent-success or SOTA evidence."
+
+[[search_queries]]
+query = "how are signed session cookies decoded with maximum age and invalid signatures handled"
+relevant_symbols = ["file::src/flask/sessions.py::SecureCookieSessionInterface::open_session"]
+
+[[search_queries]]
+query = "where are empty modified sessions removed and cookie attributes applied when saving"
+relevant_symbols = ["file::src/flask/sessions.py::SecureCookieSessionInterface::save_session"]
+
+[[search_queries]]
+query = "how are application instances and factory functions discovered in an imported module"
+relevant_symbols = ["file::src/flask/cli.py::find_best_app"]
+
+[[search_queries]]
+query = "where are dotenv files merged by precedence without replacing existing environment variables"
+relevant_symbols = ["file::src/flask/cli.py::load_dotenv"]
+
+[[search_queries]]
+query = "where are request preprocessing and dispatch wrapped with user exception handling before finalization"
+relevant_symbols = ["file::src/flask/app.py::Flask::full_dispatch_request"]
+
+[[search_queries]]
+query = "how are view return values converted from tuples dictionaries and generators into responses"
+relevant_symbols = ["file::src/flask/app.py::Flask::make_response"]
+
+[[search_queries]]
+query = "where are after request handlers called in reverse registration order before saving the session"
+relevant_symbols = ["file::src/flask/app.py::Flask::process_response"]
+
+[[search_queries]]
+query = "how are tagged JSON values recursively reconstructed in dictionaries and lists"
+relevant_symbols = ["file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan", "file::src/flask/json/tag.py::TaggedJSONSerializer::loads"]
+
+[[call_checks]]
+caller = "file::src/flask/app.py::Flask::full_dispatch_request"
+callee = "file::src/flask/app.py::Flask::dispatch_request"
+note = "Direct self.dispatch_request(ctx) call."
+
+[[call_checks]]
+caller = "file::src/flask/app.py::Flask::full_dispatch_request"
+callee = "file::src/flask/app.py::Flask::finalize_request"
+note = "Direct self.finalize_request(ctx, rv) call."
+
+[[call_checks]]
+caller = "file::src/flask/app.py::Flask::finalize_request"
+callee = "file::src/flask/app.py::Flask::make_response"
+note = "Direct self.make_response(rv) call."
+
+[[call_checks]]
+caller = "file::src/flask/app.py::Flask::finalize_request"
+callee = "file::src/flask/app.py::Flask::process_response"
+note = "Direct self.process_response(ctx, response) call."
+
+[[call_checks]]
+caller = "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session"
+callee = "file::src/flask/sessions.py::SessionInterface::get_cookie_name"
+note = "Inherited self.get_cookie_name(app) call."
+
+[[call_checks]]
+caller = "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session"
+callee = "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session"
+expected = false
+note = "Opening a session does not directly save it."
+
+[[call_checks]]
+caller = "file::src/flask/json/tag.py::TaggedJSONSerializer::loads"
+callee = "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan"
+note = "Direct self._untag_scan(loads(value)) call."

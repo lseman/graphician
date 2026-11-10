@@ -1,32 +1,28 @@
-"""Resolution of ``type::<Name>`` placeholder nodes.
+"""Resolve supertype placeholders while preserving source binding evidence.
 
-Some language extractors (notably Java's superclass / interface emission)
-create a fresh ``type::<Name>`` placeholder node for every extends/implements
-target, because resolving the reference to the actual defined class or
-interface would require whole-graph knowledge at single-file extraction
-time.  This mirrors ``call::<name>`` placeholders for calls — except
-nothing previously resolved these.
-
-This pass runs after the merged graph is assembled: for every
-``type::<Name>`` placeholder with a unique same-named ``Class``/``Trait``
-node elsewhere in the graph, every ``Inherits``/``Implements`` edge
-pointing at the placeholder is rewired to point at the real node instead,
-and the placeholder is dropped once it has no remaining edges.
-
-Ambiguous names (multiple candidates) are left as placeholders, matching
-the project's conservative-resolution philosophy used by
-``call_resolution``.
+Python and JavaScript edges use explicit imports, re-exports, and local
+class declarations. One shared placeholder can therefore resolve differently
+for different importing sources. Unsupported or ambiguous bindings remain
+unresolved. Other languages and source-less graphs retain unique-name
+resolution. Rewiring preserves the original edge's confidence and properties.
 """
 
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from .._extract import plan_type_resolution
 from ..core.edge import Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
 from ..core.node import NodeKind
+from .call_resolution import (
+    _build_imported_symbol_modules,
+    _module_matches_source,
+    _visible_imports,
+)
+from .import_resolution import ModuleResolver
 
 logger = logging.getLogger(__name__)
 
@@ -36,20 +32,23 @@ def resolve_type_placeholders(graph: Graph) -> int:
 
     Returns the number of edges rewired (not removed).
     """
+    constraints = _source_constraints(graph)
     if plan_type_resolution is not None:
         try:
             rewires, orphaned = plan_type_resolution(
                 [
-                    (nid.value, node.kind.value, node.name, node.qualified_name)
+                    (nid.value, "stub" if node.properties.get("_stub") else node.kind.value, node.name, node.qualified_name)
                     for nid, node in graph.nodes()
                 ],
                 [
                     (eid.value, src.value, dst.value, edge.kind.value)
                     for eid, src, dst, edge in graph.edges()
                 ],
+                [(eid.value, [target.value for target in targets]) for eid, targets in constraints.items()],
             )
-            for _edge_id, src, dst, kind in rewires:
-                graph.add_edge(NodeId(src), NodeId(dst), Edge.extracted(EdgeKind(kind)))
+            original_edges = {eid.value: edge for eid, _, _, edge in graph.edges()}
+            for _edge_id, src, dst, _kind in rewires:
+                graph.add_edge(NodeId(src), NodeId(dst), original_edges[_edge_id])
             graph.remove_edges_by_id([EdgeId(edge_id) for edge_id, *_ in rewires])
             for node_id in orphaned:
                 graph.remove_node(NodeId(node_id))
@@ -63,6 +62,7 @@ def resolve_type_placeholders(graph: Graph) -> int:
 def _resolve_type_placeholders_python(graph: Graph) -> int:
     """Reference implementation and fallback for native resolution."""
     by_name = _build_real_type_by_name(graph)
+    constraints = _source_constraints(graph)
 
     # Collect all type:: placeholders (they are emitted as Class nodes).
     placeholders: list[tuple[NodeId, str]] = []
@@ -72,27 +72,24 @@ def _resolve_type_placeholders_python(graph: Graph) -> int:
             placeholders.append((nid, bare))
 
     edges_to_remove: list[EdgeId] = []
-    edges_to_add: list[tuple[NodeId, NodeId, EdgeKind]] = []
+    edges_to_add: list[tuple[NodeId, NodeId, Edge]] = []
 
     for placeholder_id, name in placeholders:
         candidates = by_name.get(name)
-        if candidates is None or len(candidates) != 1:
-            continue  # Ambiguous or missing — leave the placeholder alone.
-        real_id = candidates[0]
-        if real_id == placeholder_id:
-            continue  # Already the real node.
-
         for edge_id, src, dst, edge in graph.edges():
             if dst != placeholder_id or edge.kind not in (
                 EdgeKind.INHERITS,
                 EdgeKind.IMPLEMENTS,
             ):
                 continue
+            allowed = constraints.get(edge_id, candidates or [])
+            if len(allowed) != 1 or allowed[0] == placeholder_id:
+                continue
             edges_to_remove.append(edge_id)
-            edges_to_add.append((src, real_id, edge.kind))
+            edges_to_add.append((src, allowed[0], edge))
 
-    for src, dst, kind in edges_to_add:
-        graph.add_edge(src, dst, Edge.extracted(kind))
+    for src, dst, edge in edges_to_add:
+        graph.add_edge(src, dst, edge)
 
     if edges_to_remove:
         graph.remove_edges_by_id(edges_to_remove)
@@ -114,6 +111,42 @@ def _build_real_type_by_name(graph: Graph) -> dict[str, list[NodeId]]:
         if (
             node.kind in (NodeKind.CLASS, NodeKind.TRAIT)
             and not node.qualified_name.startswith("type::")
+            and not node.properties.get("_stub")
         ):
             by_name.setdefault(node.name, []).append(nid)
     return by_name
+
+
+def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
+    """Resolve each source-backed Python/JS supertype in its own import scope."""
+    imports = _build_imported_symbol_modules(graph)
+    types = _build_real_type_by_name(graph)
+    modules = ModuleResolver(graph, types, imports,
+                             lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
+    constraints = {}
+    for eid, source, target, edge in graph.edges():
+        if edge.kind not in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}:
+            continue
+        owner, placeholder = graph.node(source), graph.node(target)
+        if (owner is None or not owner.source_uri or placeholder is None
+                or not placeholder.qualified_name.startswith("type::")):
+            continue
+        suffix = Path(owner.source_uri).suffix.lower()
+        if suffix not in {".py", ".js", ".jsx", ".mjs", ".cjs"}:
+            continue
+        name = placeholder.qualified_name.removeprefix("type::")
+        root, _, member = name.partition(".")
+        bindings, shadowed = _visible_imports(graph, source, root, imports)
+        allowed = []
+        for module, original in bindings:
+            public = (member if original == "*" else original + "." + member) if member else original
+            allowed.extend(modules.resolve(owner.source_uri, module, public))
+        if not bindings:
+            scope = shadowed or owner.qualified_name.rsplit("::", 1)[0]
+            local = graph.find_by_qname(scope + "::" + name.replace(".", "::"))
+            if local is not None:
+                allowed.append(local)
+        constraints[eid] = list(dict.fromkeys(candidate for candidate in allowed
+                                              if (node := graph.node(candidate)) is not None
+                                              and node.kind in {NodeKind.CLASS, NodeKind.TRAIT}))
+    return constraints

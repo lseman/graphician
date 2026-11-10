@@ -80,3 +80,68 @@ def test_reused_pipeline_full_rebuild_discards_old_symbols(tmp_path):
     graph = extractor.build(tmp_path)
     assert graph.find_by_qname("file::app.py::old") is None
     assert any(node.kind == NodeKind.FUNCTION and node.name == "new" for _, node in graph.nodes())
+
+
+@pytest.mark.parametrize("language", ["python", "javascript"])
+def test_incremental_reexport_retarget_matches_clean_build(tmp_path, language):
+    if language == "javascript":
+        sources = {
+            "a.js": "export function save() {}",
+            "b.js": "export function save() {}",
+            "index.js": "export {save} from './a.js';",
+            "main.js": "import {save} from './index.js'; function run() { save(); }",
+        }
+        barrel, replacement = "index.js", "export {save} from './b.js';"
+    else:
+        (tmp_path / "pkg").mkdir()
+        sources = {
+            "pkg/a.py": "def save(): pass\n",
+            "pkg/b.py": "def save(): pass\n",
+            "pkg/__init__.py": "from .a import save\n",
+            "main.py": "from pkg import save\ndef run(): save()\n",
+        }
+        barrel, replacement = "pkg/__init__.py", "from .b import save\n"
+    for name, text in sources.items():
+        (tmp_path / name).write_text(text)
+    initial = pipeline().build(tmp_path)
+    (tmp_path / barrel).write_text(replacement)
+    incremental = pipeline().update(tmp_path, initial, [barrel], [])
+    clean = pipeline().build(tmp_path)
+    assert structure(incremental) == structure(clean)
+
+
+@pytest.mark.parametrize("extension", ["py", "js"])
+def test_new_module_invalidates_previously_unresolved_import(tmp_path, extension):
+    main = tmp_path / f"main.{extension}"
+    main.write_text("from added import save\ndef run(): save()\n" if extension == "py"
+                    else "import {save} from './added.js'; function run() { save(); }")
+    initial = pipeline().build(tmp_path)
+    added = tmp_path / f"added.{extension}"
+    added.write_text("def save(): pass\n" if extension == "py" else "export function save() {}")
+    incremental = pipeline().update(tmp_path, initial, [added.name], [])
+    assert structure(incremental) == structure(pipeline().build(tmp_path))
+
+
+def test_added_qualified_python_module_uses_loaded_import_path(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg/__init__.py").write_text("")
+    (tmp_path / "main.py").write_text("import pkg.tools\ndef run(): pkg.tools.save()\n")
+    initial = pipeline().build(tmp_path)
+    (tmp_path / "pkg/tools.py").write_text("def save(): pass\n")
+    incremental = pipeline().update(tmp_path, initial, ["pkg/tools.py"], [])
+    assert structure(incremental) == structure(pipeline().build(tmp_path))
+
+
+def test_deleted_forwarder_invalidates_transitive_consumers(tmp_path):
+    sources = {
+        "storage.js": "export function save() {}",
+        "bridge.js": "export {save} from './storage.js';",
+        "index.js": "export {save} from './bridge.js';",
+        "main.js": "import {save} from './index.js'; function run() { save(); }",
+    }
+    for name, text in sources.items():
+        (tmp_path / name).write_text(text)
+    initial = pipeline().build(tmp_path)
+    (tmp_path / "bridge.js").unlink()
+    incremental = pipeline().update(tmp_path, initial, [], ["bridge.js"])
+    assert structure(incremental) == structure(pipeline().build(tmp_path))

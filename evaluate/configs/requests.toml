@@ -1,0 +1,68 @@
+name = "requests"
+url = "https://github.com/psf/requests"
+commit = "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+evaluation_note = "Manually source-verified development queries on Requests; not held-out or agent-success evidence."
+
+[[search_queries]]
+query = "how are authorization headers removed when redirecting to another host"
+relevant_symbols = ["file::src/requests/sessions.py::SessionRedirectMixin::rebuild_auth"]
+
+[[search_queries]]
+query = "where is the maximum number of redirects enforced"
+relevant_symbols = ["file::src/requests/sessions.py::SessionRedirectMixin::resolve_redirects"]
+
+[[search_queries]]
+query = "how are environment proxies and certificate bundle settings merged"
+relevant_symbols = ["file::src/requests/sessions.py::Session::merge_environment_settings"]
+
+[[search_queries]]
+query = "how is the connection adapter selected by URL prefix"
+relevant_symbols = ["file::src/requests/sessions.py::Session::get_adapter"]
+
+[[search_queries]]
+query = "where are HTTP error status codes converted to exceptions"
+relevant_symbols = ["file::src/requests/models.py::Response::raise_for_status"]
+
+[[search_queries]]
+query = "how is response content streamed in chunks"
+relevant_symbols = ["file::src/requests/models.py::Response::iter_content"]
+
+[[search_queries]]
+query = "where is JSON response encoding detected before decoding"
+relevant_symbols = ["file::src/requests/models.py::Response::json"]
+
+[[search_queries]]
+query = "how is a multipart request body encoded for file uploads"
+relevant_symbols = ["file::src/requests/models.py::RequestEncodingMixin::_encode_files", "file::src/requests/models.py::PreparedRequest::prepare_body"]
+
+[[search_queries]]
+query = "where are TLS certificates verified and client certificate paths checked"
+relevant_symbols = ["file::src/requests/adapters.py::HTTPAdapter::cert_verify"]
+
+[[search_queries]]
+query = "how are proxy connections cached and SOCKS proxies handled"
+relevant_symbols = ["file::src/requests/adapters.py::HTTPAdapter::proxy_manager_for"]
+
+[[search_queries]]
+query = "how are no_proxy host exclusions and IP address ranges checked"
+relevant_symbols = ["file::src/requests/utils.py::should_bypass_proxies"]
+
+[[search_queries]]
+query = "how are streamed response bytes incrementally decoded into unicode"
+relevant_symbols = ["file::src/requests/utils.py::stream_decode_response_unicode"]
+
+[[call_checks]]
+caller = "file::src/requests/sessions.py::Session::request"
+callee = "file::src/requests/sessions.py::Session::prepare_request"
+note = "Direct self.prepare_request(req) call in Session.request."
+
+[[call_checks]]
+caller = "file::src/requests/sessions.py::Session::request"
+callee = "file::src/requests/sessions.py::Session::send"
+note = "Direct self.send(prep, **send_kwargs) call in Session.request."
+
+[[call_checks]]
+caller = "file::src/requests/sessions.py::Session::request"
+callee = "file::src/requests/sessions.py::SessionRedirectMixin::get_redirect_target"
+expected = false
+note = "get_redirect_target is not a direct call from Session.request."

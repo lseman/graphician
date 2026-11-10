@@ -172,7 +172,7 @@ def find_paths(graph: Graph, q: PathQuery) -> list[list[NodeId]]:
                 continue
             if q.edge_kinds and edge.kind not in q.edge_kinds:
                 continue
-            if edge.confidence.score() < q.min_confidence:
+            if edge.score() < q.min_confidence:
                 continue
             queue.append([*path, neighbor])
 
@@ -212,13 +212,13 @@ def find_top_paths(
         )
         results: list[WeightedPath] = []
         for node_ids, cost, edge_info in raw:
-            edges: list[tuple[EdgeKind, float]] = [
+            native_edges: list[tuple[EdgeKind, float]] = [
                 (EdgeKind(e), c) for e, c in edge_info
             ]
             results.append(WeightedPath(
                 nodes=[NodeId(nid) for nid in node_ids],
                 cost=float(cost),
-                edges=edges,
+                edges=native_edges,
             ))
         return results
 
@@ -229,16 +229,19 @@ def find_top_paths(
     import heapq
 
     class _Candidate:
-        __slots__ = ("cost", "nodes")
+        __slots__ = ("cost", "edges", "nodes")
 
-        def __init__(self, nodes: list[NodeId], cost: float) -> None:
+        def __init__(
+            self, nodes: list[NodeId], cost: float, edges: list[tuple[EdgeKind, float]]
+        ) -> None:
+            self.edges = edges
             self.nodes = nodes
             self.cost = cost
 
         def __lt__(self, other: _Candidate) -> bool:
             return self.cost < other.cost
 
-    heap: list[_Candidate] = [_Candidate([q.from_id], 0.0)]
+    heap: list[_Candidate] = [_Candidate([q.from_id], 0.0, [])]
     chosen: list[WeightedPath] = []
     node_expansions: dict[NodeId, int] = {}
     expansions = 0
@@ -265,21 +268,16 @@ def find_top_paths(
                         is_diverse = False
                         break
                 if is_diverse or len(chosen) < 3:
-                    edges: list[tuple[EdgeKind, float]] = []
-                    for i in range(len(cand.nodes) - 1):
-                        src = cand.nodes[i]
-                        for nbr, edge in graph.out_neighbors(src):
-                            if nbr == cand.nodes[i + 1]:
-                                edges.append((edge.kind, edge.confidence.score()))
-                                break
                     chosen.append(WeightedPath(
                         nodes=list(cand.nodes),
                         cost=cand.cost,
-                        edges=edges,
+                        edges=cand.edges,
                     ))
-                    if q.to_id is not None and len(cand.nodes) > q.max_hops:
-                        continue
                     continue
+
+        # Record boundary paths above, but never queue paths beyond the limit.
+        if len(cand.nodes) - 1 >= q.max_hops:
+            continue
 
         # Expand (bounded: per-node cap + total budget)
         if expansions >= expansion_budget:
@@ -295,10 +293,13 @@ def find_top_paths(
                 continue
             if q.edge_kinds and edge.kind not in q.edge_kinds:
                 continue
-            if edge.confidence.score() < q.min_confidence:
+            if edge.score() < q.min_confidence:
                 continue
-            new_cost = cand.cost + _path_edge_cost(edge.kind, edge.confidence.score())
-            heapq.heappush(heap, _Candidate([*cand.nodes, neighbor], new_cost))
+            new_cost = cand.cost + _path_edge_cost(edge.kind, edge.score())
+            heapq.heappush(heap, _Candidate(
+                [*cand.nodes, neighbor], new_cost,
+                [*cand.edges, (edge.kind, edge.score())],
+            ))
 
     # Sort and limit
     chosen.sort(key=lambda p: p.cost)
@@ -358,7 +359,7 @@ def callers_of(
     visited: set[int] = {node_id.value}
     queue: deque[int] = deque()
     for prev, edge in graph.in_neighbors(node_id):
-        if edge.kind == EdgeKind.CALLS and edge.confidence.score() >= min_confidence:
+        if edge.kind == EdgeKind.CALLS and edge.score() >= min_confidence:
             queue.append(prev.value)
     results: list[NodeId] = []
     while queue:
@@ -370,7 +371,7 @@ def callers_of(
         for prev, edge in graph.in_neighbors(NodeId(nid)):
             pval = prev.value if isinstance(prev, NodeId) else prev
             if (edge.kind == EdgeKind.CALLS
-                    and edge.confidence.score() >= min_confidence
+                    and edge.score() >= min_confidence
                     and pval not in visited):
                 queue.append(pval)
     return results
@@ -455,7 +456,7 @@ def _bfs_optimized(
         if depth >= max_hops:
             continue
         for neighbor, edge in graph.out_neighbors(NodeId(nid)):
-            if edge.confidence.score() < filter_confidence:
+            if edge.score() < filter_confidence:
                 continue
             if edge_kind is not None and edge.kind != edge_kind:
                 continue

@@ -122,3 +122,27 @@ class TestStubDialectInference:
     def test_default_python(self):
         assert _infer_stub_dialect("MyCustomType") == "python"
         assert _infer_stub_dialect("List") == "python"
+
+
+def test_cross_language_removes_exact_placeholders_and_preserves_other_calls():
+    graph = Graph()
+    caller = make_fn(graph, "file::main.py::run", "main.py")
+    registry = CrossLanguageRegistry()
+    registry.register_type("stub::JSONParser", "rust", NodeKind.CLASS, "rust")
+    stub = make_stub(graph, "stub::JSONParser", "rust")
+    for name in ["create_user", "parse_user"]:
+        registry._callee_index[name] = ["stub::JSONParser"]
+        placeholder = make_fn(graph, "call::" + name)
+        graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
+    real = make_fn(graph, "file::local.py::existing", "local.py")
+    graph.add_edge(caller, real, Edge.extracted(EdgeKind.CALLS))
+    assert resolve_cross_language_calls(graph, registry) == 1
+    assert list(graph.out_neighbors(caller)) == [
+        (real, Edge.extracted(EdgeKind.CALLS)),
+        (stub, Edge.inferred(EdgeKind.CALLS, 0.5)
+         .with_property("resolved_from", "call_placeholder::cross_language")
+         .with_property("cross_language", True)),
+    ]
+    assert graph.find_by_qname("call::create_user") is None
+    assert graph.find_by_qname("call::parse_user") is None
+    assert resolve_cross_language_calls(graph, registry) == 0

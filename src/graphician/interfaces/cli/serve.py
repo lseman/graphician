@@ -196,7 +196,7 @@ def _graph_json(db_path: str, algorithm: str, request_path: str) -> str:
             "source": src.value,
             "target": dst.value,
             "kind": edge.kind.value,
-            "confidence": edge.confidence.score(),
+            "confidence": edge.score(),
         })
 
     total_nodes = len(all_nodes)

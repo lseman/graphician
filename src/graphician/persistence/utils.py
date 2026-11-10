@@ -7,6 +7,7 @@ time formatting, confidence class names, and graph serialization.
 from __future__ import annotations
 
 import json
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,6 +31,17 @@ def confidence_class_name(confidence: Confidence) -> str:
     if hasattr(confidence, 'value'):
         return confidence.value
     return str(confidence)
+
+
+def edge_properties(properties: str | None, confidence: Confidence | str, score: float) -> dict[str, Any]:
+    """Recover numeric confidence from canonical rows that predate score properties."""
+    parsed = json.loads(properties) if properties else {}
+    result = parsed if isinstance(parsed, dict) else {}
+    if (confidence not in {Confidence.EXTRACTED, Confidence.AMBIGUOUS} and "score" not in result
+            and isinstance(score, (int, float)) and not isinstance(score, bool)
+            and 0 < score <= 1 and math.isfinite(score)):
+        result["score"] = float(score)
+    return result
 
 
 def graph_to_payload(graph: Graph) -> dict[str, Any]:

@@ -5,6 +5,7 @@ Wraps the Rust-accelerated extractors for Rust, TypeScript, JavaScript, Java, an
 
 from __future__ import annotations
 
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +55,13 @@ def _add_node(
 def _parse_properties(props: Any) -> dict[str, Any]:
     """Parse properties from various formats into a dict."""
     if isinstance(props, dict):
-        return props
+        import json
+        result = dict(props)
+        for key in ("imported_symbols", "exported_names", "local_bindings", "reassigned_bindings", "reexported_symbols", "reexport_all", "exported_locals"):
+            if isinstance(result.get(key), str):
+                with suppress(json.JSONDecodeError):
+                    result[key] = json.loads(result[key])
+        return result
     if isinstance(props, str):
         try:
             import json
@@ -89,6 +96,11 @@ def _extract_file(
     result = rust_fn(raw, file_path=str(record_path), file_qn=file_qn or "")
 
     # Create file node
+    file_properties = {"dialect": dialect}
+    for node_data in result["nodes"]:
+        if node_data["kind"] == "file":
+            file_properties.update(_parse_properties(node_data.get("properties", {})))
+            break
     _add_node(
         graph,
         NodeKind.FILE,
@@ -97,7 +109,7 @@ def _extract_file(
         0,
         0,
         source_text=source,
-        props={"dialect": dialect},
+        props=file_properties,
     )
 
     # Add nodes
@@ -115,14 +127,15 @@ def _extract_file(
         }
         kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
         props = _parse_properties(node_data.get("properties", {}))
+        synthetic_module = kind is NodeKind.MODULE and not node_data.get("source_uri")
         _add_node(
             graph,
             kind,
             node_data["qualified_name"],
-            record_path,
+            Path("") if synthetic_module else record_path,
             max(0, node_data["line_start"] - 1),
             max(0, node_data["line_end"] - 1),
-            source_text=node_data.get("source_text", ""),
+            source_text=None if synthetic_module else node_data.get("source_text", ""),
             props=props,
         )
 
@@ -138,6 +151,8 @@ def _extract_file(
         edge_kind = None
         if edge_data["kind"] == "defines":
             edge_kind = EdgeKind.DEFINES
+        elif edge_data["kind"] == "calls":
+            edge_kind = EdgeKind.CALLS
         elif edge_data["kind"] == "imports":
             edge_kind = EdgeKind.IMPORTS
         elif edge_data["kind"] == "inherits":
@@ -150,7 +165,9 @@ def _extract_file(
             edge_kind = EdgeKind.DATA_FLOW
 
         if edge_kind:
-            graph.add_edge(src_id, dst_id, Edge.extracted(edge_kind))
+            edge = Edge.extracted(edge_kind)
+            edge.properties.update(_parse_properties(edge_data.get("properties", {})))
+            graph.add_edge(src_id, dst_id, edge)
 
     # Add call placeholders
     for call_data in result["calls"]:

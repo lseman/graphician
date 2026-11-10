@@ -33,9 +33,11 @@ type CallResolution = (u64, u64, u64, String, bool);
 /// `(edge_id, source, replacement_target, kind)` plus placeholder IDs that
 /// become isolated once those edges are removed.
 #[pyfunction]
+#[pyo3(signature = (nodes, edges, candidate_constraints=None))]
 pub fn plan_type_resolution(
     nodes: Vec<NodeRecord>,
     edges: Vec<EdgeRecord>,
+    candidate_constraints: Option<Vec<(u64, Vec<u64>)>>,
 ) -> (Vec<TypeRewire>, Vec<u64>) {
     let mut real_types: HashMap<String, Vec<u64>> = HashMap::new();
     let mut placeholders = Vec::new();
@@ -60,13 +62,23 @@ pub fn plan_type_resolution(
         )
         .collect();
 
+    let constraints: HashMap<u64, Vec<u64>> = candidate_constraints.unwrap_or_default().into_iter().collect();
+    let placeholder_ids: HashSet<u64> = placeholders.iter().map(|(id, _)| *id).collect();
     let mut rewires = Vec::new();
     let mut removed_edge_ids = HashSet::new();
     for (edge_id, source, target, kind) in &edges {
         if kind != "inherits" && kind != "implements" {
             continue;
         }
-        if let Some(&replacement) = replacement_by_placeholder.get(target) {
+        let replacement = if let Some(allowed) = constraints.get(edge_id) {
+            match allowed.as_slice() {
+                [replacement] if replacement != target && placeholder_ids.contains(target) => Some(*replacement),
+                _ => None,
+            }
+        } else {
+            replacement_by_placeholder.get(target).copied()
+        };
+        if let Some(replacement) = replacement {
             rewires.push((*edge_id, *source, replacement, kind.clone()));
             removed_edge_ids.insert(*edge_id);
         }
@@ -169,13 +181,23 @@ fn module_matches_source(module: &str, caller_uri: &str, candidate_uri: &str) ->
 /// receiver_type, suppressed_name)`. Receiver type inference remains in the
 /// Python adapter because it consumes language-specific source text; all
 /// graph-wide indexing, selection, ranking, and deduplication happen here.
+/// Optional per-edge candidate constraints are applied before every tier;
+/// an empty allowed set preserves the unresolved constrained call. Allowed
+/// targets may have a different definition name when an imported alias is used.
 #[pyfunction]
+#[pyo3(signature = (nodes, edges, import_tokens, imported_bindings, candidate_constraints=None))]
 pub fn plan_call_resolution(
     nodes: Vec<CallNodeRecord>,
     edges: Vec<CallEdgeRecord>,
     import_tokens: Vec<(String, Vec<String>)>,
     imported_bindings: Vec<ImportedBinding>,
+    candidate_constraints: Option<Vec<(u64, Vec<u64>)>>,
 ) -> (Vec<CallResolution>, Vec<u64>) {
+    let constraints: HashMap<u64, HashSet<u64>> = candidate_constraints
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(edge, candidates)| (edge, candidates.into_iter().collect()))
+        .collect();
     let node_order: Vec<u64> = nodes.iter().map(|record| record.0).collect();
     let nodes: HashMap<u64, CallNode> = nodes
         .into_iter()
@@ -196,6 +218,8 @@ pub fn plan_call_resolution(
         let node = &nodes[&id];
         if matches!(node.kind.as_str(), "function" | "method" | "class" | "type")
             && !node.qualified_name.starts_with("call::")
+            && !node.qualified_name.starts_with("stub::")
+            && !node.qualified_name.starts_with("type::")
         {
             by_name.entry(node.name.clone()).or_default().push(id);
         }
@@ -256,6 +280,15 @@ pub fn plan_call_resolution(
                 }
             }
         }
+        let constrained = constraints.get(edge_id);
+        if let Some(allowed) = constrained {
+            candidates = allowed
+                .iter()
+                .filter(|candidate| nodes.contains_key(candidate))
+                .copied()
+                .collect();
+            candidates.sort_unstable();
+        }
         if candidates.is_empty() {
             if *suppressed {
                 stale.push(*edge_id);
@@ -265,7 +298,15 @@ pub fn plan_call_resolution(
 
         let mut selected: Option<(u64, &str, bool)> = None;
         if candidates.len() == 1 && !suppressed {
-            selected = Some((candidates[0], "unique_name", true));
+            selected = Some((
+                candidates[0],
+                if constrained.is_some() {
+                    "binding"
+                } else {
+                    "unique_name"
+                },
+                constrained.is_none(),
+            ));
         }
         if selected.is_none() {
             if let Some(uri) = source_uri {
@@ -280,7 +321,15 @@ pub fn plan_call_resolution(
                     })
                     .collect();
                 if let [candidate] = local.as_slice() {
-                    selected = Some((*candidate, "file_local", true));
+                    selected = Some((
+                        *candidate,
+                        if constrained.is_some() {
+                            "binding"
+                        } else {
+                            "file_local"
+                        },
+                        constrained.is_none(),
+                    ));
                 }
             }
         }
@@ -402,32 +451,19 @@ pub fn plan_call_resolution(
             let scored: Vec<_> = candidates
                 .iter()
                 .copied()
-                .map(|c| {
-                    (
-                        c,
-                        incoming_call_count.get(&c).copied().unwrap_or(0),
-                    )
-                })
+                .map(|c| (c, incoming_call_count.get(&c).copied().unwrap_or(0)))
                 .collect();
-            let max_score = scored
-                .iter()
-                .map(|(_, s)| *s)
-                .max()
-                .unwrap_or(0);
+            let max_score = scored.iter().map(|(_, s)| *s).max().unwrap_or(0);
             // Require: (1) at least 2 incoming calls to be considered
             // popular enough, (2) winner must have at least 2x the
             // runner-up to avoid picking stdlib functions that barely
             // edge out project functions with the same name.
             if max_score >= 2 {
-                let runners_up: Vec<_> = scored
+                let runner_up_score = scored
                     .iter()
-                    .copied()
                     .filter(|(_, s)| *s < max_score)
-                    .map(|(c, _)| c)
-                    .collect();
-                let runner_up_score = runners_up
-                    .iter()
-                    .find_map(|c| incoming_call_count.get(c).copied())
+                    .map(|(_, score)| *score)
+                    .max()
                     .unwrap_or(0);
                 if max_score >= runner_up_score * 2 {
                     let winners: Vec<_> = scored
@@ -466,7 +502,7 @@ mod tests {
         ];
         let edges = vec![(10, 2, 1, "implements".into())];
 
-        let (rewires, orphaned) = plan_type_resolution(nodes, edges);
+        let (rewires, orphaned) = plan_type_resolution(nodes, edges, None);
 
         assert_eq!(rewires, vec![(10, 2, 3, "implements".into())]);
         assert_eq!(orphaned, vec![1]);
@@ -482,9 +518,24 @@ mod tests {
         ];
         let edges = vec![(10, 2, 1, "defines".into())];
 
-        let (rewires, orphaned) = plan_type_resolution(nodes, edges);
+        let (rewires, orphaned) = plan_type_resolution(nodes, edges, None);
 
         assert!(rewires.is_empty());
         assert!(orphaned.is_empty());
     }
+    #[test]
+    fn type_constraints_apply_to_edges_not_shared_placeholders() {
+        let nodes = vec![
+            (1, "class".into(), "Base".into(), "type::Base".into()),
+            (2, "class".into(), "One".into(), "pkg::One".into()),
+            (3, "class".into(), "Base".into(), "a::Base".into()),
+            (4, "class".into(), "Base".into(), "b::Base".into()),
+        ];
+        let edges = vec![(10, 2, 1, "inherits".into()), (11, 2, 1, "implements".into()), (12, 2, 1, "inherits".into())];
+        let constraints = Some(vec![(10, vec![3]), (11, vec![4]), (12, vec![])]);
+        let (rewires, orphaned) = plan_type_resolution(nodes, edges, constraints);
+        assert_eq!(rewires, vec![(10, 2, 3, "inherits".into()), (11, 2, 4, "implements".into())]);
+        assert!(orphaned.is_empty());
+    }
+
 }

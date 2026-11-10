@@ -1,8 +1,10 @@
-"""Split oversized communities — recursively subdivide large groups."""
+"""Bounded, graph-based subdivision of oversized communities."""
 
 from __future__ import annotations
 
-from collections import defaultdict
+import math
+from collections import defaultdict, deque
+from copy import deepcopy
 from typing import Any
 
 from ...core.graph import Graph
@@ -10,96 +12,105 @@ from ...core.id import NodeId
 from .core import CommunityOptions
 from .leiden import leiden_with_options
 
+_MAX_SPLIT_DEPTH = 4
+
 
 def split_oversized(
     graph: Graph,
     threshold_pct: float = 0.05,
     min_size: int = 3,
 ) -> dict[str, Any]:
-    """Split oversized communities by recursively subdividing.
+    """Refine oversized Leiden groups at increasing resolution.
 
-    Uses Leiden on subgraphs of communities that exceed the threshold.
-    Returns updated community assignments and split details.
+    threshold_pct is a fraction of all nodes. min_size constrains newly split
+    groups, not existing isolates. Groups without a valid subdivision remain
+    intact, even when they exceed the requested size. Original node IDs are
+    preserved across temporary, renumbered subgraphs.
     """
-    # Get initial communities
-    initial_communities = leiden_with_options(graph, CommunityOptions(max_passes=10, max_levels=5))
-    total_nodes = graph.node_count()
-    threshold = max(int(total_nodes * threshold_pct), min_size)
-
-    # Build community membership (node_id -> cid)
-    size_map: dict[int, list[NodeId]] = defaultdict(list)
-    for nid, cid in initial_communities.items():
-        size_map[cid].append(nid)
-
-    # Assign new IDs for split communities
-    max_cid = max(initial_communities.values()) if initial_communities else 0
-    next_id = max_cid + 1000
-
-    # Result starts as initial assignment
-    result: dict[NodeId, int] = dict(initial_communities)
-
+    if not math.isfinite(threshold_pct) or not 0 < threshold_pct <= 1:
+        raise ValueError("threshold_pct must be finite and in (0, 1]")
+    if min_size < 1:
+        raise ValueError("min_size must be positive")
+    initial = leiden_with_options(graph, CommunityOptions(max_passes=10, max_levels=5))
+    groups: dict[int, list[NodeId]] = defaultdict(list)
+    for nid, cid in initial.items():
+        groups[cid].append(nid)
+    original_count = len(groups)
+    threshold = max(math.ceil(graph.node_count() * threshold_pct), min_size)
+    next_id = max(groups, default=-1) + 1
+    pending = deque((cid, members, 0) for cid, members in sorted(groups.items()))
     splits: list[dict[str, Any]] = []
-
-    for cid, members in size_map.items():
+    unsplit: list[dict[str, Any]] = []
+    while pending:
+        cid, members, depth = pending.popleft()
         if len(members) <= threshold:
             continue
+        reason = ""
+        if depth >= _MAX_SPLIT_DEPTH:
+            reason = "depth_limit"
+        elif len(members) < 2 * min_size:
+            reason = "min_size"
+        if reason:
+            unsplit.append({"community": cid, "size": len(members), "reason": reason})
+            continue
+        subgraph, originals = _subgraph_with_mapping(graph, members)
+        labels = leiden_with_options(subgraph, CommunityOptions(
+            resolution=2.0 ** (depth + 1), max_passes=10, max_levels=5,
+        ))
+        children: dict[int, list[NodeId]] = defaultdict(list)
+        for local, label in labels.items():
+            children[label].append(originals[local])
+        if len(children) < 2 or any(len(child) < min_size for child in children.values()):
+            unsplit.append({"community": cid, "size": len(members),
+                            "reason": "no_valid_subdivision"})
+            continue
+        del groups[cid]
+        child_ids = []
+        for _, child in sorted(children.items()):
+            child_ids.append(next_id)
+            groups[next_id] = child
+            pending.append((next_id, child, depth + 1))
+            next_id += 1
+        splits.append({"original_community": cid, "original_size": len(members),
+                       "sub_communities": len(child_ids), "children": child_ids})
 
-        # Build subgraph from members
-        sub_graph = _build_subgraph(graph, members)
-
-        # Run Leiden on subgraph
-        sub_communities = leiden_with_options(sub_graph, CommunityOptions(max_passes=10, max_levels=5))
-
-        # Map sub-community IDs to new global IDs
-        for sub_cid in sorted(sub_communities.values()):
-            sub_members = [nid for nid, c in sub_communities.items() if c == sub_cid]
-            if len(sub_members) >= min_size:
-                new_cid = next_id
-                next_id += 1
-            else:
-                new_cid = cid
-            for nid in sub_members:
-                result[nid] = new_cid
-
-        splits.append({
-            "original_community": cid,
-            "original_size": len(members),
-            "sub_communities": len(set(sub_communities.values())),
-        })
-
-    # Convert result to set-based format
-    new_communities: dict[int, set[NodeId]] = defaultdict(set)
-    for nid, cid in result.items():
-        new_communities[cid].add(nid)
-
+    names = {nid: node.qualified_name for nid, node in graph.nodes()}
     return {
         "operation": "split_oversized",
+        "algorithm": "leiden",
         "threshold": threshold,
-        "original_count": len(initial_communities),
+        "original_count": original_count,
         "split_count": len(splits),
-        "final_count": len(new_communities),
+        "final_count": len(groups),
         "splits": splits,
+        "unsplit_communities": unsplit,
+        "communities": [
+            {"id": cid, "size": len(members),
+             "node_ids": [nid.value for nid in sorted(members, key=lambda nid: nid.value)],
+             "nodes": [names[nid]
+                       for nid in sorted(members, key=lambda nid: nid.value)]}
+            for cid, members in sorted(groups.items())
+        ],
     }
 
 
-def _build_subgraph(graph: Graph, member_ids: list[NodeId]) -> Graph:
-    """Build a subgraph containing only the specified members and edges between them."""
-    member_set = {nid.value for nid in member_ids}
-    node_map: dict[NodeId, NodeId] = {}
-
-    sub_graph = Graph()
-
-    # Add nodes
-    for nid in member_ids:
+def _subgraph_with_mapping(
+    graph: Graph, member_ids: list[NodeId],
+) -> tuple[Graph, dict[NodeId, NodeId]]:
+    """Return an independent induced graph and local-to-original ID map."""
+    local_ids: dict[NodeId, NodeId] = {}
+    subgraph = Graph()
+    for nid in sorted(member_ids, key=lambda nid: nid.value):
         node = graph.node(nid)
         if node is not None:
-            new_nid = sub_graph.add_node(node)
-            node_map[nid] = new_nid
-
-    # Add edges between members
-    for nid in member_ids:
+            local_ids[nid] = subgraph.add_node(deepcopy(node))
+    for nid, local in local_ids.items():
         for dst, edge in graph.out_neighbors(nid):
-            if dst.value in member_set and nid in node_map and dst in node_map:
-                sub_graph.add_edge(node_map[nid], node_map[dst], edge)
+            if dst in local_ids:
+                subgraph.add_edge(local, local_ids[dst], deepcopy(edge))
+    return subgraph, {local: original for original, local in local_ids.items()}
 
-    return sub_graph
+
+def _build_subgraph(graph: Graph, member_ids: list[NodeId]) -> Graph:
+    """Build an independent induced subgraph (IDs may be renumbered)."""
+    return _subgraph_with_mapping(graph, member_ids)[0]

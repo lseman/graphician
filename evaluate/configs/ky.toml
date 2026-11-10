@@ -1,0 +1,83 @@
+name = "ky"
+url = "https://github.com/sindresorhus/ky"
+commit = "3541888878c4d303a8bc2ad61815f4e048f55a5d"
+evaluation_note = "Nine manually source-verified direct-call pairs and six retrieval queries, each frozen before its first evaluation run. Development regression evidence for TypeScript arrows, .js import specifiers resolving to .ts files, class static calls, module initialization, and deferred callback ownership. Not held-out or whole-graph accuracy."
+
+[[call_checks]]
+caller = "file::source/utils/is.ts::isNonArrayObject"
+callee = "file::source/utils/is.ts::isObject"
+note = "Expression-bodied exported arrow calls the local isObject arrow."
+
+[[call_checks]]
+caller = "file::source/utils/normalize.ts::normalizeRetryOptions"
+callee = "file::source/utils/is.ts::isNonArrayObject"
+note = "Direct call imported from ./is.js, whose source is is.ts."
+
+[[call_checks]]
+caller = "file::source/utils/normalize.ts::normalizeRetryOptions"
+callee = "file::source/utils/is.ts::isNonNegativeNumber"
+note = "Direct call inside the validation loop through the same .js specifier."
+
+[[call_checks]]
+caller = "file::source/index.ts::createRequest"
+callee = "file::source/core/Ky.ts::Ky::create"
+note = "Direct Ky.create call through an imported class."
+
+[[call_checks]]
+caller = "file::source/index.ts"
+callee = "file::source/index.ts::createInstance"
+note = "Module initialization invokes createInstance to produce the default export."
+
+[[call_checks]]
+caller = "file::source/index.ts::createInstance"
+callee = "file::source/utils/merge.ts::validateAndMerge"
+expected = false
+note = "These calls belong to nested functions created by the factory, not the factory body."
+
+[[call_checks]]
+caller = "file::source/index.ts::createInstance"
+callee = "file::source/index.ts::createRequest"
+expected = false
+note = "The request calls belong to deferred ky functions, not factory execution."
+
+[[call_checks]]
+caller = "file::source/index.ts::createRequest"
+callee = "file::source/utils/merge.ts::validateAndMerge"
+expected = false
+note = "createRequest invokes its getOptions parameter; it does not directly invoke validateAndMerge."
+
+[[call_checks]]
+caller = "file::source/utils/normalize.ts::normalizeRetryOptions"
+callee = "file::source/utils/normalize.ts::normalizeRetryMethod"
+expected = false
+note = "The invocation is owned by the nested methods.map callback."
+
+[[search_queries]]
+query = "where are retry limits methods status codes and backoff options validated"
+relevant_files = ["source/utils/normalize.ts"]
+relevant_symbols = ["file::source/utils/normalize.ts::normalizeRetryOptions"]
+
+[[search_queries]]
+query = "how are Request objects from another realm recognized using their internal brand"
+relevant_files = ["source/utils/is.ts"]
+relevant_symbols = ["file::source/utils/is.ts::isRequest"]
+
+[[search_queries]]
+query = "where are plain objects and arrays recursively cloned while preserving shared and cyclic references"
+relevant_files = ["source/utils/merge.ts"]
+relevant_symbols = ["file::source/utils/merge.ts::cloneDeep"]
+
+[[search_queries]]
+query = "where are errors thrown during request setup converted into rejected response promises"
+relevant_files = ["source/index.ts"]
+relevant_symbols = ["file::source/index.ts::createRequest"]
+
+[[search_queries]]
+query = "how are headers merged with undefined deletion markers from the second source"
+relevant_files = ["source/utils/merge.ts"]
+relevant_symbols = ["file::source/utils/merge.ts::mergeHeaders"]
+
+[[search_queries]]
+query = "where are option arguments checked to be objects before deep merging"
+relevant_files = ["source/utils/merge.ts"]
+relevant_symbols = ["file::source/utils/merge.ts::validateAndMerge"]

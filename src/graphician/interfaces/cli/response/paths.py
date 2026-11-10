@@ -142,7 +142,9 @@ def _simple_paths(graph, from_id, to_id, max_hops, limit):
             edge_cost = 1.0
             if edge and hasattr(edge, "confidence"):
                 confidence = edge.confidence
-                if hasattr(confidence, "score"):
+                if hasattr(edge, "score"):
+                    confidence_score = edge.score()
+                elif hasattr(confidence, "score"):
                     confidence_score = confidence.score()
                 elif isinstance(confidence, (int, float)):
                     confidence_score = float(confidence)

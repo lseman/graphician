@@ -64,10 +64,11 @@ class AdjacencyConfig:
         """Compute the numeric weight for an edge."""
         if self.exclude_ambiguous and edge.confidence == Confidence.AMBIGUOUS:
             return 0.0
-        if edge.confidence.score() < self.min_confidence:
+        if edge.score() < self.min_confidence:
             return 0.0
         base = self.weights.get(edge.kind, 0.5)
-        return base * max(edge.confidence.score(), 0.05)
+        confidence = 0.05 if edge.confidence == Confidence.AMBIGUOUS else edge.score()
+        return base * confidence
 
 
 def build_adjacency_matrix(

@@ -234,7 +234,7 @@ class CrossLanguageRegistry:
 
     def lookup_by_name(self, name: str) -> list[CrossLangType]:
         """Look up types by method/function name."""
-        return self._types.values()
+        return list(self._types.values())
 
     def get_boundaries(self) -> list[FFIBoundary]:
         return self._boundaries
@@ -421,10 +421,18 @@ def resolve_cross_language_calls(
 
         target_id = target_node
         additions.append((src.value, target_id.value, "cross_language", False))
-        stale_edges.append(eid)
+        stale_edges.append(_eid)
 
-    # Apply additions
+    # Apply additions once per caller/target even when several placeholders
+    # map to the same library type, or an incremental pass revisits the graph.
+    existing_calls = {(src.value, dst.value) for _, src, dst, edge in graph.edges()
+                      if edge.kind is EdgeKind.CALLS}
+    added = 0
     for src_val, dst_val, tag, _structural in additions:
+        if (src_val, dst_val) in existing_calls:
+            continue
+        existing_calls.add((src_val, dst_val))
+        added += 1
         edge = Edge.inferred(EdgeKind.CALLS, 0.5)
         edge.properties["resolved_from"] = f"call_placeholder::{tag}"
         edge.properties["cross_language"] = True
@@ -444,7 +452,7 @@ def resolve_cross_language_calls(
         for nid in to_remove:
             graph.remove_node(nid)
 
-    return len(additions)
+    return added
 
 
 def _resolve_cross_language_candidate(
@@ -503,7 +511,7 @@ def _resolve_cross_language_candidate(
     return None
 
 
-def _create_stub_node(graph: Graph, qname: str) -> Node | None:
+def _create_stub_node(graph: Graph, qname: str) -> NodeId | None:
     """Create or return a stub node for a cross-language type."""
     type_name = qname[len("stub::"):] if qname.startswith("stub::") else qname
 

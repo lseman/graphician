@@ -1,0 +1,58 @@
+name = "express"
+url = "https://github.com/expressjs/express"
+commit = "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+evaluation_note = "Eight source-verified development queries with file labels, allowing evaluation before assigned JavaScript methods are extracted. Not held-out or agent-success evidence."
+required_symbols = ["file::lib/response.js::res::status", "file::lib/response.js::res::json", "file::lib/response.js::res::sendFile", "file::lib/response.js::res::download", "file::lib/response.js::res::format", "file::lib/response.js::res::cookie", "file::lib/response.js::res::redirect", "file::lib/application.js::app::listen"]
+
+[[search_queries]]
+query = "where are response status codes validated as integers within range"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "how are JSON responses serialized with replacer spaces and escape settings"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "where does sending a file require an absolute path or root option"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "how is the content disposition header set for a file download attachment"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "how is an accepted content type selected before invoking the response handler"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "where are signed cookies serialized and their maximum age converted to seconds"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "how are redirect location headers and HTML response bodies generated"
+relevant_files = ["lib/response.js"]
+
+[[search_queries]]
+query = "where is the HTTP server created and listen errors passed to the callback"
+relevant_files = ["lib/application.js"]
+
+[[call_checks]]
+caller = "file::lib/application.js::app::set"
+callee = "file::lib/utils.js::exports::compileETag"
+note = "Direct compileETag(val) call through require('./utils').compileETag."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::set"
+callee = "file::lib/utils.js::exports::compileQueryParser"
+note = "Direct compileQueryParser(val) call through the utils property import."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::set"
+callee = "file::lib/utils.js::exports::compileTrust"
+note = "Direct compileTrust(val) call through the utils property import."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::defaultConfiguration"
+callee = "file::lib/view.js::View::prototype::resolve"
+expected = false
+note = "resolve('views') comes from node:path; it is not View.prototype.resolve."

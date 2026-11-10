@@ -8,8 +8,12 @@ description = "Graphician's native extraction and graph-analysis engine"
 name = "graphician_native"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
 [dependencies]
-pyo3 = { version = "0.25", features = ["extension-module", "abi3-py311"] }
+pyo3 = { version = "0.25", features = ["abi3-py311"] }
 tree-sitter = "0.26"
 tree-sitter-python = "0.25"
 tree-sitter-typescript = "0.23"

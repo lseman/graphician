@@ -30,9 +30,13 @@ from graphician.core.node import Node, NodeKind
 
 # Import shared utilities from base.py
 from .base import _children, _text
-
-
-
+from .javascript_bindings import (
+    exported_locals,
+    exported_names,
+    leading_comments,
+    scope_bindings,
+    statement_import,
+)
 
 
 def _add_node(
@@ -64,6 +68,19 @@ def _add_node(
     return result
 
 
+def _implicit_exports(node: ts.Node, declaration_only: bool) -> bool:
+    return declaration_only and not any(
+        child.type == "export_statement" and child.child_by_field_name("declaration") is None
+        for child in node.named_children)
+
+
+def _binding_properties(node: ts.Node, name: str) -> dict:
+    return {"leading_comments": leading_comments(node),
+            "exported_names": exported_names(node, name, module_scope=False),
+            "local_bindings": scope_bindings(node, None),
+            "reassigned_bindings": scope_bindings(node, None, assignments_only=True)}
+
+
 def _extract_decorators(node: ts.Node, source: str) -> list[str]:
     """Extract decorator/annotation names from a node."""
     decorators = []
@@ -81,19 +98,119 @@ def _extract_decorators(node: ts.Node, source: str) -> list[str]:
     return [d for d in decorators if d]
 
 
-def _emit_calls(
-    node: ts.Node,
-    source: str,
-    graph: Graph,
-    caller_id: NodeId,
-) -> None:
-    """Walk node tree and emit call edges."""
+_CALLABLE_VALUES = {"arrow_function", "function_expression", "generator_function"}
+
+
+def _immediate_callable(node: ts.Node | None) -> ts.Node | None:
+    while node is not None and node.type == "parenthesized_expression":
+        if len(node.named_children) != 1:
+            return None
+        node = node.named_children[0]
+    return node if node is not None and node.type in _CALLABLE_VALUES else None
+
+
+def _emit_calls(node: ts.Node, source: str, graph: Graph, caller_id: NodeId,
+                file_qn: str, path: Path, scope: list[str],
+                declaration_only: bool = False) -> None:
+    """Walk one callable scope and emit nested definitions separately."""
     stack = _children(node)
+    namespaces = []
     while stack:
         child = stack.pop()
-        if child.type == "call_expression" or child.type == "new_expression":
+        if child.type == "import_statement":
+            _handle_import(child, source, graph, caller_id)
+            continue
+        if child.type == "export_statement":
+            _handle_export(child, source, graph, caller_id)
+        if child.type == "ambient_declaration":
+            _emit_calls(child, source, graph, caller_id, file_qn, path, scope, True)
+            continue
+        if child.type == "module":
+            continue  # External string-named declarations are not lexical namespaces.
+        if child.type == "internal_module":
+            namespaces.append(child)
+            continue
+        if child.type == "function_signature" and declaration_only:
+            _handle_function(child, source, graph, file_qn, path, caller_id, scope, False)
+            continue
+        if child.type == "function_declaration":
+            _handle_function(child, source, graph, file_qn, path, caller_id, scope, False)
+            continue
+        if child.type == "class_declaration":
+            _handle_class(child, source, graph, file_qn, path, caller_id, scope)
+            continue
+        if child.type in {"lexical_declaration", "variable_declaration"}:
+            _handle_lexical_decl(child, source, graph, file_qn, path, caller_id, scope)
+        if child.type == "variable_declarator":
+            value = child.child_by_field_name("value")
+            if value is not None and value.type in _CALLABLE_VALUES:
+                continue  # The owning declaration emitted this callable.
+        if child.type in _CALLABLE_VALUES | {"method_definition"}:
+            name = f"callback_{child.start_point.row + 1}_{child.start_point.column + 1}"
+            _handle_callable_value(child, name, source, graph, file_qn, path, caller_id, scope)
+            continue
+        if child.type in {"interface_declaration", "type_alias_declaration", "enum_declaration"}:
+            handler = {"interface_declaration": _handle_interface,
+                       "type_alias_declaration": _handle_type_alias, "enum_declaration": _handle_enum}[child.type]
+            handler(child, source, graph, file_qn, path, caller_id, scope)
+            continue
+        if child.type in {"call_expression", "new_expression"}:
+            if declaration_only:
+                continue
+            function = child.child_by_field_name("function")
+            immediate = _immediate_callable(function)
+            if immediate is not None:
+                name = f"callback_{immediate.start_point.row + 1}_{immediate.start_point.column + 1}"
+                target = _handle_callable_value(immediate, name, source, graph, file_qn, path, caller_id, scope)
+                graph.add_edge(caller_id, target, Edge.extracted(EdgeKind.CALLS))
+                arguments = child.child_by_field_name("arguments")
+                if arguments is not None:
+                    stack.extend(_children(arguments))
+                continue
             _emit_call_expr(child, source, graph, caller_id)
         stack.extend(_children(child))
+
+    # Classes/functions sharing a namespace name retain their runtime kind.
+    for namespace in namespaces:
+        _handle_namespace(namespace, source, graph, file_qn, path, caller_id, scope, declaration_only)
+
+
+def _handle_namespace(node: ts.Node, source: str, graph: Graph, file_qn: str,
+                      path: Path, parent_id: NodeId, scope: list[str],
+                      declaration_only: bool) -> None:
+    name = node.child_by_field_name("name")
+    body = node.child_by_field_name("body")
+    if name is None or body is None or name.type not in {"identifier", "nested_identifier"}:
+        return
+    child_scope = list(scope)
+    parts = _text(name).split(".")
+    for index, part in enumerate(parts):
+        child_scope.append(part)
+        qname = file_qn + "::" + "::".join(child_scope)
+        props = _binding_properties(body, part)
+        props.update(exported_names=[part] if index else exported_names(node, part, module_scope=False),
+                     leading_comments=leading_comments(node))
+        props.update(is_namespace=True, is_declaration=declaration_only,
+                     implicit_exports=_implicit_exports(body, declaration_only))
+        if index + 1 < len(parts):
+            props.update(local_bindings=[parts[index + 1]], reassigned_bindings=[],
+                         exported_locals={}, implicit_exports=declaration_only)
+        namespace = _add_node(graph, NodeKind.MODULE, qname, path, node.start_point.row,
+                              node.end_point.row, _text(node), props)
+        graph.add_edge(parent_id, namespace, Edge.extracted(EdgeKind.DEFINES))
+        parent_id = namespace
+    _emit_calls(body, source, graph, parent_id, file_qn, path, child_scope, declaration_only)
+
+
+def _handle_callable_value(node: ts.Node, name: str, source: str, graph: Graph,
+                           file_qn: str, path: Path, parent_id: NodeId, scope: list[str]) -> NodeId:
+    child_scope = [*scope, name]
+    qname = file_qn + "::" + "::".join(child_scope)
+    node_id = _add_node(graph, NodeKind.FUNCTION, qname, path, node.start_point.row,
+                        node.end_point.row, _text(node), _binding_properties(node, name))
+    graph.add_edge(parent_id, node_id, Edge.extracted(EdgeKind.DEFINES))
+    _emit_calls(node, source, graph, node_id, file_qn, path, child_scope)
+    return node_id
 
 
 def _emit_call_expr(
@@ -103,7 +220,7 @@ def _emit_call_expr(
     caller_id: NodeId,
 ) -> None:
     """Emit a call edge from a call_expression node."""
-    func_node = node.child_by_field_name("function")
+    func_node = node.child_by_field_name("function") or node.child_by_field_name("constructor")
     if func_node is None:
         func_node = node.children[0] if node.children else None
     if func_node is None:
@@ -120,13 +237,7 @@ def _emit_call_expr(
         prop = func_node.child_by_field_name("property")
         if prop:
             name = _text(prop)
-    elif func_node.type == "parenthesized_expression":
-        for c in _children(func_node):
-            if c.type == "call_expression":
-                _emit_call_expr(c, source, graph, caller_id)
-                return
-
-    if name and not name.startswith("_"):
+    if name:
         callee_qn = f"call::{name}"
         callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
         edge = Edge.ambiguous(EdgeKind.CALLS)
@@ -151,62 +262,42 @@ def extract_file(
 
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source)
+    declaration_only = str(record_path).endswith((".d.ts", ".d.mts", ".d.cts"))
+    file_props = _binding_properties(root, record_path.stem)
+    file_props["implicit_exports"] = _implicit_exports(root, declaration_only) and any(
+        child.type in {"import_statement", "export_statement"} for child in root.named_children)
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source, file_props)
 
     # Walk top-level definitions (includes imports/exports)
-    _walk_body(root, source, graph, file_qn, record_path, file_id, [])
-
-
-def _walk_body(
-    node: ts.Node,
-    source: str,
-    graph: Graph,
-    file_qn: str,
-    path: Path,
-    parent_id: NodeId,
-    scope: list[str],
-) -> None:
-    """Walk a body and emit definitions."""
-    for child in _children(node):
-        if child.type == "import_statement":
-            _handle_import(child, source, graph, parent_id)
-        elif child.type == "export_statement":
-            _handle_export(child, source, graph, parent_id)
-            _walk_body(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "function_declaration":
-            _handle_function(child, source, graph, file_qn, path, parent_id, scope, False)
-        elif child.type == "class_declaration":
-            _handle_class(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "interface_declaration":
-            _handle_interface(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "type_alias_declaration":
-            _handle_type_alias(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "enum_declaration":
-            _handle_enum(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "lexical_declaration":
-            _handle_lexical_decl(child, source, graph, file_qn, path, parent_id, scope)
+    _emit_calls(root, source, graph, file_id, file_qn, record_path, [], declaration_only)
 
 
 def _handle_import(node: ts.Node, source: str, graph: Graph, file_id: NodeId) -> None:
-    """Handle import statements."""
-    for child in _children(node):
-        if child.type == "string":
-            import_path = _text(child).strip('"')
-            mod_qn = f"module::{import_path}"
-            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0)
-            graph.add_edge(file_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
-            return
+    """Record value imports separately from type-only bindings."""
+    binding = statement_import(node, None)
+    if binding is None:
+        return
+    module, names = binding
+    module_id = _add_node(graph, NodeKind.MODULE, "module::" + module, Path(""), 0, 0)
+    edge = Edge.extracted(EdgeKind.IMPORTS).with_property("module_path", module)
+    edge.properties["imported_symbols"] = names
+    graph.add_edge(file_id, module_id, edge)
 
 
 def _handle_export(node: ts.Node, source: str, graph: Graph, file_id: NodeId) -> None:
-    """Handle export statements."""
-    for child in _children(node):
-        if child.type == "string":
-            import_path = _text(child).strip('"')
-            mod_qn = f"module::{import_path}"
-            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0)
-            graph.add_edge(file_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
-            return
+    owner = graph.node(file_id)
+    if owner is not None:
+        owner.properties.setdefault("exported_locals", {}).update(exported_locals(node, None))
+    binding = statement_import(node, None)
+    if binding is None:
+        return
+    module, names = binding
+    module_id = _add_node(graph, NodeKind.MODULE, "module::" + module, Path(""), 0, 0)
+    edge = Edge.extracted(EdgeKind.IMPORTS).with_property("module_path", module)
+    edge.properties.update(reexported_symbols=names,
+                           reexport_all=any(part.type == "*" for part in node.children)
+                           and not any(part.type == "type" for part in node.children))
+    graph.add_edge(file_id, module_id, edge)
 
 
 def _handle_function(
@@ -229,7 +320,9 @@ def _handle_function(
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
     decorators = _extract_decorators(node, source)
-    props: dict = {}
+    props: dict = _binding_properties(node, name)
+    if node.type == "function_signature":
+        props["is_declaration"] = True
     if decorators:
         props["decorators"] = decorators
 
@@ -242,8 +335,7 @@ def _handle_function(
     # Walk function body
     body = node.child_by_field_name("body")
     if body:
-        _emit_calls(body, source, graph, fn_id)
-        _walk_body(body, source, graph, file_qn, path, fn_id, child_scope)
+        _emit_calls(node, source, graph, fn_id, file_qn, path, child_scope)
 
 
 def _handle_class(
@@ -265,7 +357,7 @@ def _handle_class(
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
     decorators = _extract_decorators(node, source)
-    props: dict = {}
+    props: dict = _binding_properties(node, name)
     if decorators:
         props["decorators"] = decorators
 
@@ -334,7 +426,7 @@ def _handle_method(
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
     decorators = _extract_decorators(node, source)
-    props: dict = {}
+    props: dict = _binding_properties(node, name)
     if decorators:
         props["decorators"] = decorators
 
@@ -346,7 +438,7 @@ def _handle_method(
     # Walk method body
     body = node.child_by_field_name("body")
     if body:
-        _emit_calls(body, source, graph, method_id)
+        _emit_calls(node, source, graph, method_id, file_qn, path, child_scope)
 
 
 def _handle_interface(
@@ -381,11 +473,6 @@ def _handle_interface(
                 iface_qn = f"type::{iface_name}"
                 iface_id = _add_node(graph, NodeKind.TRAIT, iface_qn, Path(""), 0, 0)
                 graph.add_edge(iface_id, iface_id, Edge.extracted(EdgeKind.INHERITS))
-
-    # Walk interface body
-    body = node.child_by_field_name("body")
-    if body:
-        _walk_body(body, source, graph, file_qn, path, iface_id, child_scope)
 
 
 def _handle_type_alias(
@@ -465,15 +552,5 @@ def _handle_lexical_decl(
             if not name_node:
                 continue
             name = _text(name_node)
-            child_scope = [*scope, name]
-            qn = f"{file_qn}::{'::'.join(child_scope)}"
-
-            if init and init.type == "arrow_function":
-                fn_id = _add_node(graph, NodeKind.FUNCTION, qn, path,
-                                  init.start_point.row, init.end_point.row,
-                                  _text(init))
-                graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
-
-                body = init.child_by_field_name("body")
-                if body:
-                    _emit_calls(body, source, graph, fn_id)
+            if init and init.type in _CALLABLE_VALUES:
+                _handle_callable_value(init, name, source, graph, file_qn, path, parent_id, scope)

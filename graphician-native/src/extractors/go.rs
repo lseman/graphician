@@ -471,14 +471,17 @@ mod tests {
     #[test]
     fn test_is_test_name() {
         assert!(is_test_name("TestFoo"));
-        assert!(is_test_name("BenchmarkBar"));
+        // Go benchmarks are identified by their required *_test.go file;
+        // a production symbol with this name is not globally a test.
+        assert!(!is_test_name("BenchmarkBar"));
         assert!(!is_test_name("Foo"));
     }
 
     #[test]
     fn test_suppression() {
         assert!(should_suppress_call_placeholder("print"));
-        assert!(should_suppress_call_placeholder("len"));
+        // Stub resolution handles len without dropping the call at extraction.
+        assert!(!should_suppress_call_placeholder("len"));
         assert!(!should_suppress_call_placeholder("login"));
     }
 }

@@ -46,6 +46,7 @@ class Graph:
         self.__dict__.pop("_trigram_index", None)
         self.__dict__.pop("_idf_cache", None)
         self.__dict__.pop("_architecture_projection", None)
+        self.__dict__.pop("_content_search_index", None)
         self._native_revision += 1
         self._native_snapshot = None
         self._native_snapshot_key = None
@@ -60,13 +61,27 @@ class Graph:
         first and has the most precise source information. Properties from the
         new node fill gaps but never overwrite existing properties. This
         prevents data-flow or call-resolution passes from losing the AST
-        source_location of a symbol.
+        source_location of a symbol. An explicitly marked declaration may be
+        upgraded to its implementation in the same source file.
         """
         qn = node.qualified_name
         if qn in self._by_qname:
             idx = self._by_qname[qn]
             existing = self._nodes[idx]
             self._invalidate_native_snapshot()
+            if (existing.properties.get("is_declaration") is True
+                    and node.properties.get("is_declaration") is False
+                    and node.source_text is not None
+                    and node.source_uri not in (None, ".")
+                    and existing.source_uri == node.source_uri):
+                existing.source_uri = node.source_uri
+                existing.line_start = node.line_start
+                existing.line_end = node.line_end
+                existing.source_text = node.source_text
+                existing.properties.update(node.properties)
+                # Declaration-only decorators must not describe the body.
+                if "decorators" not in node.properties:
+                    existing.properties.pop("decorators", None)
             # Merge: keep AST source info from existing, fill gaps from new
             if existing.source_uri is None:
                 existing.source_uri = node.source_uri
@@ -296,21 +311,22 @@ class Graph:
                 self.add_node(node) if mapped_index is None else NodeId(mapped_index)
             )
 
-        # Existing (src, dst, kind) triples in one O(E) pass replace a
-        # per-edge adjacency scan; new edges added during the merge are
-        # recorded as they go so later duplicates are caught too.
-        existing_kinds: set[tuple[int, int, EdgeKind]] = {
-            (src, dst, edge.kind) for _, (src, dst, edge) in self._edges.items()
-        }
+        # Index endpoint/kind buckets once, but compare complete edge evidence.
+        # Different import aliases, receivers, or confidence values are parallel
+        # facts, not duplicates. Equality also handles nested property values.
+        existing: dict[tuple[int, int, EdgeKind], list[Edge]] = defaultdict(list)
+        for src, dst, edge in self._edges.values():
+            existing[src, dst, edge.kind].append(edge)
 
         for _other_eid, (other_src, other_dst, edge) in other._edges.items():
             si = remap.get(other_src)
             di = remap.get(other_dst)
-            if si is None or di is None or si == di:
+            if si is None or di is None:
                 continue
-            if (si.value, di.value, edge.kind) in existing_kinds:
+            bucket = existing[si.value, di.value, edge.kind]
+            if edge in bucket:
                 continue
-            existing_kinds.add((si.value, di.value, edge.kind))
+            bucket.append(edge)
             self.add_edge(si, di, edge)
 
     # ── Internal helpers ─────────────────────────────────────────────

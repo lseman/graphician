@@ -19,6 +19,8 @@ from graphician.persistence.store import (
 )
 from graphician.persistence.utils import (
     graph_from_payload as _graph_from_payload,
+)
+from graphician.persistence.utils import (
     graph_to_payload as _graph_to_payload,
 )
 

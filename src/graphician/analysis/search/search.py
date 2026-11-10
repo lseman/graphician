@@ -13,9 +13,11 @@ from typing import TYPE_CHECKING, Any
 
 from ...core.graph import Graph
 from ...core.node import NodeKind
+from .content import content_search
+from .fusion import _apply_noise_penalty, reciprocal_rank_fusion
 from .trigram_index import _score_tiered
 from .types import SearchHit, SearchIntent
-from .vocabulary import _normalize_identifier, _tokenize
+from .vocabulary import _extract_query_identifiers, _normalize_identifier, _tokenize
 
 if TYPE_CHECKING:
     from ...persistence.store import GraphStore
@@ -132,7 +134,12 @@ def task_aware_search(
         intent = SearchIntent.classify(query)
 
     # Core tiered scoring (trigram-based)
-    scored = _score_tiered(graph, query, limit=max(limit * 3, 50), prefer_definitions=True)
+    scored = _score_tiered(
+        graph, query, limit=max(limit * 3, 50), prefer_definitions=True,
+        # Whole-sentence edit distance against short identifiers is both
+        # expensive and uninformative; retain it for identifier lookups only.
+        fuzzy_on_candidates=len(query.split()) <= 1,
+    )
 
     hits: list[SearchHit] = []
     for rank, (base_score, nid) in enumerate(scored, start=1):
@@ -200,27 +207,51 @@ def hybrid_search(
     hits = task_aware_search(graph, query, limit=candidate_limit, intent=resolved_intent)
     if store is not None and limit > 0 and query.strip():
         # Reciprocal rank fusion avoids comparing unrelated lexical scores.
-        by_qname = {hit.node.qualified_name: hit for hit in hits}
-        fused = {hit.node.qualified_name: 1 / (60 + rank)
-                 for rank, hit in enumerate(hits, 1)}
+        fts_hits: list[SearchHit] = []
         for rank, (qname, _score) in enumerate(store.fts_search(query, candidate_limit), 1):
             nid = graph.find_by_qname(qname)
             node = graph.node(nid) if nid is not None else None
             if node is None or nid is None:
                 continue
-            fused[qname] = fused.get(qname, 0.0) + 1 / (60 + rank)
-            if qname not in by_qname:
-                by_qname[qname] = SearchHit(id=nid, node=node, score=0.0, rank=rank)
-            by_qname[qname].reasons.append("bm25_match")
-        hits = list(by_qname.values())
-        for hit in hits:
-            hit.score = fused[hit.node.qualified_name]
+            fts_hits.append(SearchHit(id=nid, node=node, score=0.0, rank=rank,
+                                      reasons=["bm25_match"]))
+        hits = reciprocal_rank_fusion([hits, fts_hits])
         hits.sort(key=lambda hit: (
             hit.node.qualified_name == query,
             bool(hit.node.source_uri) and hit.node.source_uri != "."
             and hit.node.kind is not NodeKind.VARIABLE,
             hit.score,
         ), reverse=True)
+    descriptive = len(query.split()) > 1 and len(_extract_query_identifiers(query)) > 1
+    if limit > 0 and query.strip() and (descriptive or not hits):
+        by_qname = {hit.node.qualified_name: hit for hit in hits}
+        body_scores: dict[str, float] = {}
+        normalized_query = _normalize_identifier(query)
+        for rank, (nid, score) in enumerate(content_search(graph, query, candidate_limit), 1):
+            node = graph.node(nid)
+            if node is None:
+                continue
+            # Apply the same source preferences as FTS/semantic retrieval,
+            # within each coverage tier so complete matches still lead.
+            tier = int(score)
+            source_hit = SearchHit(id=nid, node=node, score=score - tier)
+            _apply_noise_penalty(source_hit, node, normalized_query)
+            body_scores[node.qualified_name] = tier + source_hit.score
+            if node.qualified_name not in by_qname:
+                by_qname[node.qualified_name] = SearchHit(id=nid, node=node, score=score, rank=rank)
+            by_qname[node.qualified_name].reasons.append("source_match")
+            by_qname[node.qualified_name].reasons.extend(source_hit.reasons)
+        hits = list(by_qname.values())
+        # Descriptions ask about behavior: matching body/docstring content is
+        # the primary signal. Exact identifier lookups still take precedence.
+        hits.sort(key=lambda hit: (
+            hit.node.qualified_name == query or hit.node.name == query,
+            bool(hit.node.source_uri) and hit.node.source_uri != "."
+            and hit.node.kind is not NodeKind.VARIABLE,
+            body_scores.get(hit.node.qualified_name, 0.0), hit.score,
+        ), reverse=True)
+        for hit in hits:
+            hit.score = body_scores.get(hit.node.qualified_name, 0.0)
     if not hits and query.strip() and limit > 0:
         # Identifier abbreviations such as "hlpr" retain subsequence lookup.
         needle = query.strip().lower()

@@ -110,7 +110,7 @@ class GraphicianHTTPHandler(SimpleHTTPRequestHandler):
                     "source": src.value,
                     "target": dst.value,
                     "kind": edge.kind.value,
-                    "confidence": edge.confidence.score(),
+                    "confidence": edge.score(),
                 })
 
             # Pagination

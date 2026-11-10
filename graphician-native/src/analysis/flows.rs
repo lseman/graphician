@@ -113,6 +113,7 @@ mod tests {
                 (2, 3, "calls".into(), "ambiguous".into()),
                 (2, 4, "calls".into(), "extracted".into()),
             ],
+            None,
         )
         .unwrap();
         assert_eq!(

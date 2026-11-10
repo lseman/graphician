@@ -14,14 +14,10 @@ from graphician.core.node import Node, NodeKind
 
 # Import shared utilities from base.py
 from .base import (
-    _add_node,
-    _children,
-    _emit_calls,
     _extract_decorators,
     _is_test_name,
     _text,
 )
-
 
 # Protocol/ABC base classes that make a class a trait
 _PROTOCOL_BASES = frozenset(
@@ -29,21 +25,35 @@ _PROTOCOL_BASES = frozenset(
 )
 
 
+def _base_reference(node: ts.Node | None, source: bytes) -> str | None:
+    """Erase generic arguments while retaining a static qualified base name."""
+    parts = []
+    while node is not None:
+        if node.type == "subscript":
+            node = node.child_by_field_name("value")
+        elif node.type == "attribute":
+            attribute = node.child_by_field_name("attribute")
+            if attribute is None:
+                return None
+            parts.append(_text(attribute, source))
+            node = node.child_by_field_name("object")
+        elif node.type in {"identifier", "dotted_name"}:
+            parts.append(_text(node, source))
+            return ".".join(reversed(parts))
+        elif node.type == "parenthesized_expression" and len(node.named_children) == 1:
+            node = node.named_children[0]
+        else:
+            return None
+    return None
+
+
 def _is_protocol_class(bases: ts.Node | None, source: bytes) -> bool:
     """Check if a class's base-list node includes Protocol or ABC (makes it a TRAIT)."""
     if bases is None:
         return False
     for base in bases.children:
-        base_name = None
-        if base.type == "identifier":
-            base_name = _text(base, source)
-        elif base.type == "attribute":
-            attr = base.child_by_field_name("attribute")
-            if attr:
-                base_name = _text(attr, source)
-        elif base.type == "dotted_name":
-            base_name = _text(base, source)
-        if base_name and base_name in _PROTOCOL_BASES:
+        base_name = _base_reference(base, source)
+        if base_name and (base_name in _PROTOCOL_BASES or base_name.rsplit(".", 1)[-1] in {"Protocol", "ABC"}):
             return True
     return False
 
@@ -69,16 +79,8 @@ def _is_typeddict_class(bases: ts.Node | None, source: bytes) -> bool:
     if bases is None:
         return False
     for base in bases.children:
-        base_name = None
-        if base.type == "identifier":
-            base_name = _text(base, source)
-        elif base.type == "attribute":
-            attr = base.child_by_field_name("attribute")
-            if attr:
-                base_name = _text(attr, source)
-        elif base.type == "dotted_name":
-            base_name = _text(base, source)
-        if base_name and "TypedDict" in base_name:
+        base_name = _base_reference(base, source)
+        if base_name and base_name.rsplit(".", 1)[-1] == "TypedDict":
             return True
     return False
 
@@ -120,9 +122,6 @@ def _add_node(
     source: str | None = None,
     props: dict | None = None,
 ) -> NodeId:
-    existing = graph.find_by_qname(qn)
-    if existing is not None:
-        return existing
     node = Node.new(kind, qn)
     node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source is not None:
@@ -171,7 +170,7 @@ def _emit_calls(
                 obj = func_node.child_by_field_name("object")
                 if obj:
                     receiver = _text(obj, source)
-            if name and not name.startswith("_"):
+            if name:
                 callee_qn = f"call::{name}"
                 callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0,
                                       props={"dialect": "python", "role": "call_placeholder"})
@@ -225,7 +224,8 @@ def _handle_class(
     child_scope = [*scope, name]
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
-    decorators = _extract_decorators(node, source)
+    decorated = node.parent if node.parent and node.parent.type == "decorated_definition" else node
+    decorators = _extract_decorators(decorated, source)
     props: dict = {}
     if decorators:
         props["decorators"] = decorators
@@ -261,15 +261,7 @@ def _handle_class(
     # Handle inheritance
     if bases:
         for base in bases.children:
-            base_name = None
-            if base.type == "identifier":
-                base_name = _text(base, source)
-            elif base.type == "attribute":
-                attr = base.child_by_field_name("attribute")
-                if attr:
-                    base_name = _text(attr, source)
-            elif base.type == "dotted_name":
-                base_name = _text(base, source).split(".")[-1]
+            base_name = _base_reference(base, source)
             if base_name:
                 base_qn = f"type::{base_name}"
                 base_id = _add_node(graph, NodeKind.CLASS, base_qn, Path(""), 0, 0,
@@ -301,8 +293,11 @@ def _handle_function(
     child_scope = [*scope, name]
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
-    decorators = _extract_decorators(node, source)
-    props: dict = {}
+    decorated = node.parent if node.parent and node.parent.type == "decorated_definition" else node
+    decorators = _extract_decorators(decorated, source)
+    props: dict = {"is_declaration": any(
+        decorator.rsplit(".", 1)[-1] == "overload" for decorator in decorators
+    )}
     if decorators:
         props["decorators"] = decorators
     if is_test:
@@ -344,12 +339,21 @@ def _emit_imports(
     for child in node.children:
         if child.type == "import_statement":
             for c in child.children:
-                if c.type == "dotted_name":
-                    path_text = _text(c, source)
+                if c.type in {"dotted_name", "aliased_import"}:
+                    name = c.child_by_field_name("name") if c.type == "aliased_import" else c
+                    if name is None:
+                        continue
+                    path_text = _text(name, source)
+                    alias = c.child_by_field_name("alias") if c.type == "aliased_import" else None
+                    local = _text(alias, source) if alias is not None else path_text.split(".")[0]
                     mod_qn = f"module::{path_text}"
                     mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0,
                                        props={"dialect": "python"})
-                    graph.add_edge(file_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
+                    edge = Edge.extracted(EdgeKind.IMPORTS)
+                    edge.properties["module_path"] = path_text if alias is not None else local
+                    edge.properties["imported_symbols"] = {local: "*"}
+                    edge.properties["loaded_module"] = path_text
+                    graph.add_edge(file_id, mod_id, edge)
         elif child.type == "import_from_statement":
             module_name = child.child_by_field_name("module_name")
             if module_name:

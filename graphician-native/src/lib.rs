@@ -39,67 +39,48 @@ pub fn child_by_field<'a>(node: &'a Node<'a>, field: &str) -> Option<Node<'a>> {
     node.child_by_field_name(field)
 }
 
-fn is_protocol_class(bases: Option<&Node>, source: &[u8]) -> bool {
-    let bases = match bases {
-        Some(node) => node,
-        None => return false,
-    };
-    let protocol_bases = [
-        "Protocol",
-        "ABC",
-        "typing.Protocol",
-        "typing_extensions.Protocol",
-    ];
-    for base in bases.children(&mut bases.walk()) {
-        match base.kind() {
-            "identifier" => {
-                let name = node_text_str(&base, source);
-                if protocol_bases.contains(&name.as_str()) {
-                    return true;
-                }
-            }
+fn python_base_reference(node: &Node, source: &[u8]) -> Option<String> {
+    let mut current = Some(*node);
+    let mut parts = Vec::new();
+    while let Some(node) = current {
+        match node.kind() {
+            "subscript" => current = node.child_by_field_name("value"),
             "attribute" => {
-                if let Some(attr) = child_by_field(&base, "attribute") {
-                    let name = node_text_str(&attr, source);
-                    if protocol_bases.contains(&name.as_str()) {
-                        return true;
-                    }
-                }
+                let attribute = node.child_by_field_name("attribute")?;
+                parts.push(node_text_str(&attribute, source));
+                current = node.child_by_field_name("object");
             }
-            "dotted_name" => {
-                let name = node_text_str(&base, source);
-                if protocol_bases.contains(&name.as_str()) {
-                    return true;
-                }
+            "identifier" | "dotted_name" => {
+                parts.push(node_text_str(&node, source));
+                parts.reverse();
+                return Some(parts.join("."));
             }
-            _ => {}
+            "parenthesized_expression" if node.named_child_count() == 1 => current = node.named_child(0),
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn is_protocol_class(bases: Option<&Node>, source: &[u8]) -> bool {
+    let Some(bases) = bases else { return false; };
+    for base in bases.children(&mut bases.walk()) {
+        if let Some(name) = python_base_reference(&base, source) {
+            if matches!(name.rsplit('.').next(), Some("Protocol" | "ABC")) {
+                return true;
+            }
         }
     }
     false
 }
 
 fn is_typeddict_class(bases: Option<&Node>, source: &[u8]) -> bool {
-    let bases = match bases {
-        Some(node) => node,
-        None => return false,
-    };
+    let Some(bases) = bases else { return false; };
     for base in bases.children(&mut bases.walk()) {
-        match base.kind() {
-            "identifier" | "dotted_name" => {
-                let name = node_text_str(&base, source);
-                if name.contains("TypedDict") {
-                    return true;
-                }
+        if let Some(name) = python_base_reference(&base, source) {
+            if name.rsplit('.').next() == Some("TypedDict") {
+                return true;
             }
-            "attribute" => {
-                if let Some(attr) = child_by_field(&base, "attribute") {
-                    let name = node_text_str(&attr, source);
-                    if name.contains("TypedDict") {
-                        return true;
-                    }
-                }
-            }
-            _ => {}
         }
     }
     false
@@ -442,7 +423,7 @@ pub fn should_suppress(name: &str) -> bool {
 
 /// Import text capped at 10KB to bound memory for large nodes.
 pub fn truncated_source_text(source: &str, line_start: usize, line_end: usize) -> Option<String> {
-    if line_start == 0 || line_end == 0 || line_end <= line_start {
+    if line_start == 0 || line_end == 0 || line_end < line_start {
         return None;
     }
     let lines: Vec<&str> = source.lines().collect();
@@ -457,7 +438,11 @@ pub fn truncated_source_text(source: &str, line_start: usize, line_end: usize) -
         return None;
     }
     if text.len() > 10_000 {
-        Some(text.get(..10_000).unwrap_or(&text).to_string())
+        let mut boundary = 10_000;
+        while !text.is_char_boundary(boundary) {
+            boundary -= 1;
+        }
+        Some(text[..boundary].to_string())
     } else {
         Some(text)
     }
@@ -552,7 +537,7 @@ fn emit_calls(
                     _ => {}
                 }
                 if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
+                    if !n.is_empty() {
                         let callee_qn = format!("call::{}", n);
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
@@ -713,16 +698,7 @@ fn handle_class(
     });
     if let Some(bases) = bases_node {
         for base in bases.children(&mut bases.walk()) {
-            let base_name = match base.kind() {
-                "identifier" | "dotted_name" => node_text_str(&base, source)
-                    .split('.')
-                    .last()
-                    .map(|s| s.to_string()),
-                "attribute" => {
-                    child_by_field(&base, "attribute").map(|a| node_text_str(&a, source))
-                }
-                _ => None,
-            };
+            let base_name = python_base_reference(&base, source);
             if let Some(bn) = base_name {
                 let base_qn = format!("type::{}", bn);
                 result.nodes.push(ExtractedNode {
@@ -1555,6 +1531,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn source_text_retains_single_line_definitions() {
+        assert_eq!(
+            super::truncated_source_text("header\nfunction run() {}\n", 2, 2),
+            Some("function run() {}".to_string())
+        );
+        assert_eq!(super::truncated_source_text("header\n", 2, 1), None);
+    }
+
+    #[test]
+    fn source_text_cap_respects_utf8_boundaries() {
+        let source = format!("{}{}", "a".repeat(9_999), "日".repeat(100));
+        let text = super::truncated_source_text(&source, 1, 1).unwrap();
+        assert_eq!(text.len(), 9_999);
+        assert!(source.starts_with(&text));
+    }
+
+    #[test]
     fn test_simple_function() {
         let source = b"def foo():\n    pass\n";
         let result = extract_python(source, "test.py", "file::test").unwrap();
@@ -1639,7 +1632,7 @@ mod tests {
     fn should_suppress_rust_std() {
         assert!(should_suppress_call_placeholder("and_then"));
         // unwrap/collect/to_string moved to stub coverage — no longer suppressed
-        assert!(should_suppress_call_placeholder("expect"));
+        assert!(!should_suppress_call_placeholder("expect"));
     }
 
     #[test]
@@ -1659,26 +1652,26 @@ mod tests {
     }
 
     #[test]
-    fn is_generic_name_flags_common_verbs() {
-        // get/new removed — stub coverage handles them
-        assert!(is_generic_name("execute"));
-        assert!(is_generic_name("select"));
-        assert!(is_generic_name("merge"));
-        assert!(is_generic_name("path"));
+    fn generic_project_names_are_not_suppressed() {
+        // Generic project names must reach call resolution.
+        assert!(!should_suppress("execute"));
+        assert!(!should_suppress("select"));
+        assert!(!should_suppress("merge"));
+        assert!(!should_suppress("path"));
     }
 
     #[test]
-    fn is_generic_name_does_not_flag_strict_list() {
-        assert!(!is_generic_name("child_by_field_name"));
-        assert!(!is_generic_name("printf"));
+    fn strict_external_names_are_suppressed() {
+        assert!(should_suppress("child_by_field_name"));
+        assert!(should_suppress("printf"));
     }
 
     #[test]
-    fn combined_suppression_catches_both_tiers() {
+    fn suppression_keeps_project_calls_for_resolution() {
         // Strict list — unwrap/collect no longer suppressed, use and_then
         assert!(should_suppress("and_then"));
-        // get/new removed from generic name — stub coverage handles them
-        assert!(should_suppress("execute"));
+        // Generic project calls are not suppressed during extraction.
+        assert!(!should_suppress("execute"));
         // Real project function — should NOT be suppressed
         assert!(!should_suppress("login"));
         assert!(!should_suppress("extract_file"));

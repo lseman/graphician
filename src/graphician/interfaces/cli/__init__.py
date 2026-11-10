@@ -11,11 +11,13 @@ Subcommands mirror the Rust version:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import logging
 import os
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,7 @@ from ...analysis.impact import compute_impact
 from ...analysis.search import hybrid_search
 from ...core.graph import Graph
 from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
+from ...extraction.fingerprint import extraction_fingerprint
 from ...extraction.jedi import enrich_jedi_calls
 from ...extraction.languages import Language, LanguageRegistry
 from ...extraction.pipeline import DOCUMENT_SUFFIXES, MANIFEST_NAMES, ExtractionPipeline
@@ -95,6 +98,8 @@ def main() -> None:
     # build
     build_p = subparsers.add_parser("build", help="Build graph from a project")
     build_p.add_argument("path", nargs="?", default=".", help="Project root")
+    build_p.add_argument("--force", action="store_true",
+                         help="Fully re-extract all files, even when source hashes are unchanged")
     _add_language_flags(build_p)
 
     # update
@@ -312,6 +317,8 @@ def main() -> None:
     eval_p.add_argument("--repos", nargs="*")
     eval_p.add_argument("--benchmarks", help="Comma-separated benchmark names")
     eval_p.add_argument("--output-dir", default="evaluate/results")
+    eval_p.add_argument("--configs-dir", default="evaluate/configs", help="Benchmark config directory")
+    eval_p.add_argument("--repo-path", help="Checkout path when evaluating a single repository")
     eval_p.add_argument("--embed", action="store_true")
 
     # watch
@@ -436,12 +443,42 @@ def _load_store(args: argparse.Namespace) -> GraphStore:
     return GraphStore(db_path)
 
 
+@contextlib.contextmanager
+def _foreground_index_lock(path: str | Path) -> Iterator[Path]:
+    """Foreground commands wait rather than discard an explicit build request."""
+    from .rebuild import rebuild_lock
+
+    root = Path(path).resolve()
+    if not root.is_dir():
+        print(f"Error: {root} is not a project directory", file=sys.stderr)
+        sys.exit(1)
+    with rebuild_lock(root / ".graphician") as acquired:
+        if acquired:
+            yield root
+            return
+    print("Waiting for another graph writer to finish...", file=sys.stderr)
+    with rebuild_lock(root / ".graphician", blocking=True):
+        yield root
+
+
 def cmd_build(args: argparse.Namespace) -> None:
+    """Serialize a requested build with other writers for this project."""
+    with _foreground_index_lock(args.path) as root:
+        locked_args = argparse.Namespace(**vars(args))
+        locked_args.path = str(root)
+        _cmd_build_locked(locked_args)
+
+
+def _cmd_build_locked(args: argparse.Namespace) -> None:
     """Build a graph from a project root — smart, auto-incremental."""
     root = Path(args.path).resolve()
     if not root.exists():
         print(f"Error: {root} does not exist", file=sys.stderr)
         sys.exit(1)
+
+    if getattr(args, "force", False):
+        cmd_build_full(args)
+        return
 
     store = _load_store(args)
 
@@ -449,6 +486,12 @@ def cmd_build(args: argparse.Namespace) -> None:
     existing_status = store.status()
     has_graph = existing_status.get("node_count", 0) > 0
     has_file_hashes = store.get_file_hashes()
+
+    if has_graph and store.get_metadata("extraction_fingerprint") != extraction_fingerprint():
+        print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
+        store.close()
+        cmd_build_full(args)
+        return
 
     if has_graph and has_file_hashes:
         # Compute current file hashes
@@ -515,46 +558,61 @@ def cmd_build(args: argparse.Namespace) -> None:
             return
     else:
         # No existing graph — do full build
+        store.close()
         cmd_build_full(args)
         return
 
 def cmd_build_full(args: argparse.Namespace) -> None:
     """Full graph build from a project root."""
     root = Path(args.path).resolve()
-    store = _load_store(args)
-    registry = _registry_from_args(args)
-    pipeline = ExtractionPipeline(registry, strict=True)
+    with _load_store(args) as store:
+        registry = _registry_from_args(args)
+        pipeline = ExtractionPipeline(registry, strict=True)
 
-    print(f"Building graph from {root}...", file=sys.stderr)
-    graph = pipeline.build(root)
+        print(f"Building graph from {root}...", file=sys.stderr)
+        graph = pipeline.build(root)
 
-    evidence_path = root / ".graphician" / "compiler-evidence.json"
-    if evidence_path.exists():
-        evidence = load_compiler_evidence(evidence_path)
-        report = apply_compiler_evidence(graph, evidence)
-        logger.info(
-            "Compiler enrichment (%s): added=%d upgraded=%d unresolved=%d",
-            evidence.provider,
-            report.added,
-            report.upgraded,
-            report.unresolved,
-        )
+        evidence_path = root / ".graphician" / "compiler-evidence.json"
+        if evidence_path.exists():
+            evidence = load_compiler_evidence(evidence_path)
+            report = apply_compiler_evidence(graph, evidence)
+            logger.info(
+                "Compiler enrichment (%s): added=%d upgraded=%d unresolved=%d",
+                evidence.provider,
+                report.added,
+                report.upgraded,
+                report.unresolved,
+            )
 
-    commit = git_commit_hash(root)
-    if commit is not None:
-        _stamp_valid_from(graph, commit)
-    store.save_graph(graph, pipeline._file_hashes)
-    store.set_metadata("repository_root", str(root))
-    if commit is not None:
-        store.set_metadata("indexed_commit", commit)
-    print(f"Built: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
-    store.close()
+        commit = git_commit_hash(root)
+        if commit is not None:
+            _stamp_valid_from(graph, commit)
+        store.save_graph(graph, pipeline._file_hashes)
+        store.set_metadata("extraction_fingerprint", extraction_fingerprint())
+        store.set_metadata("repository_root", str(root))
+        if commit is not None:
+            store.set_metadata("indexed_commit", commit)
+        print(f"Built: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
 
 
 def cmd_update(args: argparse.Namespace) -> None:
+    """Wait for the project writer before applying an incremental update."""
+    with _foreground_index_lock(args.path) as root:
+        locked_args = argparse.Namespace(**vars(args))
+        locked_args.path = str(root)
+        _cmd_update_locked(locked_args)
+
+
+def _cmd_update_locked(args: argparse.Namespace) -> None:
     """Incrementally update graph."""
     root = Path(args.path).resolve()
     store = _load_store(args)
+
+    if store.get_metadata("extraction_fingerprint") != extraction_fingerprint():
+        print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
+        store.close()
+        cmd_build_full(args)
+        return
 
     registry = _registry_from_args(args)
     pipeline = ExtractionPipeline(registry, strict=True)
@@ -590,76 +648,105 @@ def cmd_update(args: argparse.Namespace) -> None:
     if commit is not None:
         _stamp_valid_from(graph, commit)
     store.save_graph_incremental(graph, pipeline._file_hashes or current_hashes)
+    store.set_metadata("repository_root", str(root))
+    if commit is not None:
+        store.set_metadata("indexed_commit", commit)
+    store.close()
 
 
 def cmd_rebuild(args: argparse.Namespace) -> None:
-    """Drain pending hook changes and incrementally update graph."""
+    """Serialize hook rebuilds with the watcher; queue work while busy."""
+    from .rebuild import queue_pending_changes, rebuild_lock
+
+    root = Path(args.path).resolve()
+    if not root.is_dir():
+        print(f"Error: {root} is not a project directory", file=sys.stderr)
+        sys.exit(1)
+    out_dir = root / ".graphician"
+    with rebuild_lock(out_dir) as acquired:
+        if not acquired:
+            pipeline = ExtractionPipeline(_registry_from_args(args), strict=True)
+            queue_pending_changes(out_dir, pipeline.discover_files(root))
+            print("Rebuild already running; queued project files", file=sys.stderr)
+            return
+        _cmd_rebuild_locked(args)
+
+
+def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
+    """Apply a hook rebuild while the project rebuild lock is held."""
     root = Path(args.path).resolve()
     out_dir = root / ".graphician"
     store = _load_store(args)
+    from .rebuild import classify_pending_changes, drain_pending_changes, queue_pending_changes
+    pending: list[Path] = []
+    try:
+        # Drain pending changes from hook queue.
+        pending = drain_pending_changes(out_dir)
+        if pending:
+            logger.info("drained %d pending change(s) from hook queue", len(pending))
 
-    registry = _registry_from_args(args)
-    pipeline = ExtractionPipeline(registry, strict=True)
 
-    # Drain pending changes from hook queue.
-    from .rebuild import drain_pending_changes
-    pending = drain_pending_changes(out_dir)
-    if pending:
-        logger.info("drained %d pending change(s) from hook queue", len(pending))
+        if store.get_metadata("extraction_fingerprint") != extraction_fingerprint():
+            print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
+            cmd_build_full(args)
+            return
 
-    # Discover current files and detect changes.
-    files = pipeline.discover_files(root)
-    current_hashes: dict[str, str] = {}
-    for f in files:
-        try:
-            content = f.read_bytes()
-            current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
-        except OSError:
-            pass
+        registry = _registry_from_args(args)
+        pipeline = ExtractionPipeline(registry, strict=True)
 
-    changed: list[str] = []
-    deleted: list[str] = []
-    stored_hashes = store.get_file_hashes()
+        # Discover current files and detect changes.
+        files = pipeline.discover_files(root)
+        current_hashes: dict[str, str] = {}
+        for f in files:
+            try:
+                content = f.read_bytes()
+                current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
+            except OSError:
+                pass
 
-    for path_str, new_hash in current_hashes.items():
-        if stored_hashes.get(path_str) != new_hash:
-            changed.append(path_str)
-    for path_str in stored_hashes:
-        if path_str not in current_hashes:
-            deleted.append(path_str)
+        changed: list[str] = []
+        deleted: list[str] = []
+        stored_hashes = store.get_file_hashes()
 
-    # Merge pending queue paths.
-    for p in pending:
-        try:
-            rel_str = str(p.relative_to(root))
-        except ValueError:
-            rel_str = os.fspath(p)
-        if rel_str not in changed:
-            changed.append(rel_str)
+        for path_str, new_hash in current_hashes.items():
+            if stored_hashes.get(path_str) != new_hash:
+                changed.append(path_str)
+        for path_str in stored_hashes:
+            if path_str not in current_hashes:
+                deleted.append(path_str)
 
-    if not changed and not deleted:
-        print("No changes detected.", file=sys.stderr)
+        pending_changed, pending_deleted = classify_pending_changes(root, pending, current_hashes, stored_hashes)
+        changed = list(dict.fromkeys([*changed, *pending_changed]))
+        deleted = list(dict.fromkeys([*deleted, *pending_deleted]))
+
+        if not changed and not deleted:
+            print("No changes detected.", file=sys.stderr)
+            return
+
+        existing = store.load_graph()
+        graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
+        store.save_graph(graph, pipeline._file_hashes or current_hashes)
+
+        # Stamp git HEAD for provenance.
+        from .rebuild import get_git_head
+        head = get_git_head(root)
+        if head:
+            store.set_metadata("git_head", head)
+            store.set_metadata("indexed_commit", head)
+
+        logger.info(
+            "rebuild: %d nodes, %d edges (changed=%d, deleted=%d)",
+            graph.node_count(),
+            graph.edge_count(),
+            len(changed),
+            len(deleted),
+        )
+
+    except Exception:
+        queue_pending_changes(out_dir, pending)
+        raise
+    finally:
         store.close()
-        return
-
-    existing = store.load_graph()
-    graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
-    store.save_graph(graph, pipeline._file_hashes or current_hashes)
-
-    # Stamp git HEAD for provenance.
-    from .rebuild import get_git_head
-    head = get_git_head(root)
-    if head:
-        store.set_metadata("git_head", head)
-
-    logger.info(
-        "rebuild: %d nodes, %d edges (changed=%d, deleted=%d)",
-        graph.node_count(),
-        graph.edge_count(),
-        len(changed),
-        len(deleted),
-    )
-    store.close()
 
 
 def cmd_status(args: argparse.Namespace) -> None:
@@ -1142,12 +1229,17 @@ def cmd_eval(args: argparse.Namespace) -> None:
     from ...evaluation import run_eval
 
     benchmarks = args.benchmarks.split(",") if args.benchmarks else []
-    results = run_eval(
-        repos=args.repos or [],
-        benchmarks=benchmarks,
-        output_dir=Path(args.output_dir),
-        embed=args.embed,
-    )
+    try:
+        results = run_eval(
+            repos=args.repos or [],
+            benchmarks=benchmarks,
+            output_dir=Path(args.output_dir),
+            embed=args.embed,
+            configs_dir=Path(args.configs_dir),
+            repo_path=Path(args.repo_path) if args.repo_path else None,
+        )
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"eval: {exc}") from exc
     print(json.dumps({"operation": "eval", "results": results}, indent=2))
 
 

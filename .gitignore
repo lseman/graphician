@@ -73,3 +73,6 @@ Thumbs.db
 .graphician/
 graphician.db
 repos/
+
+# Generated retrieval benchmark reports
+evaluate/results/

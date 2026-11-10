@@ -35,6 +35,7 @@ from .embeddings.local import (
 )
 from .utils import (
     confidence_class_name,
+    edge_properties,
     graph_from_payload,
     graph_to_payload,
     now_iso,
@@ -294,11 +295,7 @@ class GraphStore:
                             if hasattr(edge.confidence, "class_name")
                             else confidence_class_name(edge.confidence)
                         )
-                        conf_score = (
-                            edge.confidence.score()
-                            if hasattr(edge.confidence, "score")
-                            else 1.0
-                        )
+                        conf_score = edge.score()
                         edge_rows.append(
                             (
                                 edge.kind.value,
@@ -327,7 +324,7 @@ class GraphStore:
             )
 
             # Update file hashes
-            if file_hashes:
+            if file_hashes is not None:
                 self._conn.execute("DELETE FROM file_state")
                 now_unix_ts = int(now_unix())
                 self._conn.executemany(
@@ -344,7 +341,15 @@ class GraphStore:
     def _native_sqlite_available(self, operation: Any) -> bool:
         """Return whether a separate native connection can address this store."""
         path = str(self.db_path)
-        return operation is not None and path != ":memory:" and not path.startswith("file:")
+        if operation is None or path == ":memory:" or path.startswith("file:") or self._conn.in_transaction:
+            return False
+        # Publish committed Python WAL frames before opening a separate native
+        # connection. Fall back when active readers prevent synchronization.
+        try:
+            checkpoint = self._conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+        except sqlite3.OperationalError:
+            return False
+        return checkpoint is not None and checkpoint[0] == 0 and checkpoint[1] == checkpoint[2]
 
     def _save_graph_native(
         self,
@@ -360,10 +365,12 @@ class GraphStore:
             str(self.db_path),
             node_rows,
             edge_rows,
-            list(file_hashes.items()) if file_hashes else None,
+            list(file_hashes.items()) if file_hashes is not None else None,
             ts_iso,
             int(now_unix()),
         )
+        # Refresh Python's page cache after the separate native writer commits.
+        self._conn.execute("PRAGMA shrink_memory")
 
     def _native_graph_rows(self, graph: Graph) -> tuple[list[Any], list[Any]]:
         """Normalize Python graph objects for native persistence operations."""
@@ -392,7 +399,7 @@ class GraphStore:
                     source.value,
                     target.value,
                     edge.kind.value,
-                    edge.confidence.score(),
+                    edge.score(),
                     confidence_class_name(edge.confidence),
                     json.dumps(edge.properties),
                     edge.valid_from,
@@ -527,7 +534,7 @@ class GraphStore:
                 dst_node = graph.node(dst)
                 if src_node is None or dst_node is None:
                     continue
-                confidence = edge.confidence.score()
+                confidence = edge.score()
                 conf_class = confidence_class_name(edge.confidence)
                 properties = json.dumps(edge.properties)
                 key = (
@@ -618,6 +625,7 @@ class GraphStore:
             now_iso(),
             int(now_unix()),
         )
+        self._conn.execute("PRAGMA shrink_memory")
 
     def _rebuild_local_embeddings_for_ids(self, node_ids: set[int]) -> None:
         """Regenerate local embeddings for the selected persisted nodes."""
@@ -713,7 +721,7 @@ class GraphStore:
     ) -> None:
         """Insert an edge."""
         conf_class = edge.confidence.class_name() if hasattr(edge.confidence, 'class_name') else confidence_class_name(edge.confidence)
-        conf_score = edge.confidence.score() if hasattr(edge.confidence, 'score') else 1.0
+        conf_score = edge.score()
         self._conn.execute(
             """INSERT INTO edges
                (kind, confidence, conf_class, properties, valid_from, valid_to, src_id, dst_id)
@@ -817,7 +825,7 @@ class GraphStore:
                 Edge(
                     kind=EdgeKind(kind),
                     confidence=parse_confidence(confidence_class, confidence),
-                    properties=json.loads(properties) if properties else {},
+                    properties=edge_properties(properties, confidence_class, confidence),
                     valid_from=valid_from,
                     valid_to=valid_to,
                 ),
@@ -847,7 +855,7 @@ class GraphStore:
         return Edge(
             kind=EdgeKind(row["kind"]),
             confidence=confidence,
-            properties=json.loads(row["properties"]) if row["properties"] else {},
+            properties=edge_properties(row["properties"], confidence, row["confidence"]),
             valid_from=row["valid_from"],
             valid_to=row["valid_to"],
         )
@@ -1162,7 +1170,7 @@ class GraphStore:
             edge = Edge(
                 kind=kind,
                 confidence=confidence,
-                properties=json.loads(props_str) if props_str else {},
+                properties=edge_properties(props_str, confidence, conf_score),
                 valid_from=valid_from,
                 valid_to=valid_to,
             )
@@ -1254,9 +1262,7 @@ class GraphStore:
                 conf_class = edge.confidence.class_name() if hasattr(
                     edge.confidence, 'class_name'
                 ) else confidence_class_name(edge.confidence)
-                conf_score = edge.confidence.score() if hasattr(
-                    edge.confidence, 'score'
-                ) else 1.0
+                conf_score = edge.score()
                 self._conn.execute(
                     "INSERT INTO edge_versions "
                     "(src_qname, dst_qname, kind, confidence, conf_class, "
@@ -1329,7 +1335,7 @@ class GraphStore:
                 edge = Edge(
                     kind=kind,
                     confidence=confidence,
-                    properties=json.loads(row[5]) if row[5] else {},
+                    properties=edge_properties(row[5], confidence, row[3]),
                     valid_from=row[6],
                     valid_to=row[7],
                 )

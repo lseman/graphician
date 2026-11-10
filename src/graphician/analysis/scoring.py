@@ -10,11 +10,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from .communities.utils import _find_community
 from ..core.edge import Confidence
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import NodeKind
+from .communities.utils import _find_community
 
 
 @dataclass
@@ -38,8 +38,7 @@ def bridge_scores(
     Combines community touchpoints, degree, approximate betweenness, and
     articulation-point bonus into a single score per node.
     """
-    from .graph_algorithms import _articulation_points
-    from .graph_algorithms import approx_betweenness
+    from .graph_algorithms import _articulation_points, approx_betweenness
 
     articulation_set: set[NodeId] = {
         NodeId(node_id) for node_id in _articulation_points(graph)

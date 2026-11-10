@@ -16,16 +16,18 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import logging
-import os
 import sys
 import time
 from pathlib import Path
 
+from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
+from ...extraction.fingerprint import extraction_fingerprint
 from ...extraction.languages import LanguageRegistry
 from ...extraction.pipeline import ExtractionPipeline
 from ...persistence.store import GraphStore
 from .rebuild import (
     apply_resource_limits,
+    classify_pending_changes,
     drain_pending_changes,
     get_git_head,
     queue_pending_changes,
@@ -95,9 +97,6 @@ def cmd_watch(db_path: str, path: str, interval: int = POLL_INTERVAL) -> None:
         ignored_dirs=IGNORED_DIRS,
     )
 
-    # Stamp git HEAD for provenance.
-    _stamp_git_head(store, root)
-
     print(f"watching {root} for graph updates (debounce {WATCH_DEBOUNCE}s)")
 
     # Initial update to catch up on anything changed while not watching.
@@ -129,17 +128,34 @@ def _run_update(
 
     Returns True if a rebuild actually ran, False if nothing changed.
     """
-    # 1. Drain pending changes from hook processes.
-    pending = drain_pending_changes(out_dir)
-    if pending:
-        logger.info("drained %d pending change(s) from hook queue", len(pending))
-
-    # 2. Acquire the rebuild lock. If another rebuild is running,
-    # queue our change list and return.
     with rebuild_lock(out_dir) as acquired:
         if not acquired:
             _queue_file_changes(root, out_dir)
             return False
+        pending = drain_pending_changes(out_dir)
+        try:
+            return _update_locked(store, pipeline, root, pending)
+        except Exception:
+            queue_pending_changes(out_dir, pending)
+            raise
+
+
+def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
+                   root: Path, pending: list[Path]) -> bool:
+    """Keep extraction and persistence under the same rebuild lock."""
+    fingerprint = extraction_fingerprint()
+    if store.get_metadata("extraction_fingerprint") != fingerprint:
+        apply_resource_limits()
+        graph = pipeline.build(root)
+        evidence_path = root / ".graphician" / "compiler-evidence.json"
+        if evidence_path.exists():
+            apply_compiler_evidence(graph, load_compiler_evidence(evidence_path))
+        store.save_graph(graph, pipeline._file_hashes)
+        store.set_metadata("extraction_fingerprint", fingerprint)
+        store.set_metadata("repository_root", str(root))
+        _stamp_git_head(store, root)
+        logger.info("rebuilt graph after extraction code/backend change")
+        return True
 
     # 3. Collect changed/deleted files.
     existing = store.load_graph()
@@ -166,14 +182,9 @@ def _run_update(
         if path_str not in current_hashes:
             deleted.append(path_str)
 
-    # Merge with pending queue paths (they may not have hash changes but
-    # were explicitly reported by a hook).
-    all_changed: list[str] = list(set(changed))
-    for p in pending:
-        rel_str = str(p.relative_to(root)) if p.is_relative_to(root) else os.fspath(p)
-        # Only add if it looks like a source file we care about.
-        if _is_relevant_source(rel_str) and rel_str not in all_changed:
-            all_changed.append(rel_str)
+    pending_changed, pending_deleted = classify_pending_changes(root, pending, current_hashes, stored_hashes)
+    all_changed = list(dict.fromkeys([*changed, *pending_changed]))
+    deleted = list(dict.fromkeys([*deleted, *pending_deleted]))
 
     if not all_changed and not deleted:
         return False
@@ -206,10 +217,12 @@ def _queue_file_changes(root: Path, out_dir: Path) -> None:
 
 def _stamp_git_head(store: GraphStore, root: Path) -> None:
     """Store git HEAD commit hash in the graph metadata."""
+    store.set_metadata("repository_root", str(root))
     head = get_git_head(root)
     if head:
         with contextlib.suppress(Exception):
             store.set_metadata("git_head", head)
+            store.set_metadata("indexed_commit", head)
 
 
 # ── OS-level file watching ───────────────────────────────────────────

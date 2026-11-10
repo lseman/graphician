@@ -56,7 +56,7 @@ def test_community_node_rankings_work_without_scipy() -> None:
 
 def test_knowledge_gaps_reports_isolates_hotspots_and_single_file_communities() -> None:
     graph, _ids = _fixture_graph()
-    isolated_id = graph.add_node(Node.new(NodeKind.FUNCTION, "app::isolated"))
+    graph.add_node(Node.new(NodeKind.FUNCTION, "app::isolated"))
 
     result = gaps.knowledge_gaps(graph)
 
@@ -75,3 +75,13 @@ def test_subgraph_builder_preserves_only_selected_nodes_and_internal_edges() -> 
     subgraph = _build_subgraph(graph, ids[:3])
     assert subgraph.node_count() == 3
     assert subgraph.edge_count() == 3
+
+
+def test_edgeless_knowledge_gaps_support_sparse_graph_ids():
+    graph = Graph()
+    removed = graph.add_node(Node.new(NodeKind.FUNCTION, "removed"))
+    graph.add_node(Node.new(NodeKind.FUNCTION, "keep").with_source("keep.py", 1, 1))
+    graph.remove_node(removed)
+    result = gaps.knowledge_gaps(graph)
+    assert result["thin_communities"] == [{"community_id": 0, "size": 1}]
+    assert result["isolated_nodes"][0]["qualified_name"] == "keep"

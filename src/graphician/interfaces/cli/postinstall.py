@@ -14,9 +14,9 @@ so that the install process completes successfully.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -58,7 +58,7 @@ def print_setup_instructions() -> None:
     print("\n  Next steps:")
     print("  1. Build a graph:  graphician build /path/to/project")
     print("  2. For MCP integration, run:")
-    print(f"     graphician install --mcp --agents --repo /path/to/project")
+    print("     graphician install --mcp --agents --repo /path/to/project")
     print("\n  Pi integration:")
     print("    - Add to your AGENTS.md: 'Use graphician for codebase navigation'")
     print("    - Or use the MCP server: python -m graphician mcp-server")
@@ -99,16 +99,14 @@ def main() -> None:
                 )
                 if result.get("configs_installed"):
                     print(f"  Installed configs: {result['configs_installed']}")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- optional installer failures must not abort installation
                 # Best effort — don't block install
                 print(f"  Note: Could not auto-install MCP configs ({e})")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- postinstall must never block installation
         # Never block install on a postinstall failure
-        try:
+        with suppress(Exception):
             print(f"  Note: Postinstall hook skipped ({e})")
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":

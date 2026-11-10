@@ -7,7 +7,7 @@ from typing import Any
 
 from ...core.edge import EdgeKind
 from ...core.graph import Graph
-from ...core.node import NodeKind
+from ...core.node import Node, NodeKind
 from .core import CommunityOptions, WorkingGraph
 from .leiden import _local_move, _refinement_phase
 
@@ -22,7 +22,7 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
     - single_file_communities: communities of size >= 3 all in one file
     """
     # Build node lookup: index -> Node
-    node_by_idx: dict[int, Any] = {}
+    node_by_idx: dict[int, Node] = {}
     for nid, node in graph.nodes():
         node_by_idx[nid.value] = node
 
@@ -53,16 +53,14 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
     # Community detection: run Leiden directly on WorkingGraph,
     # then map results back to node indices in a single pass.
     working = WorkingGraph.from_graph(graph)
+    comm_sizes: dict[int, int]
+    comm_files: dict[int, set[str]]
     if working.total_weight <= 0.0:
-        # No edges: every node is its own community
-        comm_sizes: dict[int, int] = {i: 1 for i in range(working.len())}
-        comm_files: dict[int, set[str]] = {}
-        for i in range(working.len()):
-            node = node_by_idx[i]
-            if node.source_uri:
-                comm_files[i] = {node.source_uri}
-            else:
-                comm_files[i] = set()
+        # Working indices are dense; original graph IDs can have deletion gaps.
+        comm_sizes = {i: len(members) for i, members in enumerate(working.members)}
+        comm_files = {i: {source_uri for nid in members
+                          if (source_uri := node_by_idx[nid.value].source_uri)}
+                      for i, members in enumerate(working.members)}
     else:
         options = CommunityOptions()
         partition = _local_move(working, options)
@@ -71,15 +69,15 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
         # _refinement_phase already calls enforce_connected + densify internally
 
         # Build comm_sizes and comm_files in a single pass over nodes
-        comm_sizes: dict[int, int] = defaultdict(int)
-        comm_files: dict[int, set[str]] = defaultdict(set)
+        comm_sizes = defaultdict(int)
+        comm_files = defaultdict(set)
         for u in range(working.len()):
             cid = partition[u]
             comm_sizes[cid] += 1
             for nid in working.members[u]:
-                node = node_by_idx.get(nid.value)
-                if node and node.source_uri:
-                    comm_files[cid].add(node.source_uri)
+                member_node = node_by_idx.get(nid.value)
+                if member_node and member_node.source_uri:
+                    comm_files[cid].add(member_node.source_uri)
 
     # Thin communities: size < 3
     thin: list[dict[str, Any]] = [

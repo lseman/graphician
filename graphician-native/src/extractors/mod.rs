@@ -94,5 +94,6 @@ pub mod cpp;
 pub mod go;
 pub mod java;
 pub mod javascript;
+mod javascript_bindings;
 pub mod rust;
 pub mod typescript;

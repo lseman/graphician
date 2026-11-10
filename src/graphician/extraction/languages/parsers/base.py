@@ -8,6 +8,7 @@ import tree_sitter as ts
 
 from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
+from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
 # Suppress these call placeholders — they're noise from boilerplate.
@@ -21,7 +22,7 @@ _SUPPRESS_CALLS = frozenset([
 
 def _text(node: ts.Node | None, source: bytes | str | None = None) -> str:
     """Get text content of a tree-sitter node.
-    
+
     Handles None nodes safely (returns empty string).
     Uses byte-slicing when source is provided (safer for tree-sitter 0.26+).
     Falls back to node.text when source is not provided.
@@ -103,7 +104,7 @@ def _add_node(
     dialect: str | None = None,
 ) -> NodeId:
     """Add a node and return its NodeId.
-    
+
     Args:
         dialect: Optional language dialect property (e.g., "python", "java").
     """
@@ -176,7 +177,7 @@ def _emit_calls(
     node: ts.Node,
     source: bytes,
     graph: Graph,
-    caller_id: int,
+    caller_id: NodeId | int,
     suppress_kinds: tuple[str, ...] | None = None,
 ) -> None:
     """Walk node tree and emit call edges for call expressions."""
@@ -198,17 +199,11 @@ def _emit_single_call(
     call_node: ts.Node,
     source: bytes,
     graph: Graph,
-    caller_id: int,
+    caller_id: NodeId | int,
 ) -> None:
     """Emit a call edge from a single call node."""
-    func_node = None
-    for c in call_node.children:
-        if c.child_by_field_name("function") is not None:
-            func_node = c
-            break
-
+    func_node = call_node.child_by_field_name("function")
     if func_node is None:
-        # Try first child as function
         func_node = call_node.children[0] if call_node.children else None
 
     if func_node is None:
@@ -235,16 +230,11 @@ def _emit_single_call(
 
     if name and not _should_suppress_call(name):
         callee_qn = f"call::{name}"
-        callee_idx = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
-        if callee_idx >= 0:
-            edge = Edge.ambiguous(EdgeKind.CALLS)
-            if scope:
-                edge.properties["call_scope"] = scope
-            graph.add_edge(
-                type("Id", (), {"value": caller_id})(),
-                type("Id", (), {"value": callee_idx})(),
-                edge,
-            )
+        callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
+        edge = Edge.ambiguous(EdgeKind.CALLS)
+        if scope:
+            edge.properties["call_scope"] = scope
+        graph.add_edge(caller_id if isinstance(caller_id, NodeId) else NodeId(caller_id), callee_id, edge)
 
 
 def _parse_source(

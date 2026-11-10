@@ -90,12 +90,12 @@ def export_graphml(
         if edge.confidence == "extracted":
             conf_str = "extracted"
         elif edge.confidence == "inferred":
-            score = edge.properties.get("score", 0.0)
+            score = edge.score()
             conf_str = f"inferred:{score:.3f}"
         else:
             conf_str = "ambiguous"
 
-        score = _confidence_score(edge.confidence)
+        score = edge.score()
         src_node = graph.node(src)
         dst_node = graph.node(dst)
         src_file = _xml_escape((src_node.source_uri if src_node else None) or "")

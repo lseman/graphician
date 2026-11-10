@@ -146,6 +146,7 @@ mod tests {
                 (1, 2, "calls".into(), "extracted".into()),
                 (2, 3, "calls".into(), "extracted".into()),
             ],
+            None,
         )
         .unwrap();
         let metrics = community_quality_metrics(&graph, vec![(1, 0), (2, 0), (3, 1)], 1.0);

@@ -133,12 +133,14 @@ pub(crate) fn top_paths(
 
     let start = start_index(graph, start)?;
     let target = target.map(|id| start_index(graph, id)).transpose()?;
-    let allowed: Option<std::collections::HashSet<String>> =
-        edge_kinds.as_ref().map(|kinds| kinds.iter().cloned().collect());
+    let allowed: Option<std::collections::HashSet<String>> = edge_kinds
+        .as_ref()
+        .map(|kinds| kinds.iter().cloned().collect());
 
     let mut heap = BinaryHeap::from([TopPathCandidate {
         cost: 0.0,
         nodes: vec![start],
+        edge_indices: Vec::new(),
     }]);
 
     let mut chosen: Vec<(Vec<u64>, f64, Vec<(String, f64)>)> = Vec::new();
@@ -158,40 +160,34 @@ pub(crate) fn top_paths(
 
         let last = *cand.nodes.last().expect("non-empty");
 
-        let should_record = cand.nodes.len() > 1
-            && (target.is_none() || target == Some(last));
+        let should_record = cand.nodes.len() > 1 && (target.is_none() || target == Some(last));
 
         if should_record {
+            // Diversity compares public IDs on both sides, never dense indices
+            // against persisted IDs (which can have gaps after deletions).
+            let node_ids: Vec<u64> = cand.nodes.iter().map(|&idx| graph.node_ids[idx]).collect();
             let is_diverse = chosen
                 .iter()
-                .all(|(chosen_nodes, _, _)| {
-                    jaccard_overlap(&cand.nodes, &chosen_nodes.iter().map(|&v| v as usize).collect::<Vec<_>>()) <= 0.7
-                });
+                .all(|(chosen_nodes, _, _)| jaccard_overlap(&node_ids, chosen_nodes) <= 0.7);
 
             if is_diverse || chosen.len() < 3 {
                 let edges: Vec<(String, f64)> = (0..cand.nodes.len() - 1)
                     .map(|i| {
                         let src = cand.nodes[i];
-                        let next = cand.nodes[i + 1];
-                        let edge = graph.adjacency[src]
-                            .iter()
-                            .find(|e| e.target == next)
-                            .expect("edge must exist");
+                        let edge = &graph.adjacency[src][cand.edge_indices[i]];
                         (edge.kind.clone(), edge.confidence as f64)
                     })
                     .collect();
 
-                let node_ids: Vec<u64> = cand.nodes.iter()
-                    .map(|&idx| graph.node_ids[idx])
-                    .collect();
-
                 chosen.push((node_ids, cand.cost, edges));
 
-                if target.is_some() && cand.nodes.len() - 1 > max_hops {
-                    continue;
-                }
                 continue;
             }
+        }
+
+        // A boundary path can be recorded, but its successors cannot qualify.
+        if cand.nodes.len() - 1 >= max_hops {
+            continue;
         }
 
         if expansions >= expansion_budget {
@@ -209,7 +205,7 @@ pub(crate) fn top_paths(
             break;
         }
 
-        for edge in &graph.adjacency[last] {
+        for (edge_index, edge) in graph.adjacency[last].iter().enumerate() {
             if cand.nodes.contains(&edge.target) {
                 continue;
             }
@@ -224,7 +220,13 @@ pub(crate) fn top_paths(
             let new_cost = cand.cost + path_edge_cost(&edge.kind, edge.confidence) as f64;
             let mut next_nodes = cand.nodes.clone();
             next_nodes.push(edge.target);
-            heap.push(TopPathCandidate { cost: new_cost, nodes: next_nodes });
+            let mut edge_indices = cand.edge_indices.clone();
+            edge_indices.push(edge_index);
+            heap.push(TopPathCandidate {
+                cost: new_cost,
+                nodes: next_nodes,
+                edge_indices,
+            });
         }
     }
 
@@ -258,6 +260,7 @@ fn path_edge_cost(kind: &str, confidence: f32) -> f32 {
 struct TopPathCandidate {
     cost: f64,
     nodes: Vec<usize>,
+    edge_indices: Vec<usize>,
 }
 
 impl Eq for TopPathCandidate {}
@@ -280,12 +283,12 @@ impl PartialOrd for TopPathCandidate {
     }
 }
 
-fn jaccard_overlap(a: &[usize], b: &[usize]) -> f64 {
+fn jaccard_overlap(a: &[u64], b: &[u64]) -> f64 {
     if a.is_empty() || b.is_empty() {
         return 0.0;
     }
-    let set_a: std::collections::HashSet<usize> = a.iter().copied().collect();
-    let set_b: std::collections::HashSet<usize> = b.iter().copied().collect();
+    let set_a: std::collections::HashSet<u64> = a.iter().copied().collect();
+    let set_b: std::collections::HashSet<u64> = b.iter().copied().collect();
     let intersection = set_a.intersection(&set_b).count();
     let union = set_a.union(&set_b).count();
     if union == 0 {

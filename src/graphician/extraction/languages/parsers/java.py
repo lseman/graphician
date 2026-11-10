@@ -25,13 +25,10 @@ import tree_sitter_java
 from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.id import NodeId
-from graphician.core.node import Node, NodeKind
+from graphician.core.node import NodeKind
 
 # Import shared utilities from base.py
 from .base import _add_node, _children, _text
-
-
-
 
 
 def _extract_annotations(node: ts.Node, source: str) -> list[str]:

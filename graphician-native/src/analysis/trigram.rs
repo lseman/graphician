@@ -132,7 +132,11 @@ mod tests {
         let (_, postings) = build_trigram_index(texts.clone());
 
         // "cache" has trigrams: cac, aca, che
-        let result = trigram_candidates(texts, postings, vec!["cache".to_string()], 0.1).unwrap();
+        // The selective guard intentionally falls back for common grams.
+        assert!(trigram_candidates(
+            texts.clone(), postings.clone(), vec!["cache".to_string()], 0.1
+        ).is_none());
+        let result = trigram_candidates(texts, postings, vec!["cache".to_string()], 1.0).unwrap();
         // Should match indices 0 and 1 (both contain "cache")
         assert_eq!(result.len(), 2);
         assert!(result.contains(&0));

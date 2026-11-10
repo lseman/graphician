@@ -711,7 +711,7 @@ fn emit_macro_calls(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{is_generic_name, should_suppress};
+    use crate::should_suppress;
 
     #[test]
     fn should_suppress_python_builtins() {
@@ -726,7 +726,7 @@ mod tests {
     fn should_suppress_rust_std() {
         assert!(should_suppress_call_placeholder("and_then"));
         // unwrap/collect/to_string moved to stub coverage — no longer suppressed
-        assert!(should_suppress_call_placeholder("expect"));
+        assert!(!should_suppress_call_placeholder("expect"));
     }
 
     #[test]
@@ -746,26 +746,26 @@ mod tests {
     }
 
     #[test]
-    fn is_generic_name_flags_common_verbs() {
-        // get/new removed — stub coverage handles them
-        assert!(is_generic_name("execute"));
-        assert!(is_generic_name("select"));
-        assert!(is_generic_name("merge"));
-        assert!(is_generic_name("path"));
+    fn generic_project_names_are_not_suppressed() {
+        // Generic project names must reach call resolution.
+        assert!(!should_suppress("execute"));
+        assert!(!should_suppress("select"));
+        assert!(!should_suppress("merge"));
+        assert!(!should_suppress("path"));
     }
 
     #[test]
-    fn is_generic_name_does_not_flag_strict_list() {
-        assert!(!is_generic_name("child_by_field_name"));
-        assert!(!is_generic_name("printf"));
+    fn strict_external_names_are_suppressed() {
+        assert!(should_suppress("child_by_field_name"));
+        assert!(should_suppress("printf"));
     }
 
     #[test]
-    fn combined_suppression_catches_both_tiers() {
+    fn suppression_keeps_project_calls_for_resolution() {
         // Strict list — unwrap/collect no longer suppressed, use and_then
         assert!(should_suppress("and_then"));
-        // get/new removed from generic name — stub coverage handles them
-        assert!(should_suppress("execute"));
+        // Generic project calls are not suppressed during extraction.
+        assert!(!should_suppress("execute"));
         // Real project function — should NOT be suppressed
         assert!(!should_suppress("login"));
         assert!(!should_suppress("extract_file"));

@@ -1,0 +1,36 @@
+name = "graphician"
+url = "https://github.com/lseman/graphician"
+commit = "8e717f810666a831c3b270d28a8ea13361f8955d"
+evaluation_note = "Eight manually labeled smoke queries on Graphician itself; not a held-out or agent-success benchmark."
+
+[[search_queries]]
+query = "how are changed files and their callers reindexed"
+relevant_files = ["src/graphician/extraction/pipeline.py"]
+
+[[search_queries]]
+query = "how are compiler proofs applied to inferred edges"
+relevant_files = ["src/graphician/extraction/compiler.py"]
+
+[[search_queries]]
+query = "where are embedding query dimensions validated"
+relevant_files = ["src/graphician/persistence/store.py"]
+
+[[search_queries]]
+query = "where are hybrid search candidates scored and fused"
+relevant_files = ["src/graphician/analysis/search/search.py", "src/graphician/analysis/search/trigram_index.py"]
+
+[[search_queries]]
+query = "how are architectural views filtered and cached"
+relevant_files = ["src/graphician/analysis/architecture.py", "src/graphician/core/graph.py"]
+
+[[search_queries]]
+query = "how do agents get token budgeted neighborhoods"
+relevant_files = ["src/graphician/interfaces/cli/response/__init__.py"]
+
+[[search_queries]]
+query = "how is native community graph reused between queries"
+relevant_files = ["src/graphician/analysis/communities/native.py", "src/graphician/analysis/native.py"]
+
+[[search_queries]]
+query = "how do updates preserve call edges after changing a function"
+relevant_files = ["src/graphician/extraction/pipeline.py"]

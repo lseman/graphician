@@ -432,7 +432,8 @@ def _dispatch(
             community_split_json(
                 graph,
                 float(params.get("threshold", 0.25)),
-                _limit_param(params, 10),
+                int(params.get("min_size", _limit_param(params, 10))),
+                include_synthetic=params.get("include_synthetic", False) is True,
             ),
             detail,
         ),
@@ -633,7 +634,7 @@ def _call_neighbors(
     for neighbor_id, edge in iterator:
         if edge.kind is not EdgeKind.CALLS:
             continue
-        if edge.confidence.score() < 0.5:
+        if edge.score() < 0.5:
             continue
         node = graph.node(neighbor_id)
         if node is not None:

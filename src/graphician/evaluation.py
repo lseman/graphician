@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
+import shutil
 import subprocess
 import time
 import tomllib
@@ -20,28 +22,25 @@ from .analysis.search import hybrid_search
 from .analysis.utilities import call_resolution_stats
 from .core.graph import Graph
 from .core.id import NodeId
+from .evaluation_calls import evaluate_calls
+from .evaluation_retrieval import evaluate_retrieval
 from .extraction.flows import compute_flows
 from .persistence.store import GraphStore
 
-SAMPLE_QUESTIONS = (
-    "how does authentication work",
-    "what is the main entry point",
-    "how are database connections managed",
-    "what error handling patterns are used",
-    "how do tests verify core functionality",
-)
 BENCHMARKS = (
     "token_efficiency",
     "flow_completeness",
     "impact_accuracy",
     "impact_accuracy_learned",
     "search_quality",
+    "retrieval_quality",
     "build_performance",
     "multi_hop_retrieval",
     "agent_baseline",
     "test_coverage",
     "graph_coverage",
     "call_coverage",
+    "call_accuracy",
 )
 
 
@@ -69,32 +68,51 @@ def run_eval(
     benchmarks: list[str],
     output_dir: Path | None = None,
     embed: bool = False,
+    *,
+    configs_dir: Path | None = None,
+    repo_path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Run the same named benchmark registry and emit per-benchmark CSV/JSON."""
     output = output_dir or Path("evaluate/results")
-    output.mkdir(parents=True, exist_ok=True)
-    configs_dir = Path("evaluate/configs")
+    configs_dir = configs_dir or Path("evaluate/configs")
     configs = (
         [load_config(configs_dir, repo) for repo in repos]
         if repos
         else load_all_configs(configs_dir)
     )
+    if not configs:
+        raise ValueError(f"no evaluation configs found in {configs_dir}")
+    if repo_path is not None and len(configs) != 1:
+        raise ValueError("--repo-path requires exactly one repository config")
     selected = benchmarks or list(BENCHMARKS)
     unknown = sorted(set(selected) - set(BENCHMARKS))
     if unknown:
         raise ValueError(f"unknown benchmarks: {', '.join(unknown)}")
+    targets = [(config, repo_path if repo_path is not None else _repo_root(config))
+               for config in configs]
+    # Validate all inputs before producing a partial report or creating a DB.
+    for config, root in targets:
+        if not (root / "graphician.db").is_file():
+            raise FileNotFoundError(
+                f"{config['name']}: missing index {root / 'graphician.db'}; "
+                f"run graphician build on the repository first"
+            )
+    output.mkdir(parents=True, exist_ok=True)
 
     results: list[dict[str, Any]] = []
-    for config in configs:
-        repo_root = _repo_root(config)
+    for config, repo_root in targets:
         db_path = repo_root / "graphician.db"
-        if not db_path.exists():
-            continue
         with GraphStore(db_path) as store:
             if embed and store.embedding_stats()[0] == 0:
                 store.rebuild_embeddings()
+            retrieval_rows = None
             for benchmark in selected:
-                rows = _RUNNERS[benchmark](repo_root, store, config)
+                if benchmark in {"token_efficiency", "search_quality", "retrieval_quality", "agent_baseline"}:
+                    if retrieval_rows is None:
+                        retrieval_rows = _search_quality(repo_root, store, config)
+                    rows = retrieval_rows
+                else:
+                    rows = _RUNNERS[benchmark](repo_root, store, config)
                 _write_results(output, config["name"], benchmark, rows)
                 results.extend(
                     {"repo": config["name"], "benchmark": benchmark, "data": row} for row in rows
@@ -114,46 +132,10 @@ def _search(store: GraphStore, query: str, limit: int, graph: Graph | None = Non
 
 
 def _token_efficiency(
-    repo: Path, store: GraphStore, config: dict[str, Any]
+    repo: Path, store: GraphStore, config: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    graph = store.load_graph()
-    naive = sum(
-        max(1, len(path.read_text(encoding="utf-8", errors="replace")) // 4)
-        for path in _source_files(repo)
-    )
-    rows: list[dict[str, Any]] = []
-    for question in SAMPLE_QUESTIONS:
-        hits = _search(store, question, 50, graph)
-        graph_tokens = 0
-        for qname in hits:
-            node_id = graph.find_by_qname(qname)
-            node = graph.node(node_id) if node_id is not None else None
-            if node is not None:
-                graph_tokens += max(1, len(node.qualified_name) // 4)
-                graph_tokens += max(1, len(node.source_uri or "") // 4)
-        ratio = round(naive / graph_tokens, 1) if graph_tokens else 0.0
-        rows.append(
-            {
-                "question": question,
-                "naive_tokens": naive,
-                "graph_tokens": graph_tokens,
-                "hit_count": len(hits),
-                "reduction_ratio": ratio,
-            }
-        )
-    average = round(sum(row["reduction_ratio"] for row in rows) / max(1, len(rows)), 1)
-    rows.append(
-        {
-            "_aggregate": True,
-            "naive_corpus_tokens": naive,
-            "average_reduction_ratio": average,
-            "summary": (
-                f"Graph queries use ~{average:.0f}x fewer tokens "
-                "than reading all source files"
-            ),
-        }
-    )
-    return rows
+    """Compatibility benchmark name for measured retrieval/context costs."""
+    return _search_quality(repo, store, config)
 
 
 def _flow_completeness(
@@ -181,41 +163,8 @@ def _flow_completeness(
     ]
 
 
-def _search_quality(_repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
-    graph = store.load_graph()
-    rows = []
-    for query in config.get("search_queries", []):
-        hits = _search(store, query["query"], 20, graph)
-        expected = query["expected"].lower()
-        expected_name = expected.rsplit("::", 1)[-1]
-        rank = next(
-            (
-                index
-                for index, hit in enumerate(hits, 1)
-                if expected in hit.lower()
-                or hit.lower() in expected
-                or hit.lower().rsplit("::", 1)[-1] == expected_name
-            ),
-            0,
-        )
-        rows.append(
-            {
-                "query": query["query"],
-                "expected": query["expected"],
-                "rank": rank,
-                "reciprocal_rank": round(1 / rank, 3) if rank else 0.0,
-            }
-        )
-    mrr = round(sum(row["reciprocal_rank"] for row in rows) / max(1, len(rows)), 3)
-    rows.append(
-        {
-            "_aggregate": True,
-            "mrr": mrr,
-            "query_count": max(1, len(rows)),
-            "summary": f"Mean Reciprocal Rank: {mrr:.3f}",
-        }
-    )
-    return rows
+def _search_quality(repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
+    return evaluate_retrieval(repo, store, config, _source_files(repo))
 
 
 def _build_performance(
@@ -396,51 +345,8 @@ def _impact_accuracy(repo: Path, store: GraphStore, config: dict[str, Any]) -> l
 
 
 def _agent_baseline(repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
-    graph = store.load_graph()
-    rows = []
-    for query in config.get("search_queries", []):
-        expected = query["expected"].lower()
-        relevant = {
-            _normalize_path(node.source_uri)
-            for _, node in graph.nodes()
-            if node.source_uri
-            and (expected in node.name.lower() or expected in node.qualified_name.lower())
-        }
-        if not relevant:
-            continue
-        qnames = _search(store, query["query"], 20, graph)
-        graph_files = {
-            _normalize_path(node.source_uri)
-            for qname in qnames
-            if (node_id := graph.find_by_qname(qname)) is not None
-            and (node := graph.node(node_id)) is not None
-            and node.source_uri
-        }
-        lexical = _lexical_files(repo, query["query"], 10)
-        rows.append(
-            {
-                "query": query["query"],
-                "expected": query["expected"],
-                "relevant_file_count": len(relevant),
-                "graph_file_count": len(graph_files),
-                "lexical_file_count": len(lexical),
-                "graph_file_recall": _file_recall(graph_files, relevant),
-                "lexical_file_recall": _file_recall(set(lexical), relevant),
-            }
-        )
-    rows.append(
-        {
-            "_aggregate": True,
-            "query_count": len(rows),
-            "mean_graph_file_recall": round(
-                sum(r["graph_file_recall"] for r in rows) / max(1, len(rows)), 3
-            ),
-            "mean_lexical_file_recall": round(
-                sum(r["lexical_file_recall"] for r in rows) / max(1, len(rows)), 3
-            ),
-        }
-    )
-    return rows
+    """Compatibility alias; this measures retrieval, not agent task success."""
+    return _search_quality(repo, store, config)
 
 
 def _affected_files(graph: Any, seed: str) -> set[str]:
@@ -496,23 +402,22 @@ def _source_files(root: Path) -> list[Path]:
         ".tox",
         ".mypy_cache",
     }
-    return [
-        path
-        for path in root.rglob("*")
-        if path.is_file() and path.suffix in extensions and not excluded.intersection(path.parts)
-    ]
-
-
-def _lexical_files(root: Path, query: str, limit: int) -> list[str]:
-    terms = {term.lower() for term in query.replace("_", " ").split() if len(term) > 2}
-    hits = []
-    for path in _source_files(root):
-        source = path.read_text(encoding="utf-8", errors="replace").lower()
-        score = sum(source.count(term) for term in terms)
-        if score:
-            hits.append((score, _normalize_path(str(path))))
-    hits.sort(key=lambda item: (-item[0], item[1]))
-    return [path for _score, path in hits[:limit]]
+    if shutil.which("git"):
+        listed = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            cwd=root, capture_output=True, text=True, timeout=30,
+        )
+        if listed.returncode == 0:
+            return [path for name in sorted(set(listed.stdout.split("\0"))) if name
+                    and (path := root / name).suffix.lower() in extensions and path.is_file()]
+    files = []
+    for directory, subdirs, names in os.walk(root):
+        subdirs[:] = sorted(name for name in subdirs if name not in excluded)
+        for name in sorted(names):
+            path = Path(directory) / name
+            if path.suffix.lower() in extensions and path.is_file():
+                files.append(path)
+    return files
 
 
 def _write_results(output: Path, repo: str, benchmark: str, rows: list[dict[str, Any]]) -> None:
@@ -549,12 +454,6 @@ def _ratio(numerator: int, denominator: int) -> float:
 def _f1(tp: int, fp: int, fn: int) -> float:
     precision, recall = _ratio(tp, tp + fp), _ratio(tp, tp + fn)
     return round(2 * precision * recall / (precision + recall), 3) if precision + recall else 0.0
-
-
-def _file_recall(retrieved: set[str], relevant: set[str]) -> float:
-    found = sum(any(_paths_equal(got, wanted) for got in retrieved) for wanted in relevant)
-    return round(found / max(1, len(relevant)), 3)
-
 
 
 def _test_coverage(
@@ -807,8 +706,8 @@ def _call_coverage(_repo: Path, store: GraphStore, _config: dict[str, Any]) -> l
 
     for nid, node in graph.nodes():
         if node.kind in (NodeKind.FUNCTION, NodeKind.METHOD):
-            caller_count = sum(1 for _ in graph.in_neighbors(nid))
-            callee_count = sum(1 for _ in graph.out_neighbors(nid))
+            caller_count = sum(1 for _, edge in graph.in_neighbors(nid) if edge.kind.value == "calls")
+            callee_count = sum(1 for _, edge in graph.out_neighbors(nid) if edge.kind.value == "calls")
             functions.append((nid, caller_count, callee_count))
 
     total = len(functions) if functions else 1
@@ -829,16 +728,22 @@ def _call_coverage(_repo: Path, store: GraphStore, _config: dict[str, Any]) -> l
     }]
 
 
+def _call_accuracy(repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
+    return evaluate_calls(repo, store, config, _source_files(repo))
+
+
 _RUNNERS: dict[str, Callable[[Path, GraphStore, dict[str, Any]], list[dict[str, Any]]]] = {
     "token_efficiency": _token_efficiency,
     "flow_completeness": _flow_completeness,
     "impact_accuracy": _impact_accuracy,
     "impact_accuracy_learned": _impact_accuracy_learned,
     "search_quality": _search_quality,
+    "retrieval_quality": _search_quality,
     "build_performance": _build_performance,
     "multi_hop_retrieval": _multi_hop,
     "agent_baseline": _agent_baseline,
     "test_coverage": _test_coverage,
     "graph_coverage": _graph_coverage,
     "call_coverage": _call_coverage,
+    "call_accuracy": _call_accuracy,
 }

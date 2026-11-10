@@ -86,6 +86,7 @@ mod tests {
                 (0, 1, "calls".into(), "extracted".into()),
                 (2, 1, "calls".into(), "extracted".into()),
             ],
+            None,
         )
         .unwrap()
     }

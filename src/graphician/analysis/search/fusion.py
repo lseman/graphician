@@ -4,7 +4,7 @@ Fuses SQLite full-text and embedding candidates with in-memory ranked-
 search signals, then applies kind/identifier/noise boosts and source-
 saturation decay.
 
-Mirrors the Rust ``fusion.rs`` module.
+Retriever scores are deliberately ignored: only their ranked order is fused.
 """
 
 from __future__ import annotations
@@ -21,6 +21,31 @@ from .vocabulary import SEARCH_STOPWORDS, _normalize_identifier
 RRF_K: float = 60.0
 # Source saturation decay multiplier
 SOURCE_SATURATION_DECAY: float = 0.72
+
+
+def reciprocal_rank_fusion(rankings: list[list[SearchHit]]) -> list[SearchHit]:
+    """Fuse rankings with one vote per symbol per retriever, without mutation.
+
+    Raw BM25, embedding, and name scores have incompatible scales. Each
+    retriever instead contributes ``1 / (60 + rank)``. Duplicate symbols in
+    one ranking neither add votes nor displace later distinct candidates.
+    """
+    merged: dict[str, SearchHit] = {}
+    for ranking in rankings:
+        seen: set[str] = set()
+        for hit in ranking:
+            qname = hit.node.qualified_name
+            if qname in seen:
+                continue
+            seen.add(qname)
+            if qname not in merged:
+                merged[qname] = SearchHit(id=hit.id, node=hit.node, score=0.0)
+            fused = merged[qname]
+            fused.score += reciprocal_rank_boost(len(seen) - 1, 1.0)
+            for reason in hit.reasons:
+                if reason not in fused.reasons:
+                    fused.reasons.append(reason)
+    return sorted(merged.values(), key=lambda hit: (-hit.score, hit.node.qualified_name))
 
 
 def fts_ranked_search(
@@ -48,56 +73,25 @@ def fts_ranked_search(
     """
     from .search import ranked_search
 
+    if limit <= 0 or not query.strip():
+        return []
     query_identifiers = _extract_query_identifiers(query)
     normalized_query = _normalize_identifier(query)
 
     # Start from in-memory results
-    mem_hits = ranked_search(graph, query, limit * 2)
-    merged: dict[int, SearchHit] = {h.id.value: h for h in mem_hits}
-
-    # Fuse FTS5 candidates
-    if fts_hits:
-        for rank, (qname, _) in enumerate(fts_hits):
+    rankings = [ranked_search(graph, query, limit * 2)]
+    for candidates, reason in ((fts_hits, "fts5"), (semantic_hits, "semantic")):
+        ranking: list[SearchHit] = []
+        for qname, _ in candidates or []:
             nid = graph.find_by_qname(qname)
             if nid is None:
                 continue
             nid_node = graph.node(nid)
             if nid_node is None:
                 continue
-            fts_boost = reciprocal_rank_boost(rank, 3600.0)
-            if nid.value in merged:
-                merged[nid.value].score += fts_boost
-                if "fts5" not in merged[nid.value].reasons:
-                    merged[nid.value].reasons.append("fts5")
-            else:
-                merged[nid.value] = SearchHit(
-                    id=nid,
-                    node=nid_node,
-                    score=fts_boost,
-                    reasons=["fts5"],
-                )
-
-    # Fuse semantic candidates
-    if semantic_hits:
-        for rank, (qname, _) in enumerate(semantic_hits):
-            nid = graph.find_by_qname(qname)
-            if nid is None:
-                continue
-            nid_node = graph.node(nid)
-            if nid_node is None:
-                continue
-            semantic_boost = reciprocal_rank_boost(rank, 2700.0)
-            if nid.value in merged:
-                merged[nid.value].score += semantic_boost
-                if "semantic" not in merged[nid.value].reasons:
-                    merged[nid.value].reasons.append("semantic")
-            else:
-                merged[nid.value] = SearchHit(
-                    id=nid,
-                    node=nid_node,
-                    score=semantic_boost,
-                    reasons=["semantic"],
-                )
+            ranking.append(SearchHit(id=nid, node=nid_node, score=0.0, reasons=[reason]))
+        rankings.append(ranking)
+    merged = {hit.id.value: hit for hit in reciprocal_rank_fusion(rankings)}
 
     # Apply boosts
     kind_boosts = _query_kind_boosts(query)
@@ -170,7 +164,7 @@ def fts_ranked_search(
     apply_source_saturation(merged, graph)
 
     # Sort and limit
-    hits = sorted(merged.values(), key=lambda h: -h.score)
+    hits = sorted(merged.values(), key=lambda h: (-h.score, h.node.qualified_name))
     return hits[:limit]
 
 
@@ -185,7 +179,9 @@ def apply_source_saturation(hits: dict[int, SearchHit], graph: Graph) -> None:
         graph: The code graph.
     """
     seen_by_source: dict[str, int] = defaultdict(int)
-    for nid, hit in hits.items():
+    for nid, hit in sorted(hits.items(), key=lambda item: (
+        -item[1].score, item[1].node.qualified_name,
+    )):
         node = graph.node(NodeId(nid))
         if node is None or node.source_uri is None:
             continue
@@ -323,11 +319,15 @@ def _source_stem(source: str) -> str:
 
 
 def _is_test_file_path(source: str) -> bool:
-    """Check if a source path looks like a test file."""
-    source_lower = source.lower()
+    """Recognize test conventions without matching words such as 'latest'."""
+    parts = source.replace("\\", "/").lower().split("/")
+    if any(part in {"test", "tests", "__tests__", "spec", "specs"} for part in parts[:-1]):
+        return True
+    filename = parts[-1]
+    if filename.startswith(("test_", "spec_")):
+        return True
     return any(
-        x in source_lower
-        for x in ("/test", "test_", "_test.", ".test.", "_spec.", "spec_")
+        marker in filename for marker in ("_test.", ".test.", "_spec.", ".spec.")
     )
 
 
@@ -342,6 +342,7 @@ def boost_multi_hit_sources(
     """
     # Sum scores by source
     file_sum: dict[str, float] = defaultdict(float)
+    file_count: dict[str, int] = defaultdict(int)
     best: dict[str, int] = {}
 
     for nid, hit in hits.items():
@@ -349,8 +350,11 @@ def boost_multi_hit_sources(
         if node is None or node.source_uri is None:
             continue
         source = node.source_uri
+        file_count[source] += 1
         file_sum[source] += max(hit.score, 0.0)
-        if source not in best or hits[best[source]].score < hit.score:
+        if source not in best or (-hit.score, node.qualified_name) < (
+            -hits[best[source]].score, hits[best[source]].node.qualified_name,
+        ):
             best[source] = nid
 
     if not file_sum:
@@ -364,11 +368,7 @@ def boost_multi_hit_sources(
     boost_unit = max_score * 0.12
 
     for source, nid in best.items():
-        count = 0
-        for h in hits.values():
-            if h.node and h.node.source_uri == source:
-                count += 1
-        if count < 2:
+        if file_count[source] < 2:
             continue
 
         hits[nid].score += boost_unit * file_sum[source] / max_sum

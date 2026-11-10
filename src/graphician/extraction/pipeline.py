@@ -26,7 +26,7 @@ from ..core.edge import Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import Node, NodeKind
-from .call_resolution import resolve_call_placeholders
+from .call_resolution import _module_matches_source, resolve_call_placeholders
 from .data_flow import extract_data_flow as _python_extract_data_flow
 from .documents import extract_html, extract_markdown, resolve_mentions
 from .documents.svg import extract_svg
@@ -450,10 +450,35 @@ class ExtractionPipeline:
             source, target = owners.get(src), owners.get(dst)
             if source is not None and target is not None and source != target:
                 dependents[target].add(source)
+        # Import nodes are symbolic and often have no file ownership. Resolve
+        # their module paths separately so changing a forwarding file also
+        # invalidates consumers whose call edges skip straight to a definition.
+        import_references: set[tuple[str, str]] = set()
+        for _, src, _, edge in existing.edges():
+            source = owners.get(src)
+            module = edge.properties.get("module_path")
+            if edge.kind is not EdgeKind.IMPORTS or source is None or not isinstance(module, str):
+                continue
+            references = {module}
+            loaded = edge.properties.get("loaded_module")
+            if isinstance(loaded, str):
+                references.add(loaded)
+            if Path(source).suffix == ".py":
+                symbols = edge.properties.get("imported_symbols", {})
+                if isinstance(symbols, dict):
+                    references.update(module.rstrip(".") + "." + original for original in symbols.values()
+                                      if isinstance(original, str) and original != "*")
+            import_references.update((source, reference) for reference in references)
         affected = set(touched)
         queue = deque(sorted(touched))
         while queue:
-            for dependent in sorted(dependents.get(queue.popleft(), ())):
+            target = queue.popleft()
+            # Match only reached paths, rather than all imports against every
+            # repository file. Most updates affect a small dependency closure.
+            dependents[target].update(source for source, reference in import_references
+                                      if source != target
+                                      and _module_matches_source(reference, source, target, exact=True))
+            for dependent in sorted(dependents.get(target, ())):
                 if dependent not in affected:
                     affected.add(dependent)
                     queue.append(dependent)
@@ -470,6 +495,14 @@ class ExtractionPipeline:
         remove_ids = [nid for nid, node in existing.nodes()
                       if node.kind == NodeKind.FLOW or owners[nid] in affected]
         for node_id in remove_ids:
+            self.graph.remove_node(node_id)
+
+        # Removal can isolate shared synthetic import/call nodes. Keeping them
+        # would retain obsolete module names that a clean build no longer has.
+        isolated = [nid for nid, node in self.graph.nodes()
+                    if node.qualified_name.startswith(("module::", "call::", "type::", "stub::"))
+                    and not any(self.graph.in_neighbors(nid)) and not any(self.graph.out_neighbors(nid))]
+        for node_id in isolated:
             self.graph.remove_node(node_id)
 
         files = [root / path for path in sorted(affected)

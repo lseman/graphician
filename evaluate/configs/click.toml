@@ -1,0 +1,36 @@
+name = "click"
+url = "https://github.com/pallets/click"
+commit = "8abb77a8432e03ed14a95f972b44f905279415a7"
+evaluation_note = "Eight source-verified development queries on Click, authored before comparing scope-local retrieval; not held-out or agent-success evidence."
+
+[[search_queries]]
+query = "how are command names normalized before looking up subcommands"
+relevant_symbols = ["file::src/click/core.py::Group::resolve_command"]
+
+[[search_queries]]
+query = "where are parameter values converted and validated for multiple arguments"
+relevant_symbols = ["file::src/click/core.py::Parameter::type_cast_value"]
+
+[[search_queries]]
+query = "how do boolean options prompt for confirmation when a value is missing"
+relevant_symbols = ["file::src/click/core.py::Option::prompt_for_value"]
+
+[[search_queries]]
+query = "how are unicode messages printed and ANSI colors removed outside a terminal"
+relevant_symbols = ["file::src/click/utils.py::echo"]
+
+[[search_queries]]
+query = "where are yes no answers prompted and negative answers aborted"
+relevant_symbols = ["file::src/click/termui.py::confirm"]
+
+[[search_queries]]
+query = "where are file types lazily opened and registered for closing on context exit"
+relevant_symbols = ["file::src/click/types.py::File::convert"]
+
+[[search_queries]]
+query = "how are file paths checked for existence and read write permissions"
+relevant_symbols = ["file::src/click/types.py::Path::convert"]
+
+[[search_queries]]
+query = "how are boolean strings stripped of whitespace and normalized to lowercase"
+relevant_symbols = ["file::src/click/types.py::BoolParamType::str_to_bool"]

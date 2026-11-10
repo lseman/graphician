@@ -115,7 +115,7 @@ _FORWARD_IMPACT_COST: dict[EdgeKind, float] = {
 
 def _impact_cost(edge: Any) -> float:
     """Cost to traverse an edge in reverse impact walk."""
-    return _IMPACT_EDGE_COST_MAP.get(edge.kind, 1.5) / max(edge.confidence.score(), 0.05)
+    return _IMPACT_EDGE_COST_MAP.get(edge.kind, 1.5) / max(edge.score(), 0.05)
 
 
 def _forward_impact_cost(edge: Any) -> float | None:
@@ -123,7 +123,7 @@ def _forward_impact_cost(edge: Any) -> float | None:
     base = _FORWARD_IMPACT_COST.get(edge.kind)
     if base is None:
         return None
-    return base / max(edge.confidence.score(), 0.05)
+    return base / max(edge.score(), 0.05)
 
 
 def _node_kind_boost(kind: NodeKind) -> float:

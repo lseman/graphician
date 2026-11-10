@@ -1,14 +1,15 @@
 //! TypeScript/TSX extraction.
 //! Emits: File, Class, Interface, TypeAlias, Enum, Function, Method, Module
 
+use super::javascript_bindings::{
+    exported_locals, exported_names, leading_comments, scope_bindings, scope_reassignments,
+    statement_import,
+};
 use pyo3::prelude::*;
-use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
-use crate::{
-    extract_decorators, is_test_file_path, is_test_name, should_suppress_call_placeholder,
-};
+use crate::{extract_decorators, is_test_file_path, is_test_name};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -45,7 +46,6 @@ pub fn extract_typescript_file(
         file_qn.to_string()
     };
 
-    let file_is_test = is_test_file_path(file_path);
     let file_name = std::path::Path::new(file_path)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
@@ -57,6 +57,15 @@ pub fn extract_typescript_file(
         calls: Vec::new(),
     };
 
+    let declaration_only = [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|suffix| file_path.ends_with(suffix));
+    let mut file_properties = binding_properties(root, &file_name, source);
+    let implicit = implicit_exports(root, declaration_only)
+        && children(&root)
+            .iter()
+            .any(|child| matches!(child.kind(), "import_statement" | "export_statement"));
+    file_properties.push(("implicit_exports".to_string(), implicit.to_string()));
     // File node
     let lines = source_str.lines().count();
     result.nodes.push(ExtractedNode {
@@ -67,86 +76,52 @@ pub fn extract_typescript_file(
         line_start: 0,
         line_end: lines,
         source_text: Some(source_str.clone()),
-        properties: vec![("dialect".to_string(), "typescript".to_string())],
+        properties: file_properties,
     });
 
-    // Walk root and emit declarations
-    let mut cursor = root.walk();
-    for child in root.children(&mut cursor) {
-        match child.kind() {
-            "class_declaration" => emit_class(
-                &child,
-                &file_qn_full,
-                file_path,
-                file_is_test,
-                source,
-                &mut result,
-            ),
-            "interface_declaration" => {
-                emit_interface(&child, &file_qn_full, file_path, source, &mut result)
-            }
-            "type_alias_declaration" => {
-                emit_type_alias(&child, &file_qn_full, file_path, source, &mut result)
-            }
-            "enum_declaration" => emit_enum(&child, &file_qn_full, file_path, source, &mut result),
-            "function_declaration" => emit_fn(
-                &child,
-                &file_qn_full,
-                file_path,
-                file_is_test,
-                source,
-                &mut result,
-            ),
-            "import_statement" => emit_import(&child, &file_qn_full, source, &mut result),
-            "export_statement" | "export_declaration" => {
-                if let Some(decl) = child.child_by_field_name("declaration") {
-                    match decl.kind() {
-                        "class_declaration" => emit_class(
-                            &decl,
-                            &file_qn_full,
-                            file_path,
-                            file_is_test,
-                            source,
-                            &mut result,
-                        ),
-                        "function_declaration" => emit_fn(
-                            &decl,
-                            &file_qn_full,
-                            file_path,
-                            file_is_test,
-                            source,
-                            &mut result,
-                        ),
-                        "interface_declaration" => {
-                            emit_interface(&decl, &file_qn_full, file_path, source, &mut result)
-                        }
-                        "type_alias_declaration" => {
-                            emit_type_alias(&decl, &file_qn_full, file_path, source, &mut result)
-                        }
-                        "enum_declaration" => {
-                            emit_enum(&decl, &file_qn_full, file_path, source, &mut result)
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            "method_definition" => {
-                // Top-level method-like (in class body handled by emit_class)
-                emit_method(
-                    &child,
-                    &file_qn_full,
-                    file_path,
-                    file_is_test,
-                    source,
-                    &mut result,
-                    &[],
-                );
-            }
-            _ => {}
-        }
-    }
+    // Module initialization uses the same lexical-scope ownership rules.
+    emit_scope(&root, source, &file_qn_full, declaration_only, &mut result);
 
     result_to_dict(py, &result)
+}
+
+fn implicit_exports(node: tree_sitter::Node, declaration_only: bool) -> bool {
+    declaration_only
+        && !children(&node).iter().any(|child| {
+            child.kind() == "export_statement" && child.child_by_field_name("declaration").is_none()
+        })
+}
+
+fn binding_properties(node: tree_sitter::Node, name: &str, source: &[u8]) -> Vec<(String, String)> {
+    let mut locals = std::collections::BTreeMap::new();
+    for child in children(&node) {
+        if child.kind() == "export_statement" {
+            locals.extend(exported_locals(child, source));
+        }
+    }
+    vec![
+        ("dialect".to_string(), "typescript".to_string()),
+        (
+            "leading_comments".to_string(),
+            leading_comments(node, source),
+        ),
+        (
+            "exported_names".to_string(),
+            serde_json::json!(exported_names(node, name, false)).to_string(),
+        ),
+        (
+            "local_bindings".to_string(),
+            serde_json::json!(scope_bindings(node, source)).to_string(),
+        ),
+        (
+            "reassigned_bindings".to_string(),
+            serde_json::json!(scope_reassignments(node, source)).to_string(),
+        ),
+        (
+            "exported_locals".to_string(),
+            serde_json::json!(locals).to_string(),
+        ),
+    ]
 }
 
 fn emit_class(
@@ -171,7 +146,7 @@ fn emit_class(
     let src_text =
         super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
 
-    let mut props = vec![("dialect".to_string(), "typescript".to_string())];
+    let mut props = binding_properties(*node, &name, source);
     let decs = extract_decorators(node, source);
     if !decs.is_empty() {
         if !decs.is_empty() {
@@ -380,7 +355,7 @@ fn emit_fn(
     let src_text =
         super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
 
-    let mut props = vec![("dialect".to_string(), "typescript".to_string())];
+    let mut props = binding_properties(*node, &name, source);
     if is_test {
         props.push(("is_test".to_string(), "true".to_string()));
     }
@@ -403,8 +378,8 @@ fn emit_fn(
         confidence: 1.0,
         properties: vec![],
     });
-    if let Some(body) = node.child_by_field_name("body") {
-        emit_calls(&body, source, &qn, result);
+    if node.child_by_field_name("body").is_some() {
+        emit_calls(node, source, &qn, result);
     }
 }
 
@@ -434,7 +409,7 @@ fn emit_method(
     let src_text =
         super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
 
-    let mut props = vec![("dialect".to_string(), "typescript".to_string())];
+    let mut props = binding_properties(*node, &name, source);
     if is_test {
         props.push(("is_test".to_string(), "true".to_string()));
     }
@@ -457,154 +432,204 @@ fn emit_method(
         confidence: 1.0,
         properties: vec![],
     });
-    if let Some(body) = node.child_by_field_name("body") {
-        emit_calls(&body, source, &qn, result);
+    if node.child_by_field_name("body").is_some() {
+        emit_calls(node, source, &qn, result);
+    }
+}
+
+fn emit_callable(
+    value: tree_sitter::Node,
+    name: &str,
+    owner: &str,
+    file_path: &str,
+    source: &[u8],
+    result: &mut ExtractionResult,
+) -> String {
+    let qname = format!("{}::{}", owner, name);
+    result.nodes.push(ExtractedNode {
+        kind: "function".to_string(),
+        qualified_name: qname.clone(),
+        name: name.to_string(),
+        source_uri: Some(file_path.to_string()),
+        line_start: value.start_position().row + 1,
+        line_end: value.end_position().row + 1,
+        source_text: super::javascript::scope_source(value, source),
+        properties: binding_properties(value, name, source),
+    });
+    result.edges.push(ExtractedEdge {
+        src_qn: owner.to_string(),
+        dst_qn: qname.clone(),
+        kind: "defines".to_string(),
+        conf_class: "extracted".to_string(),
+        confidence: 1.0,
+        properties: vec![],
+    });
+    emit_calls(&value, source, &qname, result);
+    qname
+}
+
+fn emit_lexical(
+    node: &tree_sitter::Node,
+    owner: &str,
+    file_path: &str,
+    source: &[u8],
+    result: &mut ExtractionResult,
+) {
+    for declaration in children(node) {
+        if let (Some(name), Some(value)) = (
+            declaration.child_by_field_name("name"),
+            declaration.child_by_field_name("value"),
+        ) {
+            if name.kind() == "identifier"
+                && matches!(
+                    value.kind(),
+                    "arrow_function" | "function_expression" | "generator_function"
+                )
+            {
+                emit_callable(
+                    value,
+                    &text(&name, source),
+                    owner,
+                    file_path,
+                    source,
+                    result,
+                );
+            }
+        }
     }
 }
 
 fn emit_import(
     node: &tree_sitter::Node,
-    file_qn: &str,
+    owner: &str,
     source: &[u8],
     result: &mut ExtractionResult,
 ) {
-    // Query for various import patterns
-    let query = Query::new(
-        &tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-        r#"
-        (import_statement
-            source: (string) @path
-            specifiers: (import_specifier_list)
-        ) @import1
-        (import_statement
-            source: (string) @path2
-        ) @import2
-        (import_statement
-            source: (string) @path3
-            specifiers: (import_clause name: (identifier) @imported_name)
-        ) @import3
-        (import_statement
-            source: (string) @path4
-            specifiers: (named_imports name: (identifier) @imported_name2)
-        ) @import4
-        "#,
-    )
-    .map_err(|_| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("invalid query"))
-    .ok();
-
-    let Some(query) = query else {
+    let Some((module, bindings)) = statement_import(*node, source) else {
         return;
     };
-
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(&query, *node, source);
-    while let Some(m) = matches.next() {
-        for cap in m.captures {
-            let cn = query.capture_names()[cap.index as usize];
-            match cn {
-                "path" | "path2" | "path3" | "path4" => {
-                    let path_text = text(&cap.node, source);
-                    if path_text.is_empty() || path_text.starts_with('"') {
-                        continue;
-                    }
-                    // Extract module name from path (e.g., "@scope/pkg" or "package-name")
-                    let mod_name = path_text.trim_matches('"');
-                    let mod_qn = format!("module::{}", mod_name);
-                    if !result.nodes.iter().any(|n| n.qualified_name == mod_qn) {
-                        result.nodes.push(ExtractedNode {
-                            kind: "module".to_string(),
-                            qualified_name: mod_qn.clone(),
-                            name: mod_name.to_string(),
-                            source_uri: None,
-                            line_start: 0,
-                            line_end: 0,
-                            source_text: None,
-                            properties: vec![("dialect".to_string(), "typescript".to_string())],
-                        });
-                        result.edges.push(ExtractedEdge {
-                            src_qn: file_qn.to_string(),
-                            dst_qn: mod_qn,
-                            kind: "imports".to_string(),
-                            conf_class: "extracted".to_string(),
-                            confidence: 1.0,
-                            properties: vec![],
-                        });
-                    }
-                }
-                "imported_name" | "imported_name2" => {
-                    // Named import - extract the imported identifier
-                    let imported = text(&cap.node, source);
-                    if !imported.is_empty() {
-                        let var_qn = format!("{}::{}", file_qn, imported);
-                        if !result.nodes.iter().any(|n| n.qualified_name == var_qn) {
-                            result.nodes.push(ExtractedNode {
-                                kind: "variable".to_string(),
-                                qualified_name: var_qn.clone(),
-                                name: imported.clone(),
-                                source_uri: None,
-                                line_start: 0,
-                                line_end: 0,
-                                source_text: None,
-                                properties: vec![("dialect".to_string(), "typescript".to_string())],
-                            });
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
+    let qname = format!("module::{}", module);
+    if !result.nodes.iter().any(|node| node.qualified_name == qname) {
+        result.nodes.push(ExtractedNode {
+            kind: "module".to_string(),
+            qualified_name: qname.clone(),
+            name: module.clone(),
+            source_uri: None,
+            line_start: 0,
+            line_end: 0,
+            source_text: None,
+            properties: vec![],
+        });
     }
-
-    // Also handle re-exports: export { X } from '...'
-    let export_query = Query::new(
-        &tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-        r#"
-        (export_statement
-            source: (string) @export_path
-            specifiers: (export_specifier_list)
-        ) @export1
-        "#,
-    )
-    .map_err(|_| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("invalid query"))
-    .ok();
-
-    if let Some(export_query) = export_query {
-        let mut cursor = QueryCursor::new();
-        let mut matches = cursor.matches(&export_query, *node, source);
-        while let Some(m) = matches.next() {
-            for cap in m.captures {
-                let cn = export_query.capture_names()[cap.index as usize];
-                if cn == "export_path" {
-                    let path_text = text(&cap.node, source);
-                    if path_text.is_empty() || path_text.starts_with('"') {
-                        continue;
-                    }
-                    let mod_name = path_text.trim_matches('"');
-                    let mod_qn = format!("module::{}", mod_name);
-                    if !result.nodes.iter().any(|n| n.qualified_name == mod_qn) {
-                        result.nodes.push(ExtractedNode {
-                            kind: "module".to_string(),
-                            qualified_name: mod_qn.clone(),
-                            name: mod_name.to_string(),
-                            source_uri: None,
-                            line_start: 0,
-                            line_end: 0,
-                            source_text: None,
-                            properties: vec![("dialect".to_string(), "typescript".to_string())],
-                        });
-                        result.edges.push(ExtractedEdge {
-                            src_qn: file_qn.to_string(),
-                            dst_qn: mod_qn,
-                            kind: "re-exports".to_string(),
-                            conf_class: "extracted".to_string(),
-                            confidence: 1.0,
-                            properties: vec![],
-                        });
-                    }
-                }
-            }
-        }
+    let mut properties = vec![("module_path".to_string(), module)];
+    if node.kind() == "import_statement" {
+        properties.push((
+            "imported_symbols".to_string(),
+            serde_json::json!(bindings).to_string(),
+        ));
+    } else {
+        properties.push((
+            "reexported_symbols".to_string(),
+            serde_json::json!(bindings).to_string(),
+        ));
+        let mut cursor = node.walk();
+        let wildcard = node.children(&mut cursor).any(|part| part.kind() == "*");
+        let type_only = node
+            .children(&mut node.walk())
+            .any(|part| part.kind() == "type");
+        properties.push((
+            "reexport_all".to_string(),
+            serde_json::json!(wildcard && !type_only).to_string(),
+        ));
     }
+    result.edges.push(ExtractedEdge {
+        src_qn: owner.to_string(),
+        dst_qn: qname,
+        kind: "imports".to_string(),
+        conf_class: "extracted".to_string(),
+        confidence: 1.0,
+        properties,
+    });
+}
+
+fn emit_namespace(
+    node: tree_sitter::Node,
+    owner: &str,
+    file_path: &str,
+    source: &[u8],
+    declaration_only: bool,
+    result: &mut ExtractionResult,
+) {
+    let (Some(name), Some(body)) = (
+        node.child_by_field_name("name"),
+        node.child_by_field_name("body"),
+    ) else {
+        return;
+    };
+    if !matches!(name.kind(), "identifier" | "nested_identifier") {
+        return;
+    }
+    let mut parent = owner.to_string();
+    let namespace_name = text(&name, source);
+    let parts: Vec<_> = namespace_name.split('.').collect();
+    for (index, &part) in parts.iter().enumerate() {
+        let qname = format!("{}::{}", parent, part);
+        let mut properties = binding_properties(body, part, source);
+        properties.retain(|(key, _)| key != "exported_names" && key != "leading_comments");
+        properties.push((
+            "exported_names".to_string(),
+            serde_json::json!(if index > 0 {
+                vec![part.to_string()]
+            } else {
+                exported_names(node, part, false)
+            })
+            .to_string(),
+        ));
+        properties.push((
+            "leading_comments".to_string(),
+            leading_comments(node, source),
+        ));
+        properties.push(("is_namespace".to_string(), "true".to_string()));
+        let implicit_exports = if index + 1 < parts.len() {
+            properties.retain(|(key, _)| {
+                !matches!(
+                    key.as_str(),
+                    "local_bindings" | "reassigned_bindings" | "exported_locals"
+                )
+            });
+            properties.push((
+                "local_bindings".to_string(),
+                serde_json::json!([parts[index + 1]]).to_string(),
+            ));
+            properties.push(("reassigned_bindings".to_string(), "[]".to_string()));
+            properties.push(("exported_locals".to_string(), "{}".to_string()));
+            declaration_only
+        } else {
+            implicit_exports(body, declaration_only)
+        };
+        properties.push(("implicit_exports".to_string(), implicit_exports.to_string()));
+        properties.push(("is_declaration".to_string(), declaration_only.to_string()));
+        result.nodes.push(ExtractedNode {
+            kind: "module".to_string(),
+            qualified_name: qname.clone(),
+            name: part.to_string(),
+            source_uri: Some(file_path.to_string()),
+            line_start: node.start_position().row + 1,
+            line_end: node.end_position().row + 1,
+            source_text: super::javascript::scope_source(node, source),
+            properties,
+        });
+        result.edges.push(ExtractedEdge {
+            src_qn: parent,
+            dst_qn: qname.clone(),
+            kind: "defines".to_string(),
+            conf_class: "extracted".to_string(),
+            confidence: 1.0,
+            properties: vec![],
+        });
+        parent = qname;
+    }
+    emit_scope(&body, source, &parent, declaration_only, result);
 }
 
 fn emit_calls(
@@ -613,40 +638,153 @@ fn emit_calls(
     caller_qn: &str,
     result: &mut ExtractionResult,
 ) {
-    let mut stack: Vec<tree_sitter::Node> = children(node);
+    emit_scope(node, source, caller_qn, false, result);
+}
+
+fn emit_scope(
+    node: &tree_sitter::Node,
+    source: &[u8],
+    caller_qn: &str,
+    declaration_only: bool,
+    result: &mut ExtractionResult,
+) {
+    let file_path = result
+        .nodes
+        .iter()
+        .find(|node| node.qualified_name == caller_qn)
+        .and_then(|node| node.source_uri.clone())
+        .unwrap_or_default();
+    let file_is_test = is_test_file_path(&file_path);
+    let mut stack = children(node);
+    let mut namespaces = Vec::new();
     while let Some(child) = stack.pop() {
-        if child.kind() == "call_expression" {
-            let func_node = child
-                .child_by_field_name("function")
-                .or_else(|| child.child_by_field_name("callee"));
-            if let Some(func) = func_node {
-                let mut name = None;
-                let mut receiver = None;
-                match func.kind() {
-                    "identifier" => {
-                        name = Some(text(&func, source));
-                    }
-                    "member_expression" => {
-                        if let Some(prop) = func.child_by_field_name("property") {
-                            name = Some(text(&prop, source));
-                        }
-                        if let Some(obj) = func.child_by_field_name("object") {
-                            receiver = Some(text(&obj, source));
-                        }
-                    }
-                    _ => {}
+        match child.kind() {
+            "import_statement" => {
+                emit_import(&child, caller_qn, source, result);
+                continue;
+            }
+            "export_statement" | "export_declaration" => {
+                emit_import(&child, caller_qn, source, result)
+            }
+            "ambient_declaration" => {
+                emit_scope(&child, source, caller_qn, true, result);
+                continue;
+            }
+            "module" => continue, // Do not flatten external string-named module declarations.
+            "internal_module" => {
+                namespaces.push(child);
+                continue;
+            }
+            "function_signature" if declaration_only => {
+                emit_fn(&child, caller_qn, &file_path, file_is_test, source, result);
+                if let Some(node) = result.nodes.last_mut() {
+                    node.properties
+                        .push(("is_declaration".to_string(), "true".to_string()));
                 }
-                if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
+                continue;
+            }
+            "function_declaration" => {
+                emit_fn(&child, caller_qn, &file_path, file_is_test, source, result);
+                continue;
+            }
+            "class_declaration" => {
+                emit_class(&child, caller_qn, &file_path, file_is_test, source, result);
+                continue;
+            }
+            "interface_declaration" => {
+                emit_interface(&child, caller_qn, &file_path, source, result);
+                continue;
+            }
+            "type_alias_declaration" => {
+                emit_type_alias(&child, caller_qn, &file_path, source, result);
+                continue;
+            }
+            "enum_declaration" => {
+                emit_enum(&child, caller_qn, &file_path, source, result);
+                continue;
+            }
+            "lexical_declaration" | "variable_declaration" => {
+                emit_lexical(&child, caller_qn, &file_path, source, result)
+            }
+            "variable_declarator" => {
+                if child.child_by_field_name("value").is_some_and(|value| {
+                    matches!(
+                        value.kind(),
+                        "arrow_function" | "function_expression" | "generator_function"
+                    )
+                }) {
+                    continue;
+                }
+            }
+            "arrow_function"
+            | "function_expression"
+            | "generator_function"
+            | "method_definition" => {
+                let position = child.start_position();
+                let name = format!("callback_{}_{}", position.row + 1, position.column + 1);
+                emit_callable(child, &name, caller_qn, &file_path, source, result);
+                continue;
+            }
+            "call_expression" | "new_expression" => {
+                if declaration_only {
+                    continue;
+                }
+                let function = child
+                    .child_by_field_name("function")
+                    .or_else(|| child.child_by_field_name("constructor"));
+                if let Some(function) = function {
+                    if let Some(immediate) = super::javascript::immediate_callable(function) {
+                        let position = immediate.start_position();
+                        let name = format!("callback_{}_{}", position.row + 1, position.column + 1);
+                        let target =
+                            emit_callable(immediate, &name, caller_qn, &file_path, source, result);
+                        result.edges.push(ExtractedEdge {
+                            src_qn: caller_qn.to_string(),
+                            dst_qn: target,
+                            kind: "calls".to_string(),
+                            conf_class: "extracted".to_string(),
+                            confidence: 1.0,
+                            properties: vec![],
+                        });
+                        if let Some(arguments) = child.child_by_field_name("arguments") {
+                            stack.extend(children(&arguments));
+                        }
+                        continue;
+                    }
+                    let (name, receiver) = match function.kind() {
+                        "identifier" => (Some(text(&function, source)), None),
+                        "member_expression" => (
+                            function
+                                .child_by_field_name("property")
+                                .map(|node| text(&node, source)),
+                            function
+                                .child_by_field_name("object")
+                                .map(|node| text(&node, source)),
+                        ),
+                        _ => (None, None),
+                    };
+                    if let Some(name) = name.filter(|name| !name.is_empty()) {
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
-                            callee_qn: format!("call::{}", n),
+                            callee_qn: format!("call::{}", name),
                             receiver,
                         });
                     }
                 }
             }
+            _ => {}
         }
         stack.extend(children(&child));
+    }
+    // Runtime declarations keep their kind when augmented by a namespace.
+    for namespace in namespaces {
+        emit_namespace(
+            namespace,
+            caller_qn,
+            &file_path,
+            source,
+            declaration_only,
+            result,
+        );
     }
 }

@@ -26,7 +26,23 @@ pub struct NativeGraph {
 #[pymethods]
 impl NativeGraph {
     #[new]
-    pub fn new(node_ids: Vec<u64>, edges: Vec<(u64, u64, String, String)>) -> PyResult<Self> {
+    #[pyo3(signature = (node_ids, edges, confidence_scores=None))]
+    pub fn new(
+        node_ids: Vec<u64>,
+        edges: Vec<(u64, u64, String, String)>,
+        confidence_scores: Option<Vec<f32>>,
+    ) -> PyResult<Self> {
+        if let Some(scores) = &confidence_scores {
+            if scores.len() != edges.len()
+                || scores
+                    .iter()
+                    .any(|score| !score.is_finite() || !(0.0..=1.0).contains(score))
+            {
+                return Err(PyValueError::new_err(
+                    "confidence_scores must match edges and contain finite values in [0, 1]",
+                ));
+            }
+        }
         let node_index: HashMap<u64, usize> = node_ids
             .iter()
             .enumerate()
@@ -39,7 +55,7 @@ impl NativeGraph {
         let mut adjacency = vec![Vec::new(); node_ids.len()];
         let mut skipped_edges = 0usize;
         let mut reverse_adjacency = vec![Vec::new(); node_ids.len()];
-        for (source, target, kind, confidence) in edges {
+        for (edge_index, (source, target, kind, confidence)) in edges.into_iter().enumerate() {
             let source_index = match node_index.get(&source) {
                 Some(&i) => i,
                 None => {
@@ -57,6 +73,11 @@ impl NativeGraph {
             let ambiguous = confidence.eq_ignore_ascii_case("ambiguous");
             let confidence_weight = if confidence.eq_ignore_ascii_case("extracted") {
                 1.0
+            } else if confidence.eq_ignore_ascii_case("inferred") {
+                confidence_scores
+                    .as_ref()
+                    .map(|scores| scores[edge_index])
+                    .unwrap_or(0.0)
             } else {
                 0.0
             };

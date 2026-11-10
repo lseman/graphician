@@ -20,6 +20,7 @@ from graphician.core.node import Node, NodeKind
 
 # Import the Rust extension
 from . import HAS_RUST
+from .extractors import _parse_properties
 
 if HAS_RUST:
     from . import extract_data_flow as _rust_extract_data_flow
@@ -52,15 +53,6 @@ def _add_node(
     result = graph.find_by_qname(qn)
     assert result is not None, f"Node not found after add: {qn}"
     return result
-
-
-def _parse_properties(props_str: str) -> dict[str, Any]:
-    """Parse a JSON string of properties into a dict."""
-    import json
-    try:
-        return json.loads(props_str)
-    except (json.JSONDecodeError, TypeError):
-        return {}
 
 
 def extract_python_file(
@@ -125,11 +117,7 @@ def extract_python_file(
             "module": NodeKind.MODULE,
         }
         kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
-        props = (
-            _parse_properties(node_data.get("properties", "{}"))
-            if isinstance(node_data.get("properties"), str)
-            else node_data.get("properties", {})
-        )
+        props = _parse_properties(node_data.get("properties", {}))
         _add_node(
             graph,
             kind,
@@ -151,14 +139,10 @@ def extract_python_file(
             continue
 
         kind = edge_data["kind"]
-        if kind == "defines":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.DEFINES))
-        elif kind == "imports":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.IMPORTS))
-        elif kind == "inherits":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.INHERITS))
-        elif kind == "member_of":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.MEMBER_OF))
+        if kind in {"defines", "imports", "inherits", "member_of"}:
+            edge = Edge.extracted(EdgeKind(kind))
+            edge.properties.update(_parse_properties(edge_data.get("properties", {})))
+            graph.add_edge(src_id, dst_id, edge)
 
     # Add call placeholders
     for call_data in result["calls"]:
@@ -252,7 +236,7 @@ def extract_python_files(
                 "module": NodeKind.MODULE,
             }
             kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
-            props = node_data.get("properties", {})
+            props = _parse_properties(node_data.get("properties", {}))
             path = Path(node_data["source_uri"])
             _add_node(
                 graph,
@@ -275,14 +259,10 @@ def extract_python_files(
             continue
 
         kind = edge_data["kind"]
-        if kind == "defines":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.DEFINES))
-        elif kind == "imports":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.IMPORTS))
-        elif kind == "inherits":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.INHERITS))
-        elif kind == "member_of":
-            graph.add_edge(src_id, dst_id, Edge.extracted(EdgeKind.MEMBER_OF))
+        if kind in {"defines", "imports", "inherits", "member_of"}:
+            edge = Edge.extracted(EdgeKind(kind))
+            edge.properties.update(_parse_properties(edge_data.get("properties", {})))
+            graph.add_edge(src_id, dst_id, edge)
 
     # Add call placeholders
     for call_data in result["calls"]:

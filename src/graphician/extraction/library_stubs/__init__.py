@@ -26,7 +26,11 @@ from ...core.edge import Confidence, Edge, EdgeKind
 from ...core.graph import Graph
 from ...core.id import EdgeId, NodeId
 from ...core.node import Node, NodeKind
-from ..call_resolution import should_suppress_call_placeholder
+from ..call_resolution import (
+    _build_imported_symbol_modules,
+    _visible_imports,
+    should_suppress_call_placeholder,
+)
 from ._cpp_stubs import _CPP_STUBS
 from ._javascript_stubs import _JAVASCRIPT_STUBS
 from ._python_stubs import _PYTHON_STUBS
@@ -146,6 +150,7 @@ def resolve_library_stubs(graph: Graph) -> int:
         Number of new stub edges added.
     """
     lookup = _get_stub_lookup()
+    imports = _build_imported_symbol_modules(graph)
 
     # Gather all stub type names that already have nodes (avoid duplicates)
     stub_type_nodes: dict[str, NodeId] = {}
@@ -165,8 +170,6 @@ def resolve_library_stubs(graph: Graph) -> int:
         qn = dst_node.qualified_name
         if not qn.startswith("call::"):
             continue
-        if should_suppress_call_placeholder(qn[6:]):
-            continue
         edge_data.append((eid, src, dst, edge, qn))
 
     additions = 0
@@ -174,6 +177,54 @@ def resolve_library_stubs(graph: Graph) -> int:
     stale_edges: list[EdgeId] = []
     for eid, src, _dst, edge, callee_qn in edge_data:
         method_name = callee_qn[6:]  # strip "call::"
+        receiver = edge.properties.get("call_receiver")
+        local = receiver.split(".", 1)[0] if isinstance(receiver, str) else method_name
+        bindings, shadowed = _visible_imports(graph, src, local, imports)
+        if shadowed is not None:
+            continue
+        if bindings:
+            if isinstance(receiver, str) and not all(
+                part.replace("$", "_").isidentifier() for part in receiver.split(".")
+            ):
+                # The imported function's return value is not a module member.
+                # Chained calls/subscripts require return-type evidence.
+                continue
+            # Explicit module evidence must not be replaced by a same-named
+            # method on an unrelated library type (for example Promise.resolve).
+            unique = set(bindings)
+            if len(unique) != 1:
+                continue
+            module, original = next(iter(unique))
+            if module.startswith("."):
+                continue  # Unresolved local exports need source evidence.
+            if isinstance(receiver, str):
+                suffix = receiver.partition(".")[2]
+                parts = ([] if original == "*" else [original])
+                if suffix:
+                    parts.append(suffix)
+                parts.append(method_name)
+                imported_name = ".".join(parts)
+            else:
+                imported_name = "default" if original == "*" else original
+            qname = f"stub::import::{module}::{imported_name}"
+            stub_id = graph.find_by_qname(qname)
+            if stub_id is None:
+                stub_id = graph.add_node(
+                    Node.new(NodeKind.FUNCTION, qname).with_property("_stub", True)
+                    .with_property("module_path", module).with_property("imported_name", imported_name)
+                )
+            resolved_edge = Edge(edge.kind, Confidence.INFERRED, dict(edge.properties),
+                                 edge.valid_from, edge.valid_to)
+            resolved_edge.properties.update(resolved_from="import_binding", module_path=module,
+                                            imported_name=imported_name, import_local=local, score=0.7)
+            if not any(target == stub_id and existing == resolved_edge
+                       for target, existing in graph.out_neighbors(src)):
+                graph.add_edge(src, stub_id, resolved_edge)
+            stale_edges.append(eid)
+            additions += 1
+            continue
+        if should_suppress_call_placeholder(method_name):
+            continue
         candidates = lookup.get(method_name)
 
         # If method not found in lookup, check if it's a stub type name itself

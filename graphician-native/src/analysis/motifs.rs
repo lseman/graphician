@@ -130,6 +130,7 @@ mod tests {
                 (1, 2, "calls".into(), "extracted".into()),
                 (1, 3, "imports".into(), "extracted".into()),
             ],
+            None,
         )
         .unwrap();
         let matches = motif_matches(

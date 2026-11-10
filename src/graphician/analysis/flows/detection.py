@@ -33,8 +33,8 @@ def compute_flows_with_options(
             entry_ids = [e.value for e in entries]
             # Collect placeholder IDs (call:: placeholder nodes act as BFS boundaries)
             placeholder_ids = [
-                n.value for _, n in graph.nodes()
-                if n.qualified_name.startswith("call::")
+                nid.value for nid, node in graph.nodes()
+                if node.qualified_name.startswith("call::")
             ]
             raw_flows = snapshot.trace_flows(
                 entry_ids,
@@ -42,14 +42,16 @@ def compute_flows_with_options(
                 opts.max_depth,
                 opts.max_nodes_per_flow,
             )
-            # Process each entry's flow result
-            for entry, members_raw in zip(entries, raw_flows):
-                if not members_raw:
+            # Process each entry's flow result.
+            produced = 0
+            for entry, members_raw in zip(entries, raw_flows, strict=True):
+                if len(members_raw) < opts.min_flow_size:
                     continue
-                # members_raw: list of (node_index, depth)
-                members = [(NodeId(snapshot.node_ids[idx]), depth) for idx, depth in members_raw]
+                # Native tracing returns original graph IDs, not dense indices.
+                members = [(NodeId(node_id), depth) for node_id, depth in members_raw]
                 _process_flow(graph, entry, members, opts)
-            return len(raw_flows)
+                produced += 1
+            return produced
 
     # Fallback: trace entries one-by-one in Python
     produced = 0

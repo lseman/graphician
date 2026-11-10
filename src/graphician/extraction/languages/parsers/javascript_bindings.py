@@ -5,7 +5,8 @@ import tree_sitter as ts
 from .base import _text
 
 CALLABLES = {"function_declaration", "function_expression", "arrow_function",
-             "generator_function", "generator_function_declaration", "method_definition"}
+             "generator_function", "generator_function_declaration", "method_definition",
+             "method_signature", "abstract_method_signature"}
 
 
 def literal(node: ts.Node | None, source: bytes | None) -> str | None:
@@ -20,7 +21,7 @@ def literal(node: ts.Node | None, source: bytes | None) -> str | None:
 def bound_names(node: ts.Node | None, source: bytes | None) -> list[str]:
     if node is None:
         return []
-    if node.type in {"identifier", "shorthand_property_identifier_pattern"}:
+    if node.type in {"identifier", "type_identifier", "shorthand_property_identifier_pattern"}:
         return [_text(node, source)]
     field = {"assignment_pattern": "left", "pair_pattern": "value",
              "required_parameter": "pattern", "optional_parameter": "pattern"}.get(node.type)
@@ -109,8 +110,8 @@ def scope_bindings(node: ts.Node, source: bytes | None, *, assignments_only: boo
             if not assignments_only and name is not None and name.type in {"identifier", "nested_identifier"}:
                 names.add(_text(name, source).split(".")[0])
             continue
-        if child.type in CALLABLES | {"class_declaration", "class"}:
-            if not assignments_only and child.type in {"function_declaration", "generator_function_declaration", "class_declaration"}:
+        if child.type in CALLABLES | {"class_declaration", "abstract_class_declaration", "class"}:
+            if not assignments_only and child.type in {"function_declaration", "generator_function_declaration", "class_declaration", "abstract_class_declaration"}:
                 names.update(bound_names(child.child_by_field_name("name"), source))
             continue
         if child.type == "variable_declarator" and not assignments_only:
@@ -141,9 +142,9 @@ def exported_names(node: ts.Node, name: str, *, module_scope: bool) -> list[str]
     return []
 
 
-def exported_locals(node: ts.Node, source: bytes | None) -> dict[str, str]:
+def exported_locals(node: ts.Node, source: bytes | None, *, include_types: bool = False) -> dict[str, str]:
     """Public names forwarded from bindings in this module's own scope."""
-    if node.child_by_field_name("source") is not None or any(part.type == "type" for part in node.children):
+    if node.child_by_field_name("source") is not None or (not include_types and any(part.type == "type" for part in node.children)):
         return {}
     value = node.child_by_field_name("value")
     if value is not None and value.type == "identifier":
@@ -152,7 +153,7 @@ def exported_locals(node: ts.Node, source: bytes | None) -> dict[str, str]:
     for clause in node.named_children:
         if clause.type == "export_clause":
             for specifier in clause.named_children:
-                if any(part.type == "type" for part in specifier.children):
+                if not include_types and any(part.type == "type" for part in specifier.children):
                     continue
                 name = specifier.child_by_field_name("name")
                 alias = specifier.child_by_field_name("alias") or name

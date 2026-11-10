@@ -1,0 +1,20 @@
+name = "express-assigned-methods"
+url = "https://github.com/expressjs/express"
+commit = "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+evaluation_note = "Three manually source-verified development call pairs for assigned object methods; fixed before first evaluation. Static direct-call evidence, not whole-graph or observed-execution accuracy."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::enable"
+callee = "file::lib/application.js::app::set"
+note = "Assigned function app.enable directly invokes this.set(setting, true)."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::disable"
+callee = "file::lib/application.js::app::set"
+note = "Assigned function app.disable directly invokes this.set(setting, false)."
+
+[[call_checks]]
+caller = "file::lib/application.js::app::disable"
+callee = "file::lib/application.js::app::enable"
+expected = false
+note = "disable invokes set, not the neighboring enable method."

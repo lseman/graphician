@@ -1,0 +1,62 @@
+{
+  "paper": "https://arxiv.org/html/2605.03117v2",
+  "repository": "https://github.com/FARD-Lab/ARISE",
+  "commit": "3abdc361ba2cb627b8c83c2493dafd1d7cc874dd",
+  "inspection": "Static source audit only. No upstream code, models, or tests executed.",
+  "sources": [
+    {
+      "path": "src/arise/analysis/program_graph.py",
+      "sha256": "54d7aa4ee32ce153b13b98fc38f8d450834aa7d9ead1fbce64c29dc963265678",
+      "permalink": "https://github.com/FARD-Lab/ARISE/blob/3abdc361ba2cb627b8c83c2493dafd1d7cc874dd/src/arise/analysis/program_graph.py"
+    },
+    {
+      "path": "src/arise/tools/dataflow_slice.py",
+      "sha256": "5257b2e32d38f2135278d83efddeabf29ba1d8491ceaceb20a5e06e647c1ee1f",
+      "permalink": "https://github.com/FARD-Lab/ARISE/blob/3abdc361ba2cb627b8c83c2493dafd1d7cc874dd/src/arise/tools/dataflow_slice.py"
+    },
+    {
+      "path": "src/arise/tools/context_bundle.py",
+      "sha256": "644942447388bb3b8ce8fefaf1ad667317a60edb0efe46a0367231cf1b7362e7",
+      "permalink": "https://github.com/FARD-Lab/ARISE/blob/3abdc361ba2cb627b8c83c2493dafd1d7cc874dd/src/arise/tools/context_bundle.py"
+    }
+  ],
+  "findings": [
+    {
+      "feature": "Statement-level definition/use graph",
+      "evidence": "program_graph.py::_build_function_dataflow emits top-level statement nodes and updates a definitions dictionary in source order.",
+      "limitation": "This source-order scan is not a control-flow fixed-point reaching-definitions analysis."
+    },
+    {
+      "feature": "Variable-filtered slice",
+      "evidence": "dataflow_slice.py::_bfs_slice checks the original variable against edge_vars on each hop.",
+      "limitation": "A dependency chain that changes variable spelling needs a separate test; fixed-name traversal does not automatically follow all input dependencies."
+    },
+    {
+      "feature": "Traversal resource contract",
+      "evidence": "get_dataflow_slice and _bfs_slice have no explicit max_nodes/max_hops/token_budget argument or traversal counters.",
+      "limitation": "Visited-node deduplication makes the finite graph traversal terminate but is not a caller-specified response budget."
+    },
+    {
+      "feature": "Context bundle",
+      "evidence": "context_bundle.py uses relevance, proximity and slice overlap, then whole-function spans with len(text)//4 estimated cost; packing breaks on the first over-budget span.",
+      "limitation": "That local estimator does not account for serialized record overhead; later smaller spans are not considered after the break."
+    }
+  ],
+  "graphician_comparison": {
+    "existing_representation": "extraction/data_flow.py describes edges between named entities and creates variable nodes; it is not the same statement graph.",
+    "existing_context": "minimal_context already supports directional typed traversal and serialized-record budgets.",
+    "decision": "Do not equate arbitrary DATA_FLOW traversal with statement-level program slicing or copy external ranking weights as defaults."
+  },
+  "next_experiment": {
+    "capability": "Bounded dependency slicing with explicit granularity and evidence semantics.",
+    "fixtures": [
+      "straight-line definitions and uses",
+      "variable rename dependency chain",
+      "branch alternatives",
+      "loop-carried assignments",
+      "nested lexical scopes",
+      "budget exhaustion with truncation metadata"
+    ],
+    "evaluation": "First verify semantic fixtures and source spans; only then measure localization/context changes on pinned issue cases. No repair-success inference from retrieval metrics."
+  }
+}

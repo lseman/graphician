@@ -29,7 +29,7 @@ from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
 # Import shared utilities from base.py
-from .base import _children, _text
+from .base import _children, _parse_quality, _text
 from .javascript_bindings import (
     exported_locals,
     exported_names,
@@ -51,7 +51,10 @@ def _add_node(
 ) -> NodeId:
     existing = graph.find_by_qname(qn)
     if existing is not None:
-        return existing
+        previous = graph.node(existing)
+        if not (props and props.get("is_declaration") is False and previous is not None
+                and previous.properties.get("is_declaration") is True):
+            return existing
     node = Node.new(kind, qn)
     node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source is not None:
@@ -136,7 +139,7 @@ def _emit_calls(node: ts.Node, source: str, graph: Graph, caller_id: NodeId,
         if child.type == "function_declaration":
             _handle_function(child, source, graph, file_qn, path, caller_id, scope, False)
             continue
-        if child.type == "class_declaration":
+        if child.type in {"class_declaration", "abstract_class_declaration"}:
             _handle_class(child, source, graph, file_qn, path, caller_id, scope)
             continue
         if child.type in {"lexical_declaration", "variable_declaration"}:
@@ -207,7 +210,8 @@ def _handle_callable_value(node: ts.Node, name: str, source: str, graph: Graph,
     child_scope = [*scope, name]
     qname = file_qn + "::" + "::".join(child_scope)
     node_id = _add_node(graph, NodeKind.FUNCTION, qname, path, node.start_point.row,
-                        node.end_point.row, _text(node), _binding_properties(node, name))
+                        node.end_point.row, _text(node),
+                        {**_binding_properties(node, name), "lexical_this": node.type == "arrow_function"})
     graph.add_edge(parent_id, node_id, Edge.extracted(EdgeKind.DEFINES))
     _emit_calls(node, source, graph, node_id, file_qn, path, child_scope)
     return node_id
@@ -254,19 +258,22 @@ def extract_file(
         raw = f.read()
     source = raw.decode("utf-8", errors="replace")
 
-    lang_ptr = tree_sitter_typescript.language_typescript()
+    record_path = source_path if source_path is not None else path
+    lang_ptr = (tree_sitter_typescript.language_tsx()
+                if str(record_path).endswith((".tsx", ".jsx"))
+                else tree_sitter_typescript.language_typescript())
     language = ts.Language(lang_ptr)
     parser = ts.Parser(language)
     tree = parser.parse(raw)
     root = tree.root_node
 
-    record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
     declaration_only = str(record_path).endswith((".d.ts", ".d.mts", ".d.cts"))
     file_props = _binding_properties(root, record_path.stem)
+    file_props.update(_parse_quality(root))
     file_props["implicit_exports"] = _implicit_exports(root, declaration_only) and any(
         child.type in {"import_statement", "export_statement"} for child in root.named_children)
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source, file_props)
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, raw.count(b"\n"), source, file_props)
 
     # Walk top-level definitions (includes imports/exports)
     _emit_calls(root, source, graph, file_id, file_qn, record_path, [], declaration_only)
@@ -281,6 +288,9 @@ def _handle_import(node: ts.Node, source: str, graph: Graph, file_id: NodeId) ->
     module_id = _add_node(graph, NodeKind.MODULE, "module::" + module, Path(""), 0, 0)
     edge = Edge.extracted(EdgeKind.IMPORTS).with_property("module_path", module)
     edge.properties["imported_symbols"] = names
+    type_binding = statement_import(node, None, include_types=True)
+    if type_binding is not None and type_binding[1] != names:
+        edge.properties["type_imported_symbols"] = type_binding[1]
     graph.add_edge(file_id, module_id, edge)
 
 
@@ -288,6 +298,7 @@ def _handle_export(node: ts.Node, source: str, graph: Graph, file_id: NodeId) ->
     owner = graph.node(file_id)
     if owner is not None:
         owner.properties.setdefault("exported_locals", {}).update(exported_locals(node, None))
+        owner.properties.setdefault("type_exported_locals", {}).update(exported_locals(node, None, include_types=True))
     binding = statement_import(node, None)
     if binding is None:
         return
@@ -297,6 +308,11 @@ def _handle_export(node: ts.Node, source: str, graph: Graph, file_id: NodeId) ->
     edge.properties.update(reexported_symbols=names,
                            reexport_all=any(part.type == "*" for part in node.children)
                            and not any(part.type == "type" for part in node.children))
+    type_binding = statement_import(node, None, include_types=True)
+    if type_binding is not None and type_binding[1] != names:
+        edge.properties["type_reexported_symbols"] = type_binding[1]
+    if any(part.type == "*" for part in node.children) and not edge.properties["reexport_all"]:
+        edge.properties["type_reexport_all"] = True
     graph.add_edge(file_id, module_id, edge)
 
 
@@ -338,6 +354,41 @@ def _handle_function(
         _emit_calls(node, source, graph, fn_id, file_qn, path, child_scope)
 
 
+def _heritage_reference(node: ts.Node | None) -> str | None:
+    if node is None:
+        return None
+    if node.type == "generic_type":
+        return _heritage_reference(node.child_by_field_name("name"))
+    if node.type in {"identifier", "type_identifier", "nested_type_identifier"}:
+        return _text(node)
+    if node.type == "member_expression":
+        owner = _heritage_reference(node.child_by_field_name("object"))
+        member = node.child_by_field_name("property")
+        if owner and member is not None and member.type == "property_identifier":
+            return owner + "." + _text(member)
+    return None
+
+
+def _emit_heritage(node: ts.Node, graph: Graph, owner: NodeId) -> None:
+    for heritage in node.named_children:
+        clauses = heritage.named_children if heritage.type == "class_heritage" else [heritage]
+        for clause in clauses:
+            if clause.type == "extends_clause":
+                bases = [clause.child_by_field_name("value")]
+                kind = EdgeKind.INHERITS
+            elif clause.type in {"implements_clause", "extends_type_clause"}:
+                bases = list(clause.named_children)
+                kind = EdgeKind.IMPLEMENTS if clause.type == "implements_clause" else EdgeKind.INHERITS
+            else:
+                continue
+            for base in bases:
+                name = _heritage_reference(base)
+                if name:
+                    target = _add_node(graph, NodeKind.CLASS, "type::" + name, Path(""), 0, 0,
+                                       props={"dialect": "typescript", "role": "base_class"})
+                    graph.add_edge(owner, target, Edge.extracted(kind))
+
+
 def _handle_class(
     node: ts.Node,
     source: str,
@@ -358,6 +409,7 @@ def _handle_class(
 
     decorators = _extract_decorators(node, source)
     props: dict = _binding_properties(node, name)
+    props["is_abstract"] = node.type == "abstract_class_declaration"
     if decorators:
         props["decorators"] = decorators
 
@@ -366,23 +418,7 @@ def _handle_class(
                          _text(node), props)
     graph.add_edge(parent_id, class_id, Edge.extracted(EdgeKind.DEFINES))
 
-    # Handle extends
-    superclass = node.child_by_field_name("superclass")
-    if superclass:
-        super_name = _text(superclass)
-        super_qn = f"type::{super_name}"
-        super_id = _add_node(graph, NodeKind.CLASS, super_qn, Path(""), 0, 0)
-        graph.add_edge(class_id, super_id, Edge.extracted(EdgeKind.INHERITS))
-
-    # Handle implements
-    interfaces = node.child_by_field_name("interfaces")
-    if interfaces:
-        for iface in _children(interfaces):
-            if iface.type == "identifier":
-                iface_name = _text(iface)
-                iface_qn = f"type::{iface_name}"
-                iface_id = _add_node(graph, NodeKind.TRAIT, iface_qn, Path(""), 0, 0)
-                graph.add_edge(class_id, iface_id, Edge.extracted(EdgeKind.IMPLEMENTS))
+    _emit_heritage(node, graph, class_id)
 
     # Walk class body
     body = node.child_by_field_name("body")
@@ -401,9 +437,9 @@ def _walk_class_body(
 ) -> None:
     """Walk a class body and emit methods."""
     for child in _children(node):
-        if child.type == "method_definition":
+        if child.type in {"method_definition", "method_signature", "abstract_method_signature"}:
             _handle_method(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "class_declaration":
+        elif child.type in {"class_declaration", "abstract_class_declaration"}:
             _handle_class(child, source, graph, file_qn, path, parent_id, scope)
 
 
@@ -427,6 +463,8 @@ def _handle_method(
 
     decorators = _extract_decorators(node, source)
     props: dict = _binding_properties(node, name)
+    props["is_declaration"] = node.type in {"method_signature", "abstract_method_signature"}
+    props["is_abstract"] = node.type == "abstract_method_signature"
     if decorators:
         props["decorators"] = decorators
 
@@ -461,18 +499,10 @@ def _handle_interface(
 
     iface_id = _add_node(graph, NodeKind.TRAIT, qn, path,
                          node.start_point.row, node.end_point.row,
-                         _text(node))
+                         _text(node), _binding_properties(node, name))
     graph.add_edge(parent_id, iface_id, Edge.extracted(EdgeKind.DEFINES))
 
-    # Handle extends (parent interfaces)
-    interfaces = node.child_by_field_name("interfaces")
-    if interfaces:
-        for iface in _children(interfaces):
-            if iface.type == "identifier":
-                iface_name = _text(iface)
-                iface_qn = f"type::{iface_name}"
-                iface_id = _add_node(graph, NodeKind.TRAIT, iface_qn, Path(""), 0, 0)
-                graph.add_edge(iface_id, iface_id, Edge.extracted(EdgeKind.INHERITS))
+    _emit_heritage(node, graph, iface_id)
 
 
 def _handle_type_alias(
@@ -495,7 +525,7 @@ def _handle_type_alias(
 
     alias_id = _add_node(graph, NodeKind.TYPE, qn, path,
               node.start_point.row, node.end_point.row,
-              _text(node))
+              _text(node), {**_binding_properties(node, name), "role": "type_alias"})
     graph.add_edge(parent_id, alias_id, Edge.extracted(EdgeKind.DEFINES))
 
 

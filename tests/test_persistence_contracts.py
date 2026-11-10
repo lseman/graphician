@@ -97,7 +97,7 @@ def test_native_store_failure_uses_python_fallback(tmp_path, monkeypatch) -> Non
     assert restored.find_by_qname("app::added") is not None
 
 
-def test_native_incremental_save_retains_ids_and_refreshes_changed_fts(
+def test_incremental_save_respects_sqlite_compatibility_and_retains_ids(
     tmp_path, monkeypatch
 ) -> None:
     initial = Graph()
@@ -128,7 +128,7 @@ def test_native_incremental_save_retains_ids_and_refreshes_changed_fts(
             "SELECT n.id, e.id FROM nodes n JOIN edges e ON e.src_id=n.id "
             "WHERE n.qualified_name='app::source'"
         ).fetchone()
-        assert dispatches == 1
+        assert dispatches == int(native_incremental is not None and store_module.native_sqlite_compatible())
         assert tuple(after) == tuple(before)
         assert store.get_file_hashes() == {"app.py": "new"}
         assert store.fts_search("renamed_source", 5)[0][0] == "app::source"

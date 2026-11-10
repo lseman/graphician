@@ -15,10 +15,10 @@ from graphician.extraction.library_stubs import (
 @pytest.mark.parametrize(
     ("source_uri", "expected_stub"),
     [
-        ("src/app.py", "stub::list"),
-        ("src/lib.rs", "stub::Vec"),
-        ("src/app.ts", "stub::URLSearchParams"),
-        ("src/app.cpp", "stub::string"),
+        ("src/app.py", "stub::python::list"),
+        ("src/lib.rs", "stub::rust::Vec"),
+        ("src/app.ts", "stub::javascript::URLSearchParams"),
+        ("src/app.cpp", "stub::cpp::string"),
     ],
 )
 def test_stub_resolution_respects_caller_language(
@@ -60,3 +60,47 @@ def test_stub_batch_statistics_count_edges_and_actual_rewrites() -> None:
         "unresolved_remaining": 0,
         "resolution_rate": 1.0,
     }
+
+
+@pytest.mark.parametrize("source_uri", [None, "unknown.java", "README.md"])
+def test_stub_resolution_does_not_guess_an_unknown_caller_language(source_uri):
+    graph = Graph()
+    node = Node.new(NodeKind.FUNCTION, "owner")
+    if source_uri:
+        node = node.with_source(source_uri, 1, 2)
+    caller = graph.add_node(node)
+    placeholder = graph.add_node(Node.new(NodeKind.FUNCTION, "call::append"))
+    graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
+    assert resolve_library_stubs(graph) == 0
+    assert next(iter(graph.out_neighbors(caller)))[0] == placeholder
+    assert graph.node_count() == 2
+
+
+def test_stub_creation_keeps_same_named_types_distinct_across_languages():
+    from graphician.extraction.library_stubs import _create_stub_node
+
+    graph = Graph()
+    python = _create_stub_node(graph, "list", "python")
+    cpp = _create_stub_node(graph, "list", "cpp")
+    assert python != cpp
+    assert graph.node(python).source_uri == "<python-stdlib:list>"
+    assert graph.node(cpp).source_uri == "<cpp-stdlib:list>"
+    assert _create_stub_node(graph, "list", "python") == python
+    assert _create_stub_node(graph, "list", "cpp") == cpp
+
+
+@pytest.mark.parametrize("dialects", [("python", "cpp"), ("cpp", "python")])
+def test_polyglot_resolution_does_not_reuse_another_language_stub(dialects):
+    graph = Graph()
+    placeholder = graph.add_node(Node.new(NodeKind.FUNCTION, "call::remove"))
+    callers = {}
+    for dialect in dialects:
+        path = "app.py" if dialect == "python" else "app.cpp"
+        callers[dialect] = graph.add_node(Node.new(NodeKind.FUNCTION, f"file::{path}::run")
+                                          .with_source(path, 1, 2))
+        graph.add_edge(callers[dialect], placeholder, Edge.ambiguous(EdgeKind.CALLS))
+    assert resolve_library_stubs(graph) == 2
+    for dialect, caller in callers.items():
+        target = next(iter(graph.out_neighbors(caller)))[0]
+        assert graph.node(target).qualified_name == f"stub::{dialect}::list"
+        assert graph.node(target).properties["dialect"] == dialect

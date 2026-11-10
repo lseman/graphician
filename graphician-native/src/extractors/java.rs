@@ -6,7 +6,7 @@ use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
-use crate::{is_test_file_path, is_test_name, should_suppress_call_placeholder};
+use crate::{is_test_file_path, is_test_name};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -23,7 +23,7 @@ pub fn extract_java_file(
     })?;
     let source_str = String::from_utf8_lossy(source).into_owned();
     let tree = parser
-        .parse(&source_str, None)
+        .parse(source, None)
         .ok_or_else(|| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("parse failed"))?;
     let root = tree.root_node();
 
@@ -49,7 +49,7 @@ pub fn extract_java_file(
         calls: Vec::new(),
     };
 
-    let lines = source_str.lines().count();
+    let lines = source.split(|&byte| byte == b'\n').count();
     result.nodes.push(ExtractedNode {
         kind: "file".to_string(),
         qualified_name: file_qn_full.clone(),
@@ -58,7 +58,8 @@ pub fn extract_java_file(
         line_start: 0,
         line_end: lines,
         source_text: Some(source_str.clone()),
-        properties: vec![("dialect".to_string(), "java".to_string())],
+        properties: std::iter::once(("dialect".to_string(), "java".to_string()))
+            .chain(crate::parse_quality_properties(root)).collect(),
     });
 
     // Walk root scope
@@ -139,8 +140,12 @@ fn walk_scope(
                 };
                 let start = (child.start_position().row + 1) as usize;
                 let end = (child.end_position().row + 1) as usize;
-                let src_text = super::truncated_source_text(source_str, start, end);
+                let src_text = super::javascript::scope_source(child, source);
 
+                let mut properties = vec![("dialect".to_string(), "java".to_string())];
+                if matches!(child.kind(), "enum_declaration" | "record_declaration") {
+                    properties.push(("role".to_string(), child.kind().trim_end_matches("_declaration").to_string()));
+                }
                 result.nodes.push(ExtractedNode {
                     kind: "class".to_string(),
                     qualified_name: qn.clone(),
@@ -149,7 +154,7 @@ fn walk_scope(
                     line_start: start,
                     line_end: end,
                     source_text: src_text,
-                    properties: vec![("dialect".to_string(), "java".to_string())],
+                    properties,
                 });
                 result.edges.push(ExtractedEdge {
                     src_qn: owner_qn(file_qn, scope),
@@ -160,70 +165,7 @@ fn walk_scope(
                     properties: vec![],
                 });
 
-                // Superclass
-                if let Some(heritage) = child.child_by_field_name("superclass") {
-                    if let Some(type_args) = heritage.child_by_field_name("type") {
-                        for c in children(&type_args) {
-                            if c.kind() == "identifier" {
-                                let base = text(&c, source);
-                                if !base.is_empty() {
-                                    let base_qn = format!("type::{}", base);
-                                    result.nodes.push(ExtractedNode {
-                                        kind: "class".to_string(),
-                                        qualified_name: base_qn.clone(),
-                                        name: base,
-                                        source_uri: None,
-                                        line_start: 0,
-                                        line_end: 0,
-                                        source_text: None,
-                                        properties: vec![(
-                                            "dialect".to_string(),
-                                            "java".to_string(),
-                                        )],
-                                    });
-                                    result.edges.push(ExtractedEdge {
-                                        src_qn: qn.clone(),
-                                        dst_qn: base_qn,
-                                        kind: "inherits".to_string(),
-                                        conf_class: "extracted".to_string(),
-                                        confidence: 1.0,
-                                        properties: vec![],
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Interfaces
-                if let Some(interfaces) = child.child_by_field_name("superinterfaces") {
-                    for c in children(&interfaces) {
-                        if c.kind() == "identifier" || c.kind() == "scoped_identifier" {
-                            let base = text(&c, source);
-                            if !base.is_empty() {
-                                let base_qn = format!("type::{}", base);
-                                result.nodes.push(ExtractedNode {
-                                    kind: "trait".to_string(),
-                                    qualified_name: base_qn.clone(),
-                                    name: base,
-                                    source_uri: None,
-                                    line_start: 0,
-                                    line_end: 0,
-                                    source_text: None,
-                                    properties: vec![("dialect".to_string(), "java".to_string())],
-                                });
-                                result.edges.push(ExtractedEdge {
-                                    src_qn: qn.clone(),
-                                    dst_qn: base_qn,
-                                    kind: "implements".to_string(),
-                                    conf_class: "extracted".to_string(),
-                                    confidence: 1.0,
-                                    properties: vec![],
-                                });
-                            }
-                        }
-                    }
-                }
+                emit_heritage(child, &qn, source, result);
 
                 // Recurse into body
                 if let Some(body) = child.child_by_field_name("body") {
@@ -256,7 +198,7 @@ fn walk_scope(
                 };
                 let start = (child.start_position().row + 1) as usize;
                 let end = (child.end_position().row + 1) as usize;
-                let src_text = super::truncated_source_text(source_str, start, end);
+                let src_text = super::javascript::scope_source(child, source);
 
                 result.nodes.push(ExtractedNode {
                     kind: "trait".to_string(),
@@ -276,6 +218,8 @@ fn walk_scope(
                     confidence: 1.0,
                     properties: vec![],
                 });
+
+                emit_heritage(child, &qn, source, result);
 
                 if let Some(body) = child.child_by_field_name("body") {
                     let mut child_scope = scope.to_vec();
@@ -308,9 +252,23 @@ fn walk_scope(
                 let is_test = file_is_test || is_test_name(&name);
                 let start = (child.start_position().row + 1) as usize;
                 let end = (child.end_position().row + 1) as usize;
-                let src_text = super::truncated_source_text(source_str, start, end);
+                let src_text = super::javascript::scope_source(child, source);
 
                 let mut props = vec![("dialect".to_string(), "java".to_string())];
+                if child.kind() == "constructor_declaration" {
+                    props.push(("role".to_string(), "constructor".to_string()));
+                }
+                if child.kind() == "method_declaration" && child.child_by_field_name("body").is_none() {
+                    props.push(("is_declaration".to_string(), "true".to_string()));
+                    let in_interface = child.parent().is_some_and(|parent| parent.kind() == "interface_body");
+                    let abstract_modifier = child.named_children(&mut child.walk()).any(|modifier| {
+                        modifier.kind() == "modifiers" && modifier.children(&mut modifier.walk())
+                            .any(|token| token.kind() == "abstract")
+                    });
+                    if in_interface || abstract_modifier {
+                        props.push(("is_abstract".to_string(), "true".to_string()));
+                    }
+                }
                 if is_test {
                     props.push(("is_test".to_string(), "true".to_string()));
                 }
@@ -338,7 +296,45 @@ fn walk_scope(
                     emit_calls(&body, source, &qn, result);
                 }
             }
+            "enum_body_declarations" => {
+                walk_scope(&child, source_str, file_qn, file_path, scope, file_is_test, source, result);
+            }
             _ => {}
+        }
+    }
+}
+
+fn emit_heritage(node: tree_sitter::Node, owner: &str, source: &[u8], result: &mut ExtractionResult) {
+    for clause in node.named_children(&mut node.walk()) {
+        if !matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces") {
+            continue;
+        }
+        let kind = if clause.kind() == "superclass" { "class" } else { "trait" };
+        let edge_kind = if clause.kind() == "super_interfaces" { "implements" } else { "inherits" };
+        let mut pending: Vec<_> = clause.named_children(&mut clause.walk()).collect();
+        while let Some(mut target) = pending.pop() {
+            if target.kind() == "type_list" {
+                pending.extend(target.named_children(&mut target.walk()));
+                continue;
+            }
+            while target.kind() == "generic_type" {
+                let Some(base) = target.named_child(0) else { break; };
+                target = base;
+            }
+            if !matches!(target.kind(), "type_identifier" | "scoped_type_identifier") { continue; }
+            let name = text(&target, source);
+            let qn = format!("type::{}", name);
+            if !result.nodes.iter().any(|node| node.qualified_name == qn) {
+                result.nodes.push(ExtractedNode {
+                    kind: kind.to_string(), qualified_name: qn.clone(), name,
+                    source_uri: None, line_start: 0, line_end: 0, source_text: None,
+                    properties: vec![("dialect".to_string(), "java".to_string())],
+                });
+            }
+            result.edges.push(ExtractedEdge {
+                src_qn: owner.to_string(), dst_qn: qn, kind: edge_kind.to_string(),
+                conf_class: "extracted".to_string(), confidence: 1.0, properties: vec![],
+            });
         }
     }
 }
@@ -359,6 +355,11 @@ fn emit_calls(
 ) {
     let mut stack: Vec<tree_sitter::Node> = children(node);
     while let Some(child) = stack.pop() {
+        if matches!(child.kind(), "lambda_expression" | "class_declaration" |
+            "interface_declaration" | "enum_declaration" | "record_declaration" |
+            "method_declaration" | "constructor_declaration") {
+            continue;
+        }
         if child.kind() == "method_invocation" || child.kind() == "constructor_invocation" {
             let func_node = child
                 .child_by_field_name("name")
@@ -372,11 +373,13 @@ fn emit_calls(
                     _ => {}
                 }
                 if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
+                    if !n.is_empty() {
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
-                            receiver: None,
+                            receiver: child.child_by_field_name("object")
+                                .map(|receiver| text(&receiver, source)),
+                            shadowed_bindings: Vec::new(),
                         });
                     }
                 }

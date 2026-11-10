@@ -11,6 +11,26 @@ from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
+
+def _parse_quality(root: ts.Node) -> dict:
+    """Report tree-sitter recovery without rejecting a partial syntax tree."""
+    samples: list[dict[str, object]] = []
+    count = 0
+    pending = [root] if root.has_error else []
+    while pending:
+        node = pending.pop()
+        if node.type == "ERROR" or node.is_missing:
+            count += 1
+            if len(samples) < 8:
+                samples.append({"kind": node.type, "missing": node.is_missing,
+                                "start_line": node.start_point.row + 1,
+                                "start_column": node.start_point.column + 1,
+                                "end_line": node.end_point.row + 1,
+                                "end_column": node.end_point.column + 1})
+        pending.extend(child for child in reversed(node.children) if child.has_error or child.is_missing)
+    return {"parse_has_errors": root.has_error, "parse_error_count": count,
+            "parse_error_samples": samples}
+
 # Suppress these call placeholders — they're noise from boilerplate.
 _SUPPRESS_CALLS = frozenset([
     "std::panic", "std::result", "std::option", "std::vec",
@@ -96,7 +116,7 @@ def _add_node(
     graph: Graph,
     kind: NodeKind,
     qn: str,
-    path: Path,
+    path: Path | None,
     line_start: int,
     line_end: int,
     source: str | bytes | None = None,
@@ -112,8 +132,8 @@ def _add_node(
     if existing is not None:
         return existing
     node = Node.new(kind, qn)
-    uri = str(path)
-    node = node.with_source(uri, line_start + 1, line_end + 1)  # Convert to 1-based
+    if path is not None:
+        node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source is not None:
         if isinstance(source, bytes):
             source = source.decode("utf-8", errors="replace")

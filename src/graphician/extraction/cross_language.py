@@ -12,7 +12,9 @@ Resolution strategy:
 
 from __future__ import annotations
 
+import ast
 import re
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,47 +51,140 @@ class CrossLangType:
 
 # ── FFI Detection ────────────────────────────────────────────────────────
 
-# PyO3 decorator patterns that expose Python-callable Rust functions
-_PYTHON_CALLABLE_RUST_PATTERNS = [
-    # #[pyfunction]
-    re.compile(r"^\s*#\s*\[pyfunction\]"),
-    # #[pyo3::pyfunction]
-    re.compile(r"^\s*#\s*\[pyo3::pyfunction\]"),
-    # #[pymodule]
-    re.compile(r"^\s*#\s*\[pymodule\]"),
-    # #[pyclass]
-    re.compile(r"^\s*#\s*\[pyclass\]"),
-]
+def _rust_pyo3_modules(source: str) -> set[str | None]:
+    """Recognize syntax-level PyO3 declarations/imports, not example text."""
+    import tree_sitter as ts
+    import tree_sitter_rust
 
-# pybind11 patterns
-_PYBIND11_PATTERNS = [
-    re.compile(r"PYBIND11_MODULE\s*\("),
-    re.compile(r"PYBIND11_MODULE\("),
-    re.compile(r"\.def\s*\(\s*\""),
-    re.compile(r"\.def_\w+\s*\(\s*\""),
-]
+    root = ts.Parser(ts.Language(tree_sitter_rust.language())).parse(source.encode()).root_node
+    modules: set[str | None] = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.type in {"token_tree", "string_literal", "raw_string_literal",
+                         "line_comment", "block_comment"}:
+            continue
+        if node.type == "use_declaration" and not node.has_error:
+            argument = node.child_by_field_name("argument")
+            if argument is not None and re.match(rb"^(?:::)?pyo3(?:::|$)", argument.text or b""):
+                modules.add(None)
+            continue
+        if node.type == "attribute_item" and not node.has_error:
+            attribute = next(iter(node.named_children), None)
+            if attribute is None or not attribute.named_children:
+                continue
+            name = (attribute.named_children[0].text or b"").decode()
+            declaration = node.next_named_sibling
+            while declaration is not None and declaration.type in {
+                "attribute_item", "line_comment", "block_comment"
+            }:
+                declaration = declaration.next_named_sibling
+            expected = {"pyfunction": {"function_item"}, "pymodule": {"function_item", "mod_item"},
+                        "pyclass": {"struct_item", "enum_item"}}
+            bare = name.removeprefix("pyo3::")
+            if (bare in expected and name in {bare, "pyo3::" + bare}
+                    and declaration is not None and declaration.type in expected[bare]):
+                module_name = declaration.child_by_field_name("name") if bare == "pymodule" else None
+                modules.add((module_name.text or b"").decode() if module_name is not None else None)
+            continue
+        pending.extend(reversed(node.named_children))
+    return modules
 
-# ctypes/cffi import patterns in Python
-_CTYPE_IMPORT_PATTERNS = [
-    re.compile(r"^\s*from\s+ctypes\s+import"),
-    re.compile(r"^\s*import\s+ctypes"),
-    re.compile(r"^\s*from\s+cffi\s+import"),
-    re.compile(r"^\s*import\s+cffi"),
-    re.compile(r"^\s*from\s+cython\s+import"),
-    re.compile(r"^\s*from\s+numpy.*cimport\s"),
-]
 
-# Rust PyO3 import patterns
-_RUST_PYO3_IMPORTS = [
-    re.compile(r"^\s*use\s+pyo3::prelude::"),
-    re.compile(r"^\s*use\s+pyo3::"),
-]
+def _cpp_pybind11_modules(source: str) -> set[str]:
+    """Recognize PYBIND11_MODULE definitions without interpreting macro expansion."""
+    import tree_sitter as ts
+    import tree_sitter_cpp
 
-# TypeScript ESM → CommonJS interop
-_TS_JS_IMPORT_PATTERNS = [
-    re.compile(r"^\s*import\s+.*\s+from\s+['\"]\.[^'\"]*\.(js|cjs|mjs)['\"]"),
-    re.compile(r"^\s*require\s*\(\s*['\"]\.[^'\"]*\.(js|cjs|mjs)['\"]"),
-]
+    root = ts.Parser(ts.Language(tree_sitter_cpp.language())).parse(source.encode()).root_node
+    modules = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        pending.extend(reversed(node.named_children))
+        if node.type != "function_definition" or node.child_by_field_name("type") is not None:
+            continue
+        declarator = node.child_by_field_name("declarator")
+        if declarator is None or declarator.type != "function_declarator" or declarator.has_error:
+            continue
+        name = declarator.child_by_field_name("declarator")
+        parameters = declarator.child_by_field_name("parameters")
+        if name is None or name.text != b"PYBIND11_MODULE" or parameters is None:
+            continue
+        arguments = [child for child in parameters.named_children if child.type != "comment"]
+        if len(arguments) < 2:
+            continue
+        module = (arguments[0].text or b"").decode()
+        handle = (arguments[1].text or b"").decode()
+        if module.isidentifier() and handle.isidentifier():
+            modules.add(module)
+    return modules
+
+def _python_ffi_bindings(source: str) -> set[str]:
+    """Find syntactic native-binding imports without treating strings as code.
+
+    Snippets may be incomplete; invalid fragments provide no import evidence.
+    An import indicates a possible binding, not execution of the native call.
+    """
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except (SyntaxError, ValueError):
+        return set()
+    bindings = set()
+    for node in ast.walk(tree):
+        modules = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            modules = [node.module]
+        for module in modules:
+            root = module.split(".", 1)[0]
+            if root in {"ctypes", "cffi", "cython"}:
+                bindings.add(root)
+    return bindings
+
+
+def _typescript_js_modules(source: str, *, tsx: bool = False) -> set[str]:
+    """Find runtime static imports/re-exports; ordinary require calls need binding analysis."""
+    import tree_sitter as ts
+    import tree_sitter_typescript
+
+    language = (tree_sitter_typescript.language_tsx() if tsx
+                else tree_sitter_typescript.language_typescript())
+    root = ts.Parser(ts.Language(language)).parse(source.encode()).root_node
+    modules = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.type not in {"import_statement", "export_statement"}:
+            pending.extend(reversed(node.named_children))
+            continue
+        if node.has_error or any(child.type == "type" for child in node.children):
+            continue
+        specifiers = []
+        parts = list(node.named_children)
+        while parts:
+            child = parts.pop()
+            if child.type in {"import_specifier", "export_specifier"}:
+                specifiers.append(child)
+            else:
+                parts.extend(child.named_children)
+        if specifiers and all(any(c.type == "type" for c in item.children) for item in specifiers):
+            # A default or namespace import alongside named type imports still
+            # supplies a runtime binding.
+            clause = next((c for c in node.named_children if c.type == "import_clause"), None)
+            if clause is None or all(c.type == "named_imports" for c in clause.named_children):
+                continue
+        literal = node.child_by_field_name("source")
+        if literal is None:
+            require_clause = next((c for c in node.named_children if c.type == "import_require_clause"), None)
+            literal = require_clause.child_by_field_name("source") if require_clause else None
+        if literal is None or literal.type != "string":
+            continue
+        text = (literal.text or b"").decode()[1:-1]
+        if "\\" not in text and text.startswith(("./", "../")) and text.endswith((".js", ".cjs", ".mjs")):
+            modules.add(text)
+    return modules
 
 
 def _detect_ffi_boundaries(graph: Graph) -> list[FFIBoundary]:
@@ -122,81 +217,47 @@ def _detect_ffi_boundaries(graph: Graph) -> list[FFIBoundary]:
         else:
             continue
 
-        # Detect: Python calls Rust via PyO3 bindings
         if caller_lang == "rust":
-            for pattern in _PYTHON_CALLABLE_RUST_PATTERNS:
-                if pattern.search(source):
-                    # Find the module name from #[pymodule] or derive from file
-                    module_match = re.search(
-                        r"#\[pymodule\]\s*fn\s+(\w+)", source
-                    )
-                    module_name = module_match.group(1) if module_match else None
-                    # Also check if function has #[pyfunction]
-                    if re.search(r"#\[pyfunction\]", source):
-                        key = ("rust", "python", node.qualified_name)
-                        if key not in seen:
-                            seen.add(key)
-                            boundaries.append(FFIBoundary(
-                                caller_language="rust",
-                                callee_language="python",
-                                binding_name="pyo3",
-                                source_uri=uri,
-                                module_name=module_name,
-                            ))
-                    break
+            for module_name in sorted(_rust_pyo3_modules(source), key=lambda value: value or ""):
+                key = ("rust", "python", f"{uri}:{module_name}")
+                if key not in seen:
+                    seen.add(key)
+                    boundaries.append(FFIBoundary(
+                        caller_language="rust", callee_language="python",
+                        binding_name="pyo3", source_uri=uri, module_name=module_name,
+                    ))
 
-        # Detect: Rust uses PyO3 imports (confirms PyO3 project)
-        if caller_lang == "rust":
-            for pattern in _RUST_PYO3_IMPORTS:
-                if pattern.search(source):
-                    key = ("rust", "python", "pyo3_project")
-                    if key not in seen:
-                        seen.add(key)
-                        # Find the nearest Cargo.toml for project-level detection
-                        cargo_path = Path(uri).parent / "Cargo.toml"
-                        boundaries.append(FFIBoundary(
-                            caller_language="rust",
-                            callee_language="python",
-                            binding_name="pyo3",
-                            source_uri=str(cargo_path) if cargo_path.exists() else uri,
-                        ))
-                    break
+        if caller_lang == "cpp":
+            for module_name in sorted(_cpp_pybind11_modules(source)):
+                key = ("cpp", "python", f"{uri}:{module_name}")
+                if key not in seen:
+                    seen.add(key)
+                    boundaries.append(FFIBoundary(
+                        caller_language="cpp", callee_language="python",
+                        binding_name="pybind11", source_uri=uri, module_name=module_name,
+                    ))
 
-        # Detect: Python uses ctypes/cffi/Cython → calls C
+        # Detect actual Python imports, including imports after headers and
+        # inside functions, without matching examples in strings or comments.
         if caller_lang == "python":
-            for pattern in _CTYPE_IMPORT_PATTERNS:
-                if pattern.search(source):
-                    key = ("python", "cpp", "ffi")
-                    if key not in seen:
-                        seen.add(key)
-                        boundaries.append(FFIBoundary(
-                            caller_language="python",
-                            callee_language="cpp",
-                            binding_name="ctypes",
-                            source_uri=uri,
-                        ))
-                    break
+            for binding in sorted(_python_ffi_bindings(source)):
+                key = ("python", "cpp", f"{uri}:{binding}")
+                if key not in seen:
+                    seen.add(key)
+                    boundaries.append(FFIBoundary(
+                        caller_language="python", callee_language="cpp",
+                        binding_name=binding, source_uri=uri,
+                    ))
 
-        # Detect: TypeScript imports JavaScript files
         if caller_lang == "typescript":
-            for pattern in _TS_JS_IMPORT_PATTERNS:
-                if pattern.search(source):
-                    module_match = re.search(
-                        r"['\"]\.[^'\"]*\.(js|cjs|mjs)['\"]", source
-                    )
-                    if module_match:
-                        module_name = module_match.group(0).strip("'\"")
-                        key = ("typescript", "javascript", module_name)
-                        if key not in seen:
-                            seen.add(key)
-                            boundaries.append(FFIBoundary(
-                                caller_language="typescript",
-                                callee_language="javascript",
-                                binding_name="esm",
-                                source_uri=uri,
-                                module_name=module_name,
-                            ))
-                    break
+            for module_name in sorted(_typescript_js_modules(source, tsx=ext == ".tsx")):
+                key = ("typescript", "javascript", f"{uri}:{module_name}")
+                if key not in seen:
+                    seen.add(key)
+                    boundaries.append(FFIBoundary(
+                        caller_language="typescript", callee_language="javascript",
+                        binding_name="esm", source_uri=uri, module_name=module_name,
+                    ))
 
     return boundaries
 
@@ -230,11 +291,16 @@ class CrossLanguageRegistry:
             source_dialect=source_dialect,
             exportable=exportable,
         )
-        self._callee_index.setdefault(qname.rsplit("::", 1)[-1], []).append(qname)
+        names = self._callee_index.setdefault(qname.rsplit("::", 1)[-1], [])
+        if qname not in names:
+            names.append(qname)
 
     def lookup_by_name(self, name: str) -> list[CrossLangType]:
-        """Look up types by method/function name."""
-        return list(self._types.values())
+        """Look up exact qualified names or indexed type/method names."""
+        if name in self._types:
+            return [self._types[name]]
+        return [self._types[qname] for qname in dict.fromkeys(self._callee_index.get(name, []))
+                if qname in self._types]
 
     def get_boundaries(self) -> list[FFIBoundary]:
         return self._boundaries
@@ -276,56 +342,18 @@ def build_cross_language_registry(
     from .library_stubs._python_stubs import _PYTHON_STUBS
     from .library_stubs._rust_stubs import _RUST_STUBS
 
-    # Rust types available in Python via PyO3
-    rust_to_python = "pyo3" in [b.binding_name for b in boundaries]
-    for type_name, _methods in _RUST_STUBS.items():
-        qname = f"stub::{type_name}"
-        registry.register_type(qname, "rust", NodeKind.CLASS, "rust")
-    for _type_name, _methods in _RUST_STUBS.items():
-        if rust_to_python:
-            registry.register_type(qname, "python", NodeKind.CLASS, "rust", exportable=True)
-
-    # Python stubs available from other languages (where FFI exists)
-    python_to_rust = any(
-        b.caller_language == "python" and b.callee_language == "rust"
-        for b in boundaries
-    )
-    for type_name, _methods in _PYTHON_STUBS.items():
-        qname = f"stub::{type_name}"
-        registry.register_type(qname, "python", NodeKind.CLASS, "python")
-        if python_to_rust:
-            registry.register_type(qname, "rust", NodeKind.CLASS, "python", exportable=True)
-
-    # JS stubs (always cross-compatible with TypeScript)
-    for type_name, _methods in _JAVASCRIPT_STUBS.items():
-        qname = f"stub::{type_name}"
-        registry.register_type(qname, "javascript", NodeKind.CLASS, "javascript")
-
-    # C++ stubs
-    for type_name, _methods in _CPP_STUBS.items():
-        qname = f"stub::{type_name}"
-        registry.register_type(qname, "cpp", NodeKind.CLASS, "cpp")
-
-    # Index by method name for lookup
-    for type_name, _methods in _RUST_STUBS.items():
-        for method in _methods:
-            qname = f"stub::{type_name}"
-            registry._callee_index.setdefault(method, []).append(qname)
-
-    for type_name, _methods in _JAVASCRIPT_STUBS.items():
-        for method in _methods:
-            qname = f"stub::{type_name}"
-            registry._callee_index.setdefault(method, []).append(qname)
-
-    for type_name, _methods in _CPP_STUBS.items():
-        for method in _methods:
-            qname = f"stub::{type_name}"
-            registry._callee_index.setdefault(method, []).append(qname)
-
-    for type_name, _methods in _PYTHON_STUBS.items():
-        for method in _methods:
-            qname = f"stub::{type_name}"
-            registry._callee_index.setdefault(method, []).append(qname)
+    # The same type spelling can belong to several languages (Path, String,
+    # Iterator). Keep the implementation dialect in the identity; availability
+    # across a binding is checked at resolution time, never by overwriting it.
+    for dialect, stubs in (("rust", _RUST_STUBS), ("python", _PYTHON_STUBS),
+                           ("javascript", _JAVASCRIPT_STUBS), ("cpp", _CPP_STUBS)):
+        for type_name, methods in stubs.items():
+            qname = f"stub::{dialect}::{type_name}"
+            registry.register_type(qname, dialect, NodeKind.CLASS, dialect)
+            for method in methods:
+                candidates = registry._callee_index.setdefault(method, [])
+                if qname not in candidates:
+                    candidates.append(qname)
 
     return registry
 
@@ -399,7 +427,7 @@ def resolve_cross_language_calls(
             continue
 
         # Check if this method exists in cross-language targets
-        candidates = registry._callee_index.get(method_name, [])
+        candidates = [target.qualified_name for target in registry.lookup_by_name(method_name)]
         if not candidates:
             continue
 
@@ -415,7 +443,9 @@ def resolve_cross_language_calls(
         target_node = graph.find_by_qname(resolved_qname)
         if target_node is None:
             # Create stub node
-            target_node = _create_stub_node(graph, resolved_qname)
+            target_node = _create_stub_node(
+                graph, resolved_qname, registry._types[resolved_qname].source_dialect
+            )
             if target_node is None:
                 continue
 
@@ -461,57 +491,31 @@ def _resolve_cross_language_candidate(
     caller_dialect: str,
     registry: CrossLanguageRegistry,
 ) -> str | None:
-    """Pick the best cross-language candidate for a call target.
+    """Resolve only one exported candidate across an evidenced language boundary.
 
-    Resolution priority:
-    1. Same dialect (already handled by earlier tiers, but fallback here)
-    2. Cross-language via detected FFI boundary
-    3. Default dialect order: python > rust > javascript > cpp
+    Detector records include binding declarations (Rust -> Python) as well as
+    consumer imports (Python -> C++), so either boundary orientation establishes
+    interoperability. A project boundary remains heuristic evidence, not proof
+    of the receiver's runtime type.
     """
-    # Python caller → look for Rust/C++ stubs
-    # A "rust→python" PyO3 boundary means Rust modules are callable from Python
-    if caller_dialect == "python":
-        # PyO3: Rust functions callable from Python
-        if registry.has_boundary("rust", "python"):
-            rust_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "rust"]
-            if rust_candidates:
-                return rust_candidates[0]
-        # pybind11: C++ functions callable from Python
-        if registry.has_boundary("cpp", "python"):
-            cpp_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "cpp"]
-            if cpp_candidates:
-                return cpp_candidates[0]
-        # Default: prefer Rust stubs (PyO3 is the most common cross-lang pattern)
-        rust_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "rust"]
-        if rust_candidates:
-            return rust_candidates[0]
-        # Then C++
-        cpp_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "cpp"]
-        if cpp_candidates:
-            return cpp_candidates[0]
-
-    # Rust caller → look for Python stubs (pybind11)
-    elif caller_dialect == "rust":
-        python_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "python"]
-        if python_candidates:
-            return python_candidates[0]
-
-    # TypeScript/JavaScript caller → cross between JS dialects
-    elif caller_dialect in ("typescript", "javascript"):
-        js_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language in ("javascript", "typescript")]
-        if js_candidates:
-            return js_candidates[0]
-
-    # C++ caller → Python stubs (pybind11)
-    elif caller_dialect == "cpp":
-        python_candidates = [c for c in candidates if registry._types.get(c, CrossLangType("", "", NodeKind.TYPE, "")).language == "python"]
-        if python_candidates:
-            return python_candidates[0]
-
-    return None
+    eligible = set()
+    for candidate in candidates:
+        target = registry._types.get(candidate)
+        if target is None or not target.exportable:
+            continue
+        language = target.source_dialect
+        js_family = {"typescript", "javascript"}
+        compatible_js = caller_dialect in js_family and language in js_family
+        crosses_boundary = language != caller_dialect and (
+            registry.has_boundary(caller_dialect, language)
+            or registry.has_boundary(language, caller_dialect)
+        )
+        if compatible_js or crosses_boundary:
+            eligible.add(candidate)
+    return next(iter(eligible)) if len(eligible) == 1 else None
 
 
-def _create_stub_node(graph: Graph, qname: str) -> NodeId | None:
+def _create_stub_node(graph: Graph, qname: str, dialect: str | None = None) -> NodeId | None:
     """Create or return a stub node for a cross-language type."""
     type_name = qname[len("stub::"):] if qname.startswith("stub::") else qname
 
@@ -519,8 +523,12 @@ def _create_stub_node(graph: Graph, qname: str) -> NodeId | None:
     if existing is not None:
         return existing
 
-    # Infer dialect from the type name
-    dialect = _infer_stub_dialect(type_name)
+    # Registered targets carry authoritative dialect metadata. The inference
+    # fallback remains available for callers constructing legacy stub names.
+    if dialect is None:
+        dialect = _infer_stub_dialect(type_name)
+    if type_name.startswith(dialect + "::"):
+        type_name = type_name[len(dialect) + 2:]
     source_uri = f"<{dialect}-stdlib:{type_name}>"
 
     node = Node.new(NodeKind.CLASS, qname)

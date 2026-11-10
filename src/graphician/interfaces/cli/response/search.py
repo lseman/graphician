@@ -19,7 +19,9 @@ def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
     Returns:
         Search results with hits and metadata.
     """
-    query = params.get("query", params.get("target", "")).strip().lower()
+    # The engine normalizes identifier matching itself. Preserve case here so
+    # source retrieval can split camelCase and recognize exact qualified names.
+    query = params.get("query", params.get("target", "")).strip()
     limit = int(params.get("limit", 50))
 
     if not query:

@@ -246,3 +246,31 @@ def test_dotted_local_namespace_implicitly_exports_inner_namespace(tmp_path, bac
         "namespace API.Inner { export function save() {} } function run() { API.Inner.save(); }"})
     backend[1](graph)
     assert targets(graph) == {"file::main.ts::API::Inner::save"}
+
+
+@pytest.mark.parametrize("implementation_has_method", [False, True])
+def test_partial_method_records_cannot_bypass_implementation_precedence(tmp_path, backend, implementation_has_method):
+    from graphician.core import Node, NodeKind
+
+    method = "static save() {}" if implementation_has_method else "static other() {}"
+    graph = modules(tmp_path, backend, {
+        "main.ts": "import {Service} from './storage'; function run() { Service.save(); }",
+        "storage.ts": "export class Service { " + method + " }",
+        "storage.d.ts": "export declare class Service { static save(): void; }",
+    })
+    # Partial/compiler-enriched graphs may carry a declaration method even
+    # when the syntax extractor only retained the enclosing ambient class.
+    graph.add_node(Node.new(NodeKind.METHOD, "file::storage.d.ts::Service::save")
+                   .with_source("storage.d.ts", 1, 1).with_property("is_declaration", True))
+    backend[1](graph)
+    expected = "file::storage.ts::Service::save" if implementation_has_method else "call::save"
+    assert targets(graph) == {expected}
+
+
+def test_static_method_can_resolve_declaration_file_fallback(tmp_path, backend):
+    graph = modules(tmp_path, backend, {
+        "main.ts": "import {Service} from './storage'; function run() { Service.save(); }",
+        "storage.d.ts": "export declare class Service { static save(): void; }",
+    })
+    backend[1](graph)
+    assert targets(graph) == {"file::storage.d.ts::Service::save"}

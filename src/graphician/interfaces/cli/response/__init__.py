@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import deque
+from collections import OrderedDict, deque
+from collections.abc import Callable
 from itertools import chain
 from pathlib import Path
 from typing import Any, ClassVar
@@ -28,6 +29,7 @@ from ....analysis.control_flow import analyze_all_functions, analyze_function_fl
 from ....core.edge import EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
+from ....core.node import Node, NodeKind
 from ....persistence.store import GraphStore
 
 # Sub-modules
@@ -56,6 +58,7 @@ from .reviews import (
 )
 from .search import find_related_json, handle_context_pack, handle_search
 from .snapshot_diff import snapshot_diff_json
+from .statement_slice import handle_statement_slice
 from .temporal import detect_changes_json, differential_json, graph_diff_json, risk_json
 from .token_benchmark import benchmark_json, run_token_benchmark
 from .token_savings import token_savings_for_graph
@@ -111,7 +114,10 @@ def _base_param(params: dict[str, Any]) -> str:
 # Cache (process-lifetime)
 # -----------------------------------------------------------------------
 
-_cache_data: dict[str, tuple[float, Graph]] = {}
+_FileStamp = tuple[int, int, int, int, int]
+_DatabaseStamp = tuple[_FileStamp, _FileStamp | None]
+_CACHE_CAPACITY = 4
+_cache_data: OrderedDict[str, tuple[_DatabaseStamp, Graph]] = OrderedDict()
 _cache_lock: Any = None
 
 try:
@@ -126,32 +132,51 @@ def _cache_key(db_path: str) -> str:
     return str(Path(db_path).resolve())
 
 
+def _database_stamp(db_path: str) -> _DatabaseStamp | None:
+    def stamp(path: Path, *, wal: bool = False) -> _FileStamp | None:
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        if wal and stat.st_size <= 32:
+            return None  # An empty WAL can appear/disappear when readers open.
+        return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    canonical = _cache_key(db_path)
+    database = stamp(Path(canonical))
+    if database is None:
+        return None
+    return database, stamp(Path(canonical + "-wal"), wal=True)
+
+
 def _load_cached(db_path: str) -> Graph | None:
     """Load graph from process-lifetime cache if DB unchanged."""
     key = _cache_key(db_path)
     with _cache_lock:
-        if key in _cache_data:
-            mtime, graph = _cache_data[key]
-        else:
-            return None
-
-    # Check if DB file changed
-    try:
-        new_mtime = Path(db_path).stat().st_mtime
-        if new_mtime == mtime:
-            return graph
-    except OSError:
+        entry = _cache_data.get(key)
+    if entry is None:
         return None
-
-    return None
-
-
-def _cache_put(db_path: str, graph: Graph) -> None:
+    fingerprint, graph = entry
+    current = _database_stamp(db_path) == fingerprint
     with _cache_lock:
-        _cache_data[_cache_key(db_path)] = (
-            Path(db_path).stat().st_mtime,
-            graph,
-        )
+        # Another query may have replaced this entry while stat() ran.
+        if _cache_data.get(key) is entry:
+            if current:
+                _cache_data.move_to_end(key)
+            else:
+                del _cache_data[key]
+
+    return graph if current else None
+
+
+def _cache_put(db_path: str, graph: Graph, fingerprint: _DatabaseStamp | None) -> None:
+    if fingerprint is None or _database_stamp(db_path) != fingerprint:
+        return  # A write during loading must not stamp the older read as current.
+    with _cache_lock:
+        key = _cache_key(db_path)
+        _cache_data[key] = (fingerprint, graph)
+        _cache_data.move_to_end(key)
+        while len(_cache_data) > _CACHE_CAPACITY:
+            _cache_data.popitem(last=False)
 
 
 # -----------------------------------------------------------------------
@@ -198,7 +223,7 @@ def _apply_guardrails(
 
     pagination = {}
     for key in _PAGEABLE_KEYS:
-        if value.get("operation") == "minimal_context" and key == "nodes":
+        if value.get("operation") in {"minimal_context", "data_flow_slice", "statement_slice"} and key == "nodes":
             continue  # Neighborhood records and edges are budgeted together.
         if key in value and isinstance(value[key], list):
             total = len(value[key])
@@ -279,16 +304,22 @@ def _tool_response(
         cached = None
         if use_cache:
             cached = _load_cached(db_path)
-        if cached:
+        if cached is not None:
             graph = cached
         else:
+            fingerprint = _database_stamp(db_path) if use_cache else None
             graph = store.load_graph()
             if use_cache:
-                _cache_put(db_path, graph)
+                _cache_put(db_path, graph, fingerprint)
 
         detail = DetailLevel.from_params(params)
         response = _dispatch(operation, graph, params, detail, db_path, store)
         response = _apply_guardrails(response, graph, params, detail)
+        if store.get_metadata("repository_root") is not None:
+            from ..git import extraction_freshness
+            extraction = extraction_freshness(store)
+            if extraction["requires_rebuild"]:
+                response["_index"] = {"extraction_state": extraction["state"], "requires_rebuild": True}
 
         # Attach hints
         no_hints = params.get("no_hints", False) is True
@@ -446,6 +477,8 @@ def _dispatch(
             _minimal_context(graph, params), detail
         ),
         "context": lambda: _compact_for_detail(_minimal_context(graph, params), detail),
+        "data_flow_slice": lambda: _data_flow_slice(graph, params),
+        "statement_slice": lambda: handle_statement_slice(graph, params),
         "communities": lambda: _compact_for_detail(
             detect_communities(graph, params.get("algorithm", "leiden")), detail
         ),
@@ -519,7 +552,66 @@ def _resolve_node(graph: Graph, target: str) -> NodeId | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
+def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
+    """Trace entity-level may-flow within one owner, not statement-level slicing."""
+    target = _required_str(params, "target")
+    start = _resolve_node(graph, target)
+    node = graph.node(start) if start is not None else None
+    if "variable" in params:
+        variable = _required_str(params, "variable")
+        variable_kind = params.get("variable_kind", "auto")
+        if not isinstance(variable_kind, str) or variable_kind not in {"auto", "parameter", "local", "return"}:
+            raise ValueError("variable_kind must be auto, parameter, local, or return")
+        if node is None or node.kind not in {NodeKind.FUNCTION, NodeKind.METHOD}:
+            return {"operation": "data_flow_slice", "error": "with variable, target must be an unambiguous function or method"}
+        owner_name = node.qualified_name
+        names = {"parameter": f"param::{owner_name}::{variable}",
+                 "local": f"var::{owner_name}::{variable}"}
+        if variable == "return_value":
+            names["return"] = f"return::{owner_name}"
+        candidates = []
+        for kind, name in names.items():
+            if variable_kind != "auto" and kind != variable_kind:
+                continue
+            candidate_id = graph.find_by_qname(name)
+            candidate = graph.node(candidate_id) if candidate_id is not None else None
+            if (candidate is not None and candidate.kind is NodeKind.VARIABLE
+                    and candidate.properties.get("function_id") == owner_name):
+                candidates.append(candidate)
+        if len(candidates) != 1:
+            return {"operation": "data_flow_slice",
+                    "error": "ambiguous variable; specify variable_kind" if candidates else "flow variable not found in owner",
+                    "candidates": [candidate.qualified_name for candidate in candidates]}
+        node = candidates[0]
+    owner = node.properties.get("function_id") if node is not None else None
+    if node is None or node.kind is not NodeKind.VARIABLE or not isinstance(owner, str):
+        return {"operation": "data_flow_slice", "error": "target must be a flow variable with owner metadata"}
+    direction = params.get("direction", "backward")
+    if not isinstance(direction, str) or direction not in {"backward", "forward", "both"}:
+        raise ValueError("direction must be backward, forward, or both")
+    result = _minimal_context(graph, {
+        "detail_level": "standard", **params, "target": node.qualified_name,
+        "direction": {"backward": "in", "forward": "out", "both": "both"}[direction],
+        "edge_kinds": ["data_flow"],
+    }, node_filter=lambda candidate: candidate.kind is NodeKind.VARIABLE
+        and candidate.properties.get("function_id") == owner, report_hop_truncation=True)
+    result.update(operation="data_flow_slice", direction=direction, owner=owner,
+                  granularity="entity", semantics="may_flow",
+                  limitations=["not_statement_slicing", "no_definition_versions",
+                               "no_control_dependencies", "no_alias_analysis", "no_external_bindings",
+                               "no_general_loop_fixed_point"])
+    owner_id = graph.find_by_qname(owner)
+    owner_node = graph.node(owner_id) if owner_id is not None else None
+    analysis = owner_node.properties.get("data_flow_analysis") if owner_node is not None else None
+    result["analysis_status"] = "available" if isinstance(analysis, dict) else "unavailable"
+    if isinstance(analysis, dict):
+        result["analysis"] = analysis
+    return result
+
+
+def _minimal_context(graph: Graph, params: dict[str, Any], *,
+                     node_filter: Callable[[Node], bool] | None = None,
+                     report_hop_truncation: bool = False) -> dict[str, Any]:
     """Return a bounded neighborhood; token_budget covers serialized records.
 
     Tokens are conservatively estimated from UTF-8 JSON bytes / 4. Envelope
@@ -530,12 +622,25 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
     if start is None:
         return {"operation": "minimal_context", "error": f"target not found: {target}"}
 
+    direction = params.get("direction", "both")
+    if not isinstance(direction, str) or direction not in {"out", "in", "both"}:
+        raise ValueError("direction must be out, in, or both")
+    raw_edge_kinds = params.get("edge_kinds")
+    if raw_edge_kinds is not None and not isinstance(raw_edge_kinds, list):
+        raise ValueError("edge_kinds must be an array of edge-kind names")
+    edge_kinds = {EdgeKind(value) for value in raw_edge_kinds} if raw_edge_kinds is not None else None
     max_hops = max(0, min(int(params.get("max_hops", 2)), 8))
     detail_limit = {"minimal": 10, "full": 200}.get(DetailLevel.from_params(params), 50)
     page_limit = int(params.get("response_limit", params.get("page_limit", detail_limit)))
     limit = max(1, min(_limit_param(params, 50), page_limit, 500))
     edge_limit = max(0, min(int(params.get("max_edges", 200)), 2000))
     token_budget = max(0, min(int(params.get("token_budget", 4000)), 32000))
+    include_source = params.get("include_source") is True
+    include_evidence = params.get("include_evidence") is True
+    evidence_omitted = 0
+    evidence_returned = 0
+    source_char_limit = max(0, min(int(params.get("source_char_limit", 2000)), 10000))
+    source_omitted_for_budget = 0
     used_tokens = 0
     reasons: set[str] = set()
     queue = deque([(start, 0)])
@@ -552,7 +657,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
         node = graph.node(node_id)
         if node is None:
             continue
-        record = {
+        record: dict[str, Any] = {
             "qualified_name": node.qualified_name,
             "kind": node.kind.value,
             "name": node.name,
@@ -561,19 +666,69 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
             "line_end": node.line_end,
             "depth": depth,
         }
+        placeholder_boundary = None
+        if node_id != start:
+            if node.qualified_name.startswith("call::"):
+                placeholder_boundary = "unresolved_call"
+            elif node.qualified_name.startswith("type::"):
+                placeholder_boundary = "unresolved_type"
+            elif (node.qualified_name.startswith("stub::")
+                  or node.properties.get("_stub") or node.properties.get("is_stub")):
+                placeholder_boundary = "external_stub"
+        if placeholder_boundary:
+            record["traversal_boundary"] = placeholder_boundary
         tokens = cost(record)
         if used_tokens + tokens > token_budget:
             reasons.add("token_budget")
             break
+        if include_source and node.source_text is not None:
+            text = node.source_text
+            candidate = {**record, "source_text": "", "source_truncated": bool(text)}
+            remaining = token_budget - used_tokens
+            if cost(candidate) <= remaining:
+                low, high = 0, min(len(text), source_char_limit)
+                upper = high
+                while low < high:
+                    middle = (low + high + 1) // 2
+                    candidate["source_text"] = text[:middle]
+                    candidate["source_truncated"] = middle < len(text)
+                    if cost(candidate) <= remaining:
+                        low = middle
+                    else:
+                        high = middle - 1
+                candidate["source_text"] = text[:low]
+                candidate["source_truncated"] = low < len(text)
+                record = candidate
+                tokens = cost(record)
+                if upper < len(text):
+                    reasons.add("source_char_limit")
+                if low < upper:
+                    reasons.add("source_budget")
+            else:
+                source_omitted_for_budget += 1
+                reasons.add("source_budget")
         nodes.append(record)
         selected.add(node_id)
         used_tokens += tokens
-        if depth >= max_hops:
+        # Bare-name call/type placeholders are shared syntax, not resolved dependencies.
+        # Explicitly targeting one remains a way to inspect its potential callers.
+        if placeholder_boundary or (depth >= max_hops and not report_hop_truncation):
             continue
         # Iterate lazily: a hub must not allocate its complete neighborhood.
-        for neighbor, _edge in chain(graph.out_neighbors(node_id), graph.in_neighbors(node_id)):
+        outgoing = graph.out_neighbors(node_id) if direction in {"out", "both"} else ()
+        incoming = graph.in_neighbors(node_id) if direction in {"in", "both"} else ()
+        for neighbor, traversed_edge in chain(outgoing, incoming):
+            if edge_kinds is not None and traversed_edge.kind not in edge_kinds:
+                continue
+            if node_filter is not None:
+                candidate_node = graph.node(neighbor)
+                if candidate_node is None or not node_filter(candidate_node):
+                    continue
             if neighbor in visited:
                 continue
+            if depth >= max_hops:
+                reasons.add("max_hops")
+                break
             if len(visited) >= limit:
                 reasons.add("node_limit")
                 break
@@ -586,6 +741,8 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
         node = graph.node(node_id)
         assert node is not None
         for neighbor, edge in graph.out_neighbors(node_id):
+            if edge_kinds is not None and edge.kind not in edge_kinds:
+                continue
             if neighbor not in selected:
                 continue
             neighbor_node = graph.node(neighbor)
@@ -600,6 +757,17 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
                 reasons.add("edge_limit" if len(edges) >= edge_limit else "token_budget")
                 stop = True
                 break
+            evidence = edge.properties.get("flow_evidence")
+            if include_evidence and isinstance(evidence, dict):
+                evidence_record = {**record, "flow_evidence": evidence}
+                evidence_tokens = cost(evidence_record)
+                if used_tokens + evidence_tokens <= token_budget:
+                    record = evidence_record
+                    tokens = evidence_tokens
+                    evidence_returned += 1
+                else:
+                    evidence_omitted += 1
+                    reasons.add("evidence_budget")
             edges.append(record)
             used_tokens += tokens
         if stop:
@@ -607,9 +775,15 @@ def _minimal_context(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
 
     start_node = graph.node(start)
     return {
+        **({"evidence_scope": "first_extracted_sites", "evidence_returned": evidence_returned,
+            "evidence_omitted_for_budget": evidence_omitted} if include_evidence else {}),
+        **({"source_scope": "stored_snippets", "source_char_limit": source_char_limit,
+            "source_omitted_for_budget": source_omitted_for_budget} if include_source else {}),
         "operation": "minimal_context",
         "target": start_node.qualified_name if start_node is not None else target,
         "mode": params.get("mode", "review"),
+        **({"direction": direction, "edge_kinds": sorted(kind.value for kind in edge_kinds)
+            if edge_kinds is not None else None} if direction != "both" or edge_kinds is not None else {}),
         "nodes": nodes,
         "edges": edges,
         "token_budget": token_budget,
@@ -776,11 +950,20 @@ def _status(graph: Graph) -> dict[str, Any]:
     from ....analysis import call_resolution_stats
 
     calls = call_resolution_stats(graph)
+    files = [node for _, node in graph.nodes() if node.kind is NodeKind.FILE]
+    checked = [node for node in files if isinstance(node.properties.get("parse_has_errors"), bool)]
+    errors = [node for node in checked if node.properties["parse_has_errors"]]
+    error_nodes = sum(max(0, count) for node in checked
+                      if isinstance(count := node.properties.get("parse_error_count"), int)
+                      and not isinstance(count, bool))
 
     return {
         "operation": "status",
         "nodes": graph.node_count(),
         "edges": graph.edge_count(),
+        "parsing": {"checked_files": len(checked), "unchecked_files": len(files) - len(checked),
+                    "files_with_errors": len(errors), "error_nodes": error_nodes,
+                    "sample_files": sorted(node.source_uri or node.qualified_name for node in errors)[:5]},
         "call_resolution": {
             "resolved": calls["resolved"],
             "unresolved": calls["unresolved"],

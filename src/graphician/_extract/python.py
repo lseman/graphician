@@ -32,7 +32,7 @@ def _add_node(
     graph: Graph,
     kind: NodeKind,
     qn: str,
-    path: Path,
+    path: Path | None,
     line_start: int,
     line_end: int,
     source_text: str | None = None,
@@ -41,9 +41,13 @@ def _add_node(
     """Add a node to the graph, deduplicating by qualified_name."""
     existing = graph.find_by_qname(qn)
     if existing is not None:
-        return existing
+        previous = graph.node(existing)
+        if not (previous is not None and props and props.get("is_declaration") is False
+                and previous.properties.get("is_declaration") is True):
+            return existing
     node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
+    if path is not None:
+        node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source_text is not None:
         node = node.with_source_text(source_text)
     if props:
@@ -84,87 +88,51 @@ def extract_python_file(
     with open(path, "rb") as f:
         raw = f.read()
 
-    source = raw.decode("utf-8", errors="replace")
     record_path = source_path if source_path is not None else path
+    qname = file_qn or f"file::{record_path.stem}"
+    result = _rust_extract_single(raw, file_path=str(record_path), file_qn=qname)
+    _apply_python_result(result, graph)
 
-    # Call the Rust extraction
-    result = _rust_extract_single(raw, file_path=str(record_path), file_qn=file_qn or "")
 
-    # Create file node
-    file_name = record_path.stem
-    file_qn_full = file_qn or f"file::{file_name}"
-    _add_node(
-        graph,
-        NodeKind.FILE,
-        file_qn_full,
-        record_path,
-        0,
-        0,
-        source_text=source,
-        props={"dialect": "python"},
-    )
-
-    # Add nodes
-    for node_data in result["nodes"]:
-        if node_data["kind"] == "file":
-            continue  # Already created
-        kind_map = {
-            "function": NodeKind.FUNCTION,
-            "class": NodeKind.CLASS,
-            "method": NodeKind.METHOD,
-            "trait": NodeKind.TRAIT,
-            "type": NodeKind.TYPE,
-            "module": NodeKind.MODULE,
-        }
-        kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
-        props = _parse_properties(node_data.get("properties", {}))
+def _apply_python_result(result: dict[str, Any], graph: Graph) -> None:
+    """Normalize single and parallel native results through one adapter."""
+    kind_map = {kind.value: kind for kind in (
+        NodeKind.FILE, NodeKind.FUNCTION, NodeKind.CLASS, NodeKind.METHOD,
+        NodeKind.TRAIT, NodeKind.TYPE, NodeKind.MODULE,
+    )}
+    for node in result.get("nodes", []):
+        uri = node.get("source_uri")
         _add_node(
-            graph,
-            kind,
-            node_data["qualified_name"],
-            record_path,
-            max(0, node_data["line_start"] - 1),
-            max(0, node_data["line_end"] - 1),
-            source_text=node_data.get("source_text", ""),
-            props=props,
+            graph, kind_map.get(node["kind"], NodeKind.FUNCTION), node["qualified_name"],
+            Path(uri) if uri else None, max(0, node["line_start"] - 1),
+            max(0, node["line_end"] - 1), node.get("source_text"),
+            _parse_properties(node.get("properties", {})),
         )
-
-    # Add edges
-    for edge_data in result["edges"]:
-        src_qn = edge_data["src_qn"]
-        dst_qn = edge_data["dst_qn"]
-        src_id = graph.find_by_qname(src_qn)
-        dst_id = graph.find_by_qname(dst_qn)
-        if src_id is None or dst_id is None:
+    for record in result.get("edges", []):
+        source = graph.find_by_qname(record["src_qn"])
+        target = graph.find_by_qname(record["dst_qn"])
+        if source is None or target is None:
             continue
-
-        kind = edge_data["kind"]
-        if kind in {"defines", "imports", "inherits", "member_of"}:
-            edge = Edge.extracted(EdgeKind(kind))
-            edge.properties.update(_parse_properties(edge_data.get("properties", {})))
-            graph.add_edge(src_id, dst_id, edge)
-
-    # Add call placeholders
-    for call_data in result["calls"]:
-        caller_id = graph.find_by_qname(call_data["caller_qn"])
-        if caller_id is None:
+        if record["kind"] in {"defines", "imports", "inherits", "member_of"}:
+            edge = Edge.extracted(EdgeKind(record["kind"]))
+            edge.properties.update(_parse_properties(record.get("properties", {})))
+            graph.add_edge(source, target, edge)
+    for call in result.get("calls", []):
+        caller = graph.find_by_qname(call["caller_qn"])
+        if caller is None:
             continue
-        callee_qn = call_data["callee_qn"]
-        receiver = call_data.get("receiver")
-
-        callee_id = _add_node(
-            graph,
-            NodeKind.FUNCTION,
-            callee_qn,
-            Path(""),
-            0,
-            0,
-            props={"dialect": "python", "role": "call_placeholder"},
-        )
+        callee = _add_node(graph, NodeKind.FUNCTION, call["callee_qn"], None, 0, 0,
+                           props={"dialect": "python", "role": "call_placeholder"})
         edge = Edge.ambiguous(EdgeKind.CALLS)
-        if receiver:
-            edge = edge.with_property("call_receiver", receiver)
-        graph.add_edge(caller_id, callee_id, edge)
+        if call.get("receiver"):
+            edge.properties["call_receiver"] = call["receiver"]
+        if call.get("shadowed_bindings"):
+            edge.properties["call_shadowed_bindings"] = call["shadowed_bindings"]
+        graph.add_edge(caller, callee, edge)
+    from graphician.extraction.languages.parsers.python_bindings import apply_python_bindings
+    for node in result.get("nodes", []):
+        if node["kind"] == "file" and node.get("source_uri"):
+            apply_python_bindings(graph, node["qualified_name"], node.get("source_text") or "", node["source_uri"])
 
 
 def extract_python_files(
@@ -196,95 +164,24 @@ def extract_python_files(
             )
         return
 
-    # Prepare data for parallel extraction
     file_data = []
     for path in paths:
-        with open(path, "rb") as f:
-            raw = f.read()
-        file_data.append({
-            "path": str(path),
-            "source": raw,
-        })
-
-    # Call the Rust parallel extraction
+        record_path = source_paths.get(path, path) if source_paths else path
+        qname = file_qns.get(path) if file_qns else None
+        file_data.append({"path": str(record_path), "source": path.read_bytes(),
+                          "file_qn": qname or f"file::{record_path}"})
     result = _rust_extract_parallel(file_data)
-
-    # Create file nodes and extract data
-    file_nodes = {}
-    for node_data in result["nodes"]:
-        if node_data["kind"] == "file":
-            path = Path(node_data["source_uri"])
-            file_qn = node_data["qualified_name"]
-            file_nodes[path] = file_qn
-            _add_node(
-                graph,
-                NodeKind.FILE,
-                file_qn,
-                path,
-                0,
-                0,
-                source_text=node_data.get("source_text", ""),
-                props={"dialect": "python"},
-            )
-        else:
-            kind_map = {
-                "function": NodeKind.FUNCTION,
-                "class": NodeKind.CLASS,
-                "method": NodeKind.METHOD,
-                "trait": NodeKind.TRAIT,
-                "type": NodeKind.TYPE,
-                "module": NodeKind.MODULE,
-            }
-            kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
-            props = _parse_properties(node_data.get("properties", {}))
-            path = Path(node_data["source_uri"])
-            _add_node(
-                graph,
-                kind,
-                node_data["qualified_name"],
-                path,
-                max(0, node_data["line_start"] - 1),
-                max(0, node_data["line_end"] - 1),
-                source_text=node_data.get("source_text", ""),
-                props=props,
-            )
-
-    # Add edges
-    for edge_data in result["edges"]:
-        src_qn = edge_data["src_qn"]
-        dst_qn = edge_data["dst_qn"]
-        src_id = graph.find_by_qname(src_qn)
-        dst_id = graph.find_by_qname(dst_qn)
-        if src_id is None or dst_id is None:
-            continue
-
-        kind = edge_data["kind"]
-        if kind in {"defines", "imports", "inherits", "member_of"}:
-            edge = Edge.extracted(EdgeKind(kind))
-            edge.properties.update(_parse_properties(edge_data.get("properties", {})))
-            graph.add_edge(src_id, dst_id, edge)
-
-    # Add call placeholders
-    for call_data in result["calls"]:
-        caller_id = graph.find_by_qname(call_data["caller_qn"])
-        if caller_id is None:
-            continue
-        callee_qn = call_data["callee_qn"]
-        receiver = call_data.get("receiver")
-
-        callee_id = _add_node(
-            graph,
-            NodeKind.FUNCTION,
-            callee_qn,
-            Path(""),
-            0,
-            0,
-            props={"dialect": "python", "role": "call_placeholder"},
-        )
-        edge = Edge.ambiguous(EdgeKind.CALLS)
-        if receiver:
-            edge = edge.with_property("call_receiver", receiver)
-        graph.add_edge(caller_id, callee_id, edge)
+    expected = {(record["path"], record["file_qn"]) for record in file_data}
+    actual = {(node.get("source_uri"), node["qualified_name"])
+              for node in result.get("nodes", []) if node["kind"] == "file"}
+    if actual != expected:
+        # Older extensions ignore the optional file_qn field. Preserve the
+        # requested identities through the single-file API before mutating.
+        for path, record in zip(paths, file_data, strict=True):
+            extract_python_file(path, graph, file_qn=str(record["file_qn"]),
+                                source_path=Path(str(record["path"])))
+        return
+    _apply_python_result(result, graph)
 
 
 def extract_data_flow(
@@ -294,22 +191,25 @@ def extract_data_flow(
     params: list[str] | None = None,
     source_path: str = "",
 ) -> int:
-    """Extract data flow edges from a function/method body using Rust.
+    """Extract data flow edges using the dialect-appropriate analyzer.
 
-    Uses the Rust-accelerated data flow extraction if available,
-    falling back to the Python implementation otherwise.
+    Python source uses the shared syntax-aware entity-flow analyzer, including
+    in native-enabled builds. Other dialects retain the native implementation
+    when available.
 
     Args:
         graph: The graph to add data flow edges to.
         function_id: The ID of the function/method node.
         source_text: The source code of the function body.
         params: Optional list of parameter names. If None, auto-extracted.
+        source_path: Logical source path; its extension selects Python semantics.
 
     Returns:
         Number of data flow edges added.
     """
-    if not HAS_RUST:
-        # Fallback to Python implementation
+    if not HAS_RUST or Path(source_path).suffix.lower() == ".py":
+        # Keep Python binding, branch, and scope semantics identical across
+        # build backends; the older native routine is a textual heuristic.
         from graphician.extraction.data_flow import (
             extract_data_flow as _python_extract,
         )

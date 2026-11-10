@@ -10,9 +10,7 @@ use std::collections::BTreeMap;
 
 use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
-use crate::{
-    extract_decorators, is_test_file_path, is_test_name, should_suppress_call_placeholder,
-};
+use crate::{extract_decorators, is_test_file_path, is_test_name};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -35,7 +33,7 @@ pub fn extract_javascript_file(
     })?;
     let source_str = String::from_utf8_lossy(source).into_owned();
     let tree = parser
-        .parse(&source_str, None)
+        .parse(source, None)
         .ok_or_else(|| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("parse failed"))?;
     let root = tree.root_node();
 
@@ -61,7 +59,7 @@ pub fn extract_javascript_file(
         calls: Vec::new(),
     };
 
-    let lines = source_str.lines().count();
+    let lines = source.split(|&byte| byte == b'\n').count();
     result.nodes.push(ExtractedNode {
         kind: "file".to_string(),
         qualified_name: file_qn_full.clone(),
@@ -80,7 +78,10 @@ pub fn extract_javascript_file(
                 "local_bindings".to_string(),
                 serde_json::json!(scope_bindings(root, source)).to_string(),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(crate::parse_quality_properties(root))
+        .collect(),
     });
 
     emit_calls(
@@ -449,6 +450,10 @@ fn emit_assigned_function(
         ),
     ];
     properties.push((
+        "lexical_this".to_string(),
+        (value.kind() == "arrow_function").to_string(),
+    ));
+    properties.push((
         "reassigned_bindings".to_string(),
         serde_json::json!(scope_reassignments(*value, source)).to_string(),
     ));
@@ -706,11 +711,12 @@ fn emit_calls(
                     _ => {}
                 }
                 if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
+                    if !n.is_empty() {
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
                             receiver,
+                            shadowed_bindings: Vec::new(),
                         });
                     }
                 }

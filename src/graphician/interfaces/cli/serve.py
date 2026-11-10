@@ -17,6 +17,7 @@ import logging
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 logger = logging.getLogger(__name__)
 
@@ -96,26 +97,8 @@ def _query_param(path: str, name: str) -> str | None:
     query_start = path.find("?")
     if query_start == -1:
         return None
-    query = path[query_start + 1:]
-    for pair in query.split("&"):
-        if "=" in pair:
-            key, value = pair.split("=", 1)
-            if key == name:
-                # URL decode
-                value = value.replace("+", " ")
-                parts = value.split("%")
-                result = parts[0]
-                for part in parts[1:]:
-                    if len(part) >= 2:
-                        try:
-                            result += chr(int(part[:2], 16))
-                            result += part[2:]
-                        except ValueError:
-                            result += "%" + part
-                    else:
-                        result += "%" + part
-                return result
-    return None
+    values = parse_qs(path[query_start + 1:], keep_blank_values=True).get(name)
+    return values[0] if values else None
 
 
 def _query_usize(path: str, name: str) -> int:
@@ -124,7 +107,7 @@ def _query_usize(path: str, name: str) -> int:
     if val is None:
         return 0
     try:
-        return int(val)
+        return max(0, int(val))
     except ValueError:
         return 0
 
@@ -235,7 +218,7 @@ def _graph_json(db_path: str, algorithm: str, request_path: str) -> str:
 
 def _search_json(db_path: str, query: str, request_path: str) -> str:
     """Generate search results JSON for the explorer."""
-    from ...analysis.search import ranked_search
+    from ...analysis.search import hybrid_search
     from ...persistence.store import GraphStore
 
     store = GraphStore(db_path)
@@ -244,19 +227,19 @@ def _search_json(db_path: str, query: str, request_path: str) -> str:
     offset = _query_usize(request_path, "offset")
     limit = max(1, min(100, _query_usize(request_path, "limit") or 20))
 
-    hits = ranked_search(graph, query, offset + limit)
+    # One lookahead hit lets the browser offer the next page without searching
+    # the entire graph merely to compute an exact total.
+    requested = offset + limit + 1
+    hits = hybrid_search(graph, query, limit=requested, store=store)["results"]
     results = []
     for hit in hits:
-        node = graph.node(hit.id)
-        if node is None:
-            continue
         results.append({
-            "id": hit.id.value,
-            "score": hit.score,
-            "label": node.name,
-            "qname": node.qualified_name,
-            "kind": node.kind.value,
-            "signals": hit.reasons,
+            "id": hit["id"],
+            "score": hit["score"],
+            "label": hit["name"],
+            "qname": hit["qualified_name"],
+            "kind": hit["kind"],
+            "signals": hit["reasons"],
         })
 
     total = len(results)
@@ -274,6 +257,7 @@ def _search_json(db_path: str, query: str, request_path: str) -> str:
                 "limit": limit,
                 "returned": len(page),
                 "total": total,
+                "total_is_exact": total < requested,
                 "has_more": offset + len(page) < total,
             },
         },

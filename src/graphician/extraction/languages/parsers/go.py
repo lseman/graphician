@@ -19,9 +19,10 @@ from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
 # Import shared utilities from base.py
-from .base import _text
+from .base import _parse_quality, _text
 
-# Names suppressed at call-resolution time
+# Legacy name classification retained for callers of should_suppress.
+# Extraction does not use these lists: Go predeclared names are shadowable.
 _SUPPRESS_CALLS = frozenset([
     # Go std / common API
     "make", "new", "append", "copy", "delete", "len", "cap", "close",
@@ -72,7 +73,7 @@ def is_test_file_path(file_path: str) -> bool:
 
 
 def should_suppress(name: str) -> bool:
-    """Check if a name should be suppressed from call placeholders."""
+    """Return the legacy name classification; extraction retains these calls."""
     name = name.strip()
     if not name:
         return True
@@ -88,17 +89,21 @@ def _add_node(
     graph: Graph,
     kind: NodeKind,
     qn: str,
-    path: Path,
+    path: Path | None,
     line_start: int,
     line_end: int,
     props: dict[str, Any] | None = None,
+    source_text: str | None = None,
 ) -> NodeId:
     """Create (or fetch) a node for ``qn``, attaching source location and properties."""
     existing = graph.find_by_qname(qn)
     if existing is not None:
         return existing
     node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
+    if path is not None:
+        node = node.with_source(str(path), line_start + 1, line_end + 1)
+    if source_text is not None:
+        node = node.with_source_text(source_text)
     default_props: dict[str, Any] = {"dialect": "go"}
     if props:
         default_props.update(props)
@@ -107,12 +112,16 @@ def _add_node(
     return graph.add_node(node)
 
 
-def _emit_call(graph: Graph, caller_id: NodeId, name: str) -> None:
-    if should_suppress(name):
+def _emit_call(graph: Graph, caller_id: NodeId, name: str, receiver: str | None = None) -> None:
+    # Go predeclared identifiers can be shadowed by project declarations.
+    # Keep syntactic calls until resolution can inspect their bindings.
+    if not name:
         return
     callee_qn = f"call::{name}"
-    callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
+    callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, None, 0, 0)
     edge = Edge.ambiguous(EdgeKind.CALLS)
+    if receiver:
+        edge = edge.with_property("call_receiver", receiver)
     graph.add_edge(caller_id, callee_id, edge)
 
 
@@ -145,8 +154,9 @@ def extract(
     parser = ts.Parser(language)
     tree = parser.parse(source)
 
-    file_is_test = is_test_file_path(str(path))
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0)
+    file_is_test = is_test_file_path(str(record_path))
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, source.count(b"\n"),
+                        props=_parse_quality(tree.root_node), source_text=source.decode("utf-8", errors="replace"))
 
     _extract_definitions(tree.root_node, record_path, graph, file_qn, file_id, file_is_test)
 
@@ -166,6 +176,10 @@ def _extract_definitions(
     file_is_test: bool,
 ) -> None:
     """Walk the AST and emit function, method, struct, interface, type, var, const nodes."""
+    # Real type declarations must win over receiver placeholders.
+    for child in node.children:
+        if child.type == "type_declaration":
+            _extract_type_decl(child, path, graph, file_qn, file_id)
     for child in node.children:
         kind = child.type
         if kind == "function_declaration":
@@ -173,7 +187,7 @@ def _extract_definitions(
         elif kind == "method_declaration":
             _extract_method(child, path, graph, file_qn, file_id, file_is_test)
         elif kind == "type_declaration":
-            _extract_type_decl(child, path, graph, file_qn, file_id)
+            continue
         elif kind in ("var_declaration", "const_declaration"):
             _extract_var_or_const_decl(child, path, graph, file_qn, file_id, NodeKind.VARIABLE)
         elif kind == "import_declaration":
@@ -202,13 +216,13 @@ def _extract_function(
     if not name:
         return
 
-    is_test = file_is_test or is_test_name(name)
+    is_test = file_is_test
     props: dict[str, Any] = {"is_test": True} if is_test else {}
 
     qn = f"{file_qn}::{name}"
     fn_id = _add_node(
         graph, NodeKind.FUNCTION, qn, path,
-        node.start_point.row, node.end_point.row, props,
+        node.start_point.row, node.end_point.row, props, source_text=_text(node),
     )
     graph.add_edge(file_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
 
@@ -241,17 +255,23 @@ def _extract_method(
             if child.type == "parameter_declaration":
                 type_field = child.child_by_field_name("type")
                 if type_field is not None:
-                    # Receivers may be pointer types (`*Rect`); strip the `*`.
-                    receiver_type = _text(type_field).lstrip("*")
+                    while type_field.type in ("pointer_type", "generic_type"):
+                        nested = (type_field.child_by_field_name("type")
+                                  if type_field.type == "generic_type" else type_field.named_child(0))
+                        if nested is None:
+                            break
+                        type_field = nested
+                    if type_field.type == "type_identifier":
+                        receiver_type = _text(type_field)
                     break
 
-    is_test = file_is_test or is_test_name(name)
+    is_test = file_is_test
     props: dict[str, Any] = {"is_test": True} if is_test else {}
 
     qn = f"{file_qn}::{receiver_type}::{name}" if receiver_type else f"{file_qn}::{name}"
     method_id = _add_node(
         graph, NodeKind.METHOD, qn, path,
-        node.start_point.row, node.end_point.row, props,
+        node.start_point.row, node.end_point.row, props, source_text=_text(node),
     )
     graph.add_edge(file_id, method_id, Edge.extracted(EdgeKind.DEFINES))
 
@@ -264,7 +284,7 @@ def _extract_method(
     if receiver_type:
         type_qn = f"{file_qn}::{receiver_type}"
         if graph.find_by_qname(type_qn) is None:
-            type_id = _add_node(graph, NodeKind.CLASS, type_qn, path, 0, 0)
+            type_id = _add_node(graph, NodeKind.CLASS, type_qn, None, 0, 0)
             graph.add_edge(file_id, type_id, Edge.extracted(EdgeKind.DEFINES))
 
 
@@ -280,7 +300,7 @@ def _extract_type_decl(
         if spec.type == "type_spec":
             _extract_type_spec(spec, path, graph, file_qn, file_id)
         elif spec.type == "type_alias":
-            name_node = spec.child(0)
+            name_node = spec.child_by_field_name("name")
             if name_node is None:
                 continue
             name = _text(name_node)
@@ -290,6 +310,7 @@ def _extract_type_decl(
             type_id = _add_node(
                 graph, NodeKind.TYPE, qn, path,
                 spec.start_point.row, spec.end_point.row,
+                props={"role": "type_alias"}, source_text=_text(spec),
             )
             graph.add_edge(file_id, type_id, Edge.extracted(EdgeKind.DEFINES))
 
@@ -319,7 +340,7 @@ def _extract_type_spec(
     qn = f"{file_qn}::{name}"
     type_id = _add_node(
         graph, kind, qn, path,
-        node.start_point.row, node.end_point.row,
+        node.start_point.row, node.end_point.row, source_text=_text(node),
     )
     graph.add_edge(file_id, type_id, Edge.extracted(EdgeKind.DEFINES))
 
@@ -351,19 +372,16 @@ def _extract_spec(
     file_id: NodeId,
     kind: NodeKind,
 ) -> None:
-    name_node = spec.child_by_field_name("name")
-    if not name_node:
-        return
-    name = _text(name_node)
-    if not name:
-        return
-
-    qn = f"{file_qn}::{name}"
-    node_id = _add_node(
-        graph, kind, qn, path,
-        spec.start_point.row, spec.end_point.row,
-    )
-    graph.add_edge(file_id, node_id, Edge.extracted(EdgeKind.DEFINES))
+    for name_node in spec.children_by_field_name("name"):
+        name = _text(name_node)
+        if not name or name == "_":
+            continue
+        qn = f"{file_qn}::{name}"
+        node_id = _add_node(
+            graph, kind, qn, path,
+            spec.start_point.row, spec.end_point.row, source_text=_text(spec),
+        )
+        graph.add_edge(file_id, node_id, Edge.extracted(EdgeKind.DEFINES))
 
 
 def _extract_import(
@@ -377,7 +395,7 @@ def _extract_import(
         path_node = spec.child_by_field_name("path")
         if path_node is None:
             continue
-        raw = _text(path_node).strip('"')
+        raw = _text(path_node).strip('"`')
         if not raw:
             continue
 
@@ -401,18 +419,23 @@ def _iter_import_specs(node: ts.Node) -> list[ts.Node]:
 
 def _emit_calls(node: ts.Node, caller_id: NodeId, graph: Graph) -> None:
     """Walk a function/method body and emit call placeholder edges."""
-    if node.type == "call_expression":
-        func_node = node.child_by_field_name("function")
-        if func_node is not None:
-            name = None
-            if func_node.type == "identifier":
-                name = _text(func_node)
-            elif func_node.type == "selector_expression":
-                field = func_node.child_by_field_name("field")
-                if field is not None:
-                    name = _text(field)
-            if name:
-                _emit_call(graph, caller_id, name)
-
-    for child in node.children:
-        _emit_calls(child, caller_id, graph)
+    stack = [node]
+    while stack:
+        node = stack.pop()
+        if node.type == "call_expression":
+            func_node = node.child_by_field_name("function")
+            while func_node is not None and func_node.type == "parenthesized_expression":
+                func_node = func_node.named_child(0)
+            if func_node is not None:
+                name = None
+                receiver = None
+                if func_node.type == "identifier":
+                    name = _text(func_node)
+                elif func_node.type == "selector_expression":
+                    field = func_node.child_by_field_name("field")
+                    if field is not None:
+                        name = _text(field)
+                        receiver = _text(func_node.child_by_field_name("operand"))
+                if name:
+                    _emit_call(graph, caller_id, name, receiver)
+        stack.extend(reversed(node.children))

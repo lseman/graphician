@@ -1,0 +1,20 @@
+name = "requests-module-init"
+url = "https://github.com/psf/requests"
+commit = "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+evaluation_note = "Three source-verified development pairs for Python module initialization, fixed before first evaluation. Static possible calls, not proof of branch execution or whole-graph accuracy."
+
+[[call_checks]]
+caller = "file::src/requests/__init__.py"
+callee = "file::src/requests/__init__.py::check_compatibility"
+note = "Module initialization directly calls check_compatibility in its top-level try suite at line 113."
+
+[[call_checks]]
+caller = "file::src/requests/__init__.py"
+callee = "file::src/requests/__init__.py::_check_cryptography"
+note = "A conditional module-initialization suite directly calls _check_cryptography at line 146."
+
+[[call_checks]]
+caller = "file::src/requests/__init__.py::check_compatibility"
+callee = "file::src/requests/__init__.py::_check_cryptography"
+expected = false
+note = "The cryptography call belongs to module initialization, not the compatibility function body."

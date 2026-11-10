@@ -13,6 +13,9 @@
   let selectedNodeId = null;
   let hoveredNodeId = null;
   let searchResults = [];
+  let searchTimeout = null;
+  let searchController = null;
+  let searchRevision = 0;
   let selectedIndex = -1;
   let currentDepthFilter = 0; // 0 = all
   let reachableSet = null; // Set<string> when depth filter active, else null
@@ -350,14 +353,14 @@
     document.getElementById('toggleHelp').addEventListener('click', showHelp);
     document.getElementById('closeHelp').addEventListener('click', hideHelp);
 
-    let searchTimeout = null;
     searchInput.addEventListener('input', e => {
-      clearTimeout(searchTimeout);
-      searchTimeout = setTimeout(() => performSearch(e.target.value.trim()), 150);
+      cancelSearch();
+      const query = e.target.value.trim();
+      if (query) searchTimeout = setTimeout(() => performSearch(query), 150);
     });
     document.addEventListener('mousedown', e => {
       if (!searchResultsEl.contains(e.target) && e.target !== searchInput) {
-        searchResultsEl.classList.add('hidden');
+        cancelSearch();
       }
     });
 
@@ -428,7 +431,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); searchInput.focus(); }
       if (e.key === 'Escape') {
         if (!selectionBar.classList.contains('hidden')) clearSelection();
-        hideHelp(); searchResultsEl.classList.add('hidden'); searchInput.blur();
+        hideHelp(); cancelSearch(); searchInput.blur();
       }
       if (searchResults.length > 0 && document.activeElement === searchInput) {
         if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex = Math.min(selectedIndex + 1, searchResults.length - 1); updateSearchSelection(); }
@@ -439,15 +442,39 @@
   }
 
   // ── Search ───────────────────────────────────────────────────
+  function cancelSearch() {
+    clearTimeout(searchTimeout);
+    searchTimeout = null;
+    searchRevision += 1;
+    if (searchController) searchController.abort();
+    searchController = null;
+    searchResults = [];
+    selectedIndex = -1;
+    searchResultsEl.classList.add('hidden');
+  }
+
   async function performSearch(query) {
-    if (!query) { searchResultsEl.classList.add('hidden'); searchResults = []; return; }
+    cancelSearch();
+    if (!query) return;
+    const revision = searchRevision;
+    const controller = new AbortController();
+    searchController = controller;
     try {
-      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=10`);
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=10`,
+        { signal: controller.signal });
+      if (!response.ok) throw new Error(`Search returned HTTP ${response.status}`);
       const data = await response.json();
+      if (revision !== searchRevision) return;
       searchResults = data.hits.slice(0, 10);
       selectedIndex = -1;
       renderSearchResults();
-    } catch (error) { console.error('Search failed:', error); }
+    } catch (error) {
+      if (revision === searchRevision && error.name !== 'AbortError') {
+        console.error('Search failed:', error);
+      }
+    } finally {
+      if (revision === searchRevision) searchController = null;
+    }
   }
 
   function renderSearchResults() {
@@ -517,6 +544,7 @@
   }
 
   function clearSelection() {
+    cancelSearch();
     selectedNodeId = null;
     selectionBar.classList.add('hidden');
     rightPanel.classList.add('hidden');

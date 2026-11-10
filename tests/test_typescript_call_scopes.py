@@ -251,3 +251,275 @@ def test_dotted_namespace_intermediate_scopes_only_bind_the_next_namespace(tmp_p
     assert inner.properties["exported_names"] == ["Inner"]
     deepest = graph.node(graph.find_by_qname("file::scope.ts::API::Inner::Deep"))
     assert {"hidden", "run"} <= set(deepest.properties["local_bindings"])
+
+
+def test_method_overload_signatures_upgrade_to_the_executable_definition(tmp_path, extract):
+    graph = parse(tmp_path, extract,
+                  "class Service {\n  save(value: string): string;\n  save(value: number): number;\n"
+                  "  save(value: string | number) { return helper(value); }\n}\n")
+    node = graph.node(graph.find_by_qname("file::scope.ts::Service::save"))
+    assert node.properties["is_declaration"] is False
+    assert node.line_start == 4
+    assert "helper(value)" in node.source_text
+    assert calls(graph, node.qualified_name) == {"call::helper"}
+
+
+def test_ambient_class_method_signatures_are_declarations_without_runtime_calls(tmp_path, extract):
+    graph = parse(tmp_path, extract, "declare class Service { constructor(value: string); static save(): void; }\n")
+    for name in ("constructor", "save"):
+        node = graph.node(graph.find_by_qname("file::scope.ts::Service::" + name))
+        assert node.kind is NodeKind.METHOD
+        assert node.properties["is_declaration"] is True
+        assert calls(graph, node.qualified_name) == set()
+
+
+def test_abstract_class_retains_declarations_and_concrete_method_bodies(tmp_path, extract):
+    graph = parse(tmp_path, extract,
+                  "export abstract class Service<T> {\n"
+                  "  abstract save(value: T): void;\n"
+                  "  run(value: T) { helper(value); }\n}\n")
+    class_id = graph.find_by_qname("file::scope.ts::Service")
+    assert class_id is not None
+    owner = graph.node(class_id)
+    assert owner.kind is NodeKind.CLASS
+    assert owner.properties["is_abstract"] is True
+    declaration = graph.node(graph.find_by_qname("file::scope.ts::Service::save"))
+    assert declaration.kind is NodeKind.METHOD
+    assert declaration.properties["is_declaration"] is True
+    assert declaration.properties["is_abstract"] is True
+    assert calls(graph, declaration.qualified_name) == set()
+    method = graph.node(graph.find_by_qname("file::scope.ts::Service::run"))
+    assert method.properties["is_declaration"] is False
+    assert method.properties["is_abstract"] is False
+    assert calls(graph, method.qualified_name) == {"call::helper"}
+    module = graph.node(graph.find_by_qname("file::scope.ts"))
+    assert "Service" in module.properties["local_bindings"]
+    assert "value" not in module.properties["local_bindings"]
+    assert calls(graph, "file::scope.ts") == set()
+
+
+def test_abstract_class_inside_namespace_keeps_its_lexical_owner(tmp_path, extract):
+    graph = parse(tmp_path, extract, "namespace API { export abstract class Service { abstract save(): void; } }\n")
+    owner = graph.node(graph.find_by_qname("file::scope.ts::API::Service"))
+    assert owner.kind is NodeKind.CLASS
+    assert owner.properties["is_abstract"] is True
+    assert graph.find_by_qname("file::scope.ts::API::Service::save") is not None
+    namespace = graph.node(graph.find_by_qname("file::scope.ts::API"))
+    assert namespace.properties["local_bindings"] == ["Service"]
+
+
+def test_typescript_heritage_erases_generic_arguments_and_preserves_qualified_names(tmp_path, extract):
+    graph = parse(tmp_path, extract,
+                  "abstract class Service<T> extends API.Base<T> implements API.Contract<T>, Other {}\n"
+                  "interface Contract<T> extends API.Parent<T>, Other {}\n")
+    for owner, expected in [
+        ("Service", {(EdgeKind.INHERITS, "type::API.Base"),
+                     (EdgeKind.IMPLEMENTS, "type::API.Contract"), (EdgeKind.IMPLEMENTS, "type::Other")}),
+        ("Contract", {(EdgeKind.INHERITS, "type::API.Parent"), (EdgeKind.INHERITS, "type::Other")}),
+    ]:
+        owner_id = graph.find_by_qname("file::scope.ts::" + owner)
+        assert owner_id is not None
+        edges = {(edge.kind, graph.node(target).qualified_name) for target, edge in graph.out_neighbors(owner_id)
+                 if edge.kind in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}}
+        assert edges == expected
+        assert all(target != owner_id for target, edge in graph.out_neighbors(owner_id)
+                   if edge.kind in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS})
+
+
+def test_computed_class_base_does_not_invent_a_static_type_reference(tmp_path, extract):
+    graph = parse(tmp_path, extract, "class Service extends makeBase() {}\n")
+    owner = graph.find_by_qname("file::scope.ts::Service")
+    assert not any(edge.kind is EdgeKind.INHERITS for _, edge in graph.out_neighbors(owner))
+
+
+def test_typescript_supertype_resolution_uses_import_aliases(tmp_path, extract):
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    for filename, source in [
+        ("base.ts", "export class Base {}\nexport interface Contract {}\n"),
+        ("other.ts", "export class Base {}\nexport interface Contract {}\n"),
+        ("main.ts", "import {Base as Root, Contract as Shape} from './base';\nclass Child extends Root implements Shape {}\n"),
+    ]:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {(edge.kind, graph.node(target).qualified_name) for target, edge in graph.out_neighbors(owner)
+               if edge.kind in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}}
+    assert targets == {(EdgeKind.INHERITS, "file::base.ts::Base"),
+                       (EdgeKind.IMPLEMENTS, "file::base.ts::Contract")}
+
+
+def test_typescript_heritage_does_not_guess_unimported_global_type(tmp_path, extract):
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    for filename, source in [("other.ts", "export class Base {}"), ("main.ts", "class Child extends Base {}")]:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(owner)
+               if edge.kind is EdgeKind.INHERITS}
+    assert targets == {"type::Base"}
+
+
+@pytest.mark.parametrize("statement,base", [
+    ("import type {Contract as Shape} from './base';", "Shape"),
+    ("import {type Contract as Shape} from './base';", "Shape"),
+    ("import type * as Types from './base';", "Types.Contract"),
+])
+@pytest.mark.parametrize("declaration", ["class Child implements BASE {}", "interface Child extends BASE {}"])
+@pytest.mark.parametrize("contract", ["export interface Contract {}", "export type Contract = {value: string};"])
+def test_type_only_imports_resolve_only_type_heritage(tmp_path, extract, statement, base, declaration, contract):
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    for filename, source in [
+        ("base.ts", contract),
+        ("other.ts", "export interface Contract {}"),
+        ("main.ts", statement + "\n" + declaration.replace("BASE", base)),
+    ]:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    imports = [edge for _, _, _, edge in graph.edges() if edge.kind is EdgeKind.IMPORTS]
+    assert len(imports) == 1
+    assert imports[0].properties["imported_symbols"] == {}
+    assert isinstance(imports[0].properties["type_imported_symbols"], dict)
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(owner)
+               if edge.kind in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}}
+    assert targets == {"file::base.ts::Contract"}
+
+
+def test_class_extends_does_not_use_a_type_only_import(tmp_path, extract):
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    for filename, source in [("base.ts", "export class Base {}"),
+                             ("main.ts", "import type {Base as Root} from './base'; class Child extends Root {}")]:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(owner)
+               if edge.kind is EdgeKind.INHERITS}
+    assert targets == {"type::Root"}
+
+
+@pytest.mark.parametrize("barrel,public", [
+    ("export type {Contract as Shape} from './base';", "Shape"),
+    ("export {type Contract as Shape} from './base';", "Shape"),
+    ("export type * from './base';", "Contract"),
+    ("export type * as Types from './base';", "Types.Contract"),
+    ("import type {Contract} from './base'; export type {Contract as Shape};", "Shape"),
+    ("interface Contract {} export type {Contract as Shape};", "Shape"),
+])
+def test_type_only_barrels_forward_heritage_without_runtime_exports(tmp_path, extract, barrel, public):
+    from graphician.extraction.call_resolution import _resolve_call_placeholders_python
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    imported, _, member = public.partition(".")
+    main = (f"import type {{{imported}}} from './barrel';\nclass Child implements {public} {{}}\n"
+            f"import {{{imported} as Runtime}} from './barrel'; function run() {{ Runtime{'.' + member if member else ''}(); }}")
+    for filename, source in [("base.ts", "export interface Contract {}"), ("barrel.ts", barrel), ("main.ts", main)]:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(owner)
+               if edge.kind is EdgeKind.IMPLEMENTS}
+    expected_file = "barrel.ts" if barrel.startswith("interface") else "base.ts"
+    assert targets == {"file::" + expected_file + "::Contract"}
+    _resolve_call_placeholders_python(graph)
+    assert calls(graph, "file::main.ts::run") == {"call::" + (member or "Runtime")}
+
+
+@pytest.mark.parametrize("conflicting", [False, True])
+def test_type_only_wildcard_cycles_preserve_ambiguity(tmp_path, extract, conflicting):
+    from graphician.extraction.type_resolution import resolve_type_placeholders
+    graph = Graph()
+    sources = [("base.ts", "export interface Contract {}"),
+               ("other.ts", "export interface Contract {}"),
+               ("a.ts", "export type * from './b'; export type * from './base';"),
+               ("b.ts", "export type * from './a';" + ("export type * from './other';" if conflicting else "")),
+               ("main.ts", "import type {Contract} from './a'; class Child implements Contract {}")]
+    for filename, source in sources:
+        path = tmp_path / filename
+        path.write_text(source)
+        extract(path, graph, file_qn="file::" + filename, source_path=Path(filename))
+    resolve_type_placeholders(graph)
+    owner = graph.find_by_qname("file::main.ts::Child")
+    targets = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(owner)
+               if edge.kind is EdgeKind.IMPLEMENTS}
+    assert targets == ({"type::Contract"} if conflicting else {"file::base.ts::Contract"})
+
+
+@pytest.mark.parametrize("declaration,suffix,expected", [
+    ("export class Service { save() { helper(); } }", "Service", "class Service { save() { helper(); } }"),
+    ("export class Service { save() { helper(); } }", "Service::save", "save() { helper(); }"),
+    ("export function build() { helper(); }", "build", "function build() { helper(); }"),
+    ("export interface Options { value: string; }", "Options", "interface Options { value: string; }"),
+    ("export type Options = {value: string};", "Options", "type Options = {value: string};"),
+    ("export enum Mode { First, Second }", "Mode", "enum Mode { First, Second }"),
+])
+def test_symbol_source_excludes_other_statements_on_the_same_line(tmp_path, extract, declaration, suffix, expected):
+    graph = parse(tmp_path, extract, "before(); " + declaration + " after();\n")
+    node = graph.node(graph.find_by_qname("file::scope.ts::" + suffix))
+    assert node.source_text == expected
+
+
+def test_exact_source_span_keeps_utf8_safe_cap(tmp_path, extract):
+    declaration = 'function build() { const label = "' + "é" * 6000 + '"; }'
+    graph = parse(tmp_path, extract, "before(); " + declaration + " after();\n")
+    node = graph.node(graph.find_by_qname("file::scope.ts::build"))
+    assert node.source_text == declaration.encode()[:10_000].decode(errors="ignore")
+
+
+def test_exact_source_span_preserves_crlf_line_endings(tmp_path, extract):
+    declaration = "class Service {\r\n  save() {\r\n    helper();\r\n  }\r\n}"
+    graph = parse(tmp_path, extract, "before(); " + declaration + " after();\r\n")
+    owner = graph.node(graph.find_by_qname("file::scope.ts::Service"))
+    assert owner.source_text == declaration
+    method = graph.node(graph.find_by_qname("file::scope.ts::Service::save"))
+    assert method.source_text == "save() {\r\n    helper();\r\n  }"
+
+
+def test_synthetic_base_type_does_not_claim_the_importing_source_file(tmp_path, extract):
+    graph = parse(tmp_path, extract, "class Service extends ExternalBase {}")
+    placeholder = graph.node(graph.find_by_qname("type::ExternalBase"))
+    assert placeholder.source_uri in (None, ".")
+    assert placeholder.source_text in (None, "")
+
+
+@pytest.mark.parametrize("body,suffix,expected", [
+    ("const task = () => this.save();", "task", "file::scope.ts::Service::save"),
+    ("const outer = () => { const task = () => this.save(); };", "outer::task", "file::scope.ts::Service::save"),
+    ("function outer() { const task = () => this.save(); }", "outer::task", "call::save"),
+])
+def test_arrow_this_follows_lexical_method_scope_and_regular_function_boundaries(tmp_path, extract, body, suffix, expected):
+    from graphician.extraction.call_resolution import _resolve_call_placeholders_python
+    graph = parse(tmp_path, extract, "class Service { save() {} run() { " + body + " } }\nclass Other { save() {} }")
+    _resolve_call_placeholders_python(graph)
+    assert calls(graph, "file::scope.ts::Service::run::" + suffix) == {expected}
+
+
+@pytest.mark.parametrize("physical,logical", [("View.tsx", "View.tsx"), ("staged.tmp", "View.tsx"), ("View.jsx", "View.jsx")])
+def test_tsx_grammar_preserves_component_and_deferred_attribute_callback(tmp_path, extract, physical, logical):
+    source = ('export const View = () => <section title="café">'
+              '<Button onClick={() => perform()}>{label()}</Button></section>;\n')
+    path = tmp_path / physical
+    path.write_bytes(source.encode())
+    graph = Graph()
+    root = "file::" + logical
+    extract(path, graph, file_qn=root, source_path=Path(logical))
+    assert graph.find_by_qname(root + "::View") is not None
+    assert calls(graph, root + "::View") == {"call::label"}
+    callbacks = [node for _, node in graph.nodes() if node.qualified_name.startswith(root + "::View::callback_")]
+    assert len(callbacks) == 1
+    assert callbacks[0].source_text == "() => perform()"
+    assert calls(graph, callbacks[0].qualified_name) == {"call::perform"}
+    assert calls(graph, root) == set()

@@ -547,10 +547,73 @@ TOOL_DEFS = [
         {
             "type": "object",
             "properties": {
+                "direction": {"type": "string", "enum": ["out", "in", "both"], "default": "both",
+                              "description": "Graph-edge direction followed during node discovery"},
+                "edge_kinds": {"type": "array", "items": {"type": "string"},
+                               "description": "Restrict traversed and returned edge kinds; empty means no edges"},
+                "include_source": {"type": "boolean", "default": False,
+                                   "description": "Include stored source snippets within the record token budget"},
+                "source_char_limit": {"type": "integer", "minimum": 0, "maximum": 10000,
+                                      "default": 2000, "description": "Maximum characters per stored snippet"},
+                "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 4000},
                 "target": {"type": "string", "description": "Symbol, file, or concept to resolve"},
                 "mode": {"type": "string", "enum": ["review", "debug", "implement"], "default": "review"},
                 "detail_level": {"type": "string", "enum": ["minimal", "standard", "full"], "default": "minimal"},
                 "max_hops": {"type": "integer", "minimum": 1, "maximum": 5, "default": 2},
+            },
+            "required": ["target"],
+        },
+    ),
+
+    _tool(
+        "data_flow_slice",
+        "Trace entity-level may-flow dependencies within one function owner. "
+        "Accepts an exact flow-node target, or an owner function target with variable. This is not statement-level "
+        "program slicing and does not model definition versions or control dependencies.",
+        {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string"},
+                "variable": {"type": "string", "description": "Owner-local variable name; use return_value for the return entity"},
+                "variable_kind": {"type": "string", "enum": ["auto", "parameter", "local", "return"],
+                                  "default": "auto", "description": "Disambiguate parameter and local entities with the same name"},
+                "include_evidence": {"type": "boolean", "default": False,
+                                     "description": "Include stored first-site source evidence within the record budget"},
+                "direction": {"type": "string", "enum": ["backward", "forward", "both"],
+                              "default": "backward"},
+                "max_hops": {"type": "integer", "minimum": 0, "maximum": 8, "default": 2},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50},
+                "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 4000},
+            },
+            "required": ["target"],
+        },
+    ),
+
+    _tool(
+        "statement_slice",
+        "Experimental forward/backward definition-site slice of explicit returns or a selected statement line in a stored Python "
+        "function snippet. Distinguishes overwritten assignments and structured branch/loop paths. "
+        "Rejects unsupported constructs by default; no heap, call-effect, or control-dependency analysis.",
+        {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string", "description": "Python function/method target"},
+                "criterion_line": {"type": "integer", "minimum": 1,
+                                   "description": "Optional snippet-relative start line of a modeled site; excludes criterion_parameter"},
+                "criterion_parameter": {"type": "string", "minLength": 1,
+                                        "description": "Optional function parameter name; excludes criterion_line"},
+                "criterion_column": {"type": "integer", "minimum": 0,
+                                     "description": "Optional exact site start column in original snippet UTF-8 bytes; requires criterion_line"},
+                "direction": {"type": "string", "enum": ["backward", "forward"], "default": "backward",
+                              "description": "Forward follows consumers and requires criterion_line or criterion_parameter"},
+                "allow_partial": {"type": "boolean", "default": False},
+                "include_source": {"type": "boolean", "default": True},
+                "source_char_limit": {"type": "integer", "minimum": 0, "maximum": 2000, "default": 2000},
+                "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 4000},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50},
+                "max_edges": {"type": "integer", "minimum": 0, "maximum": 2000, "default": 200},
+                "max_analysis_nodes": {"type": "integer", "minimum": 1, "maximum": 5000, "default": 2000},
+                "max_analysis_steps": {"type": "integer", "minimum": 1, "maximum": 100000, "default": 20000},
             },
             "required": ["target"],
         },

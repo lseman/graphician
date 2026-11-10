@@ -26,7 +26,7 @@ from graphician.core.id import NodeId
 from graphician.core.node import NodeKind
 
 # Import shared utilities from base.py
-from .base import _add_node, _children, _text
+from .base import _add_node, _children, _parse_quality, _text
 
 
 def _emit_calls(
@@ -39,6 +39,13 @@ def _emit_calls(
     stack = _children(node)
     while stack:
         child = stack.pop()
+        if child.type == "lambda_expression":
+            captures = child.child_by_field_name("captures")
+            if captures is not None:
+                stack.append(captures)
+            continue
+        if child.type in {"class_specifier", "struct_specifier", "function_definition"}:
+            continue
         if child.type == "call_expression" or child.type == "new_expression":
             _emit_call_expr(child, source, graph, caller_id)
         stack.extend(_children(child))
@@ -57,25 +64,38 @@ def _emit_call_expr(
     if func_node is None:
         return
 
+    qualifiers: list[str] = []
+    while func_node is not None:
+        if func_node.type == "parenthesized_expression":
+            func_node = func_node.named_child(0)
+        elif func_node.type in {"template_function", "template_method"}:
+            func_node = func_node.child_by_field_name("name")
+        elif func_node.type == "qualified_identifier":
+            scope_node = func_node.child_by_field_name("scope")
+            if scope_node is not None:
+                qualifiers.append(_text(scope_node))
+            func_node = func_node.child_by_field_name("name")
+        else:
+            break
+    if func_node is None:
+        return
     name = None
-    receiver = None
-    if func_node.type == "identifier":
+    receiver = "::".join(qualifiers) or None
+    if func_node.type in {"identifier", "field_identifier"}:
         name = _text(func_node)
     elif func_node.type == "field_expression":
         field = func_node.child_by_field_name("field")
-        if field:
+        while field is not None and field.type in {"template_method", "template_function"}:
+            field = field.child_by_field_name("name")
+        if field is not None:
             name = _text(field)
-        arg = func_node.child_by_field_name("argument")
-        if arg:
-            receiver = _text(arg)
-    elif func_node.type == "qualified_identifier":
-        # namespace::name — take the last segment
-        parts = _text(func_node).split("::")
-        name = parts[-1] if parts else None
+        argument = func_node.child_by_field_name("argument")
+        if argument is not None:
+            receiver = _text(argument)
 
-    if name and not name.startswith("_"):
+    if name:
         callee_qn = f"call::{name}"
-        callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
+        callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, None, 0, 0)
         edge = Edge.ambiguous(EdgeKind.CALLS)
         if receiver:
             edge = edge.with_property("call_receiver", receiver)
@@ -97,12 +117,16 @@ def extract_file(
 
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source)
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, raw.count(b"\n"), source, props=_parse_quality(root))
 
-    # Emit includes at top level
-    for child in _children(root):
+    # Includes remain file dependencies even inside conditional blocks.
+    pending = [root]
+    while pending:
+        child = pending.pop()
         if child.type in {"include", "preproc_include"}:
             _handle_include(child, source, graph, file_id)
+        else:
+            pending.extend(_children(child))
 
     # Walk top-level definitions
     _walk_body(root, source, graph, file_qn, record_path, file_id, [])
@@ -119,8 +143,9 @@ def _walk_body(
 ) -> None:
     """Walk a body and emit definitions."""
     for child in _children(node):
-        if child.type in {"include", "preproc_include"}:
-            _handle_include(child, source, graph, parent_id)
+        if child.type in {"preproc_if", "preproc_ifdef", "preproc_elif", "preproc_else",
+                          "template_declaration", "field_declaration"}:
+            _walk_body(child, source, graph, file_qn, path, parent_id, scope)
         elif child.type == "namespace_definition":
             _handle_namespace(child, source, graph, file_qn, path, parent_id, scope)
         elif child.type == "class_specifier":
@@ -128,7 +153,9 @@ def _walk_body(
         elif child.type == "struct_specifier":
             _handle_struct(child, source, graph, file_qn, path, parent_id, scope)
         elif child.type == "function_definition":
-            _handle_function(child, source, graph, file_qn, path, parent_id, scope, False)
+            owner = graph.node(parent_id)
+            _handle_function(child, source, graph, file_qn, path, parent_id, scope,
+                             owner is not None and owner.kind is NodeKind.CLASS)
         elif child.type == "declaration":
             _handle_declaration(child, source, graph, file_qn, path, parent_id, scope)
 
@@ -139,7 +166,7 @@ def _handle_include(node: ts.Node, source: str, graph: Graph, file_id: NodeId) -
         if child.type in {"string_literal", "system_lib_string"}:
             include_path = _text(child).strip('"<>')
             mod_qn = f"include::{include_path}"
-            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0)
+            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, None, 0, 0)
             graph.add_edge(file_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
 
 
@@ -159,7 +186,7 @@ def _handle_namespace(
 
     child_scope = [*scope, name]
     qn = f"{file_qn}::{'::'.join(child_scope)}"
-    mod_qn = f"module::{qn}"
+    mod_qn = qn
 
     mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, path,
                        node.start_point.row, node.end_point.row,
@@ -269,11 +296,7 @@ def _walk_class_body(
     scope: list[str],
 ) -> None:
     """Walk a class body and emit methods and fields."""
-    for child in _children(node):
-        if child.type == "function_definition":
-            _handle_function(child, source, graph, file_qn, path, parent_id, scope, True)
-        elif child.type == "declaration":
-            _handle_declaration(child, source, graph, file_qn, path, parent_id, scope)
+    _walk_body(node, source, graph, file_qn, path, parent_id, scope)
 
 
 def _handle_function(
@@ -287,19 +310,18 @@ def _handle_function(
     is_method: bool,
 ) -> None:
     """Handle a function definition."""
-    name_node = None
-    for child in _children(node):
-        if child.type in ("declarator", "function_declarator"):
-            for c in _children(child):
-                if c.type in ("identifier", "field_identifier"):
-                    name_node = c
-                    break
-            if name_node:
-                break
-        elif child.type == "field_identifier":
-            name_node = child
+    name_node = node.child_by_field_name("declarator")
+    while name_node is not None and name_node.type in {
+        "function_declarator", "pointer_declarator", "reference_declarator",
+        "parenthesized_declarator", "attributed_declarator",
+    }:
+        nested = name_node.child_by_field_name("declarator")
+        if nested is None and name_node.type in {"reference_declarator", "parenthesized_declarator"}:
+            nested = name_node.named_child(0)
+        if nested is None:
             break
-    if not name_node:
+        name_node = nested
+    if name_node is None:
         return
 
     name = _text(name_node)

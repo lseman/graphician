@@ -7,7 +7,7 @@ use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
-use crate::{is_test_file_path, is_test_name, should_suppress_call_placeholder};
+use crate::{is_test_file_path, is_test_name};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -28,7 +28,7 @@ pub fn extract_rust_file(
         })?;
     let source_str = String::from_utf8_lossy(source).into_owned();
     let tree = parser
-        .parse(&source_str, None)
+        .parse(source, None)
         .ok_or_else(|| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("parse failed"))?;
     let root = tree.root_node();
 
@@ -55,7 +55,7 @@ pub fn extract_rust_file(
     };
 
     // File node
-    let lines = source_str.lines().count();
+    let lines = source.split(|&byte| byte == b'\n').count();
     result.nodes.push(ExtractedNode {
         kind: "file".to_string(),
         qualified_name: file_qn_full.clone(),
@@ -64,7 +64,8 @@ pub fn extract_rust_file(
         line_start: 0,
         line_end: lines,
         source_text: Some(source_str.clone()),
-        properties: vec![("dialect".to_string(), "rust".to_string())],
+        properties: std::iter::once(("dialect".to_string(), "rust".to_string()))
+            .chain(crate::parse_quality_properties(root)).collect(),
     });
 
     // Primary extraction query
@@ -73,6 +74,7 @@ pub fn extract_rust_file(
         r#"
         [
             (function_item) @function
+            (function_signature_item) @signature
             (trait_item) @trait
             (struct_item) @struct
             (enum_item) @enum
@@ -96,10 +98,10 @@ pub fn extract_rust_file(
             let node = cap.node;
             let start = (node.start_position().row + 1) as usize;
             let end = (node.end_position().row + 1) as usize;
-            let src_text = super::truncated_source_text(&source_str, start, end);
+            let src_text = super::javascript::scope_source(node, source.as_ref());
 
             match cn {
-                "function" => {
+                "function" | "signature" => {
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
@@ -125,6 +127,12 @@ pub fn extract_rust_file(
 
                     let is_test = file_is_test || is_test_name(&name);
                     let mut props = vec![("dialect".to_string(), "rust".to_string())];
+                    if cn == "signature" {
+                        props.push(("is_declaration".to_string(), "true".to_string()));
+                        if kind == "method" {
+                            props.push(("is_abstract".to_string(), "true".to_string()));
+                        }
+                    }
                     if is_test {
                         props.push(("is_test".to_string(), "true".to_string()));
                     }
@@ -218,10 +226,14 @@ pub fn extract_rust_file(
                         continue;
                     };
                     let name = text(&name_node, source.as_ref());
-                    if name.is_empty() {
+                    if name.is_empty() || name == "_" {
                         continue;
                     }
-                    let qn = format!("{}::{}", file_qn_full, name);
+                    let scope = rust_scope(&node, source.as_ref());
+                    let qn = std::iter::once(file_qn_full.as_str())
+                        .chain(scope.iter().map(String::as_str))
+                        .chain(std::iter::once(name.as_str()))
+                        .collect::<Vec<_>>().join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "constant".to_string(),
                         qualified_name: qn.clone(),
@@ -230,7 +242,8 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string())],
+                        properties: vec![("dialect".to_string(), "rust".to_string()),
+                            ("role".to_string(), if cn == "const" { "constant" } else { "static" }.to_string())],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -246,10 +259,14 @@ pub fn extract_rust_file(
                         continue;
                     };
                     let name = text(&name_node, source.as_ref());
-                    if name.is_empty() {
+                    if name.is_empty() || name == "_" {
                         continue;
                     }
-                    let qn = format!("{}::{}", file_qn_full, name);
+                    let scope = rust_scope(&node, source.as_ref());
+                    let qn = std::iter::once(file_qn_full.as_str())
+                        .chain(scope.iter().map(String::as_str))
+                        .chain(std::iter::once(name.as_str()))
+                        .collect::<Vec<_>>().join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "variable".to_string(),
                         qualified_name: qn.clone(),
@@ -258,7 +275,8 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string())],
+                        properties: vec![("dialect".to_string(), "rust".to_string()),
+                            ("role".to_string(), if cn == "const" { "constant" } else { "static" }.to_string())],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -277,7 +295,11 @@ pub fn extract_rust_file(
                     if name.is_empty() {
                         continue;
                     }
-                    let qn = format!("{}::{}", file_qn_full, name);
+                    let scope = rust_scope(&node, source.as_ref());
+                    let qn = std::iter::once(file_qn_full.as_str())
+                        .chain(scope.iter().map(String::as_str))
+                        .chain(std::iter::once(name.as_str()))
+                        .collect::<Vec<_>>().join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "type".to_string(),
                         qualified_name: qn.clone(),
@@ -286,7 +308,8 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string())],
+                        properties: vec![("dialect".to_string(), "rust".to_string()),
+                            ("role".to_string(), "type_alias".to_string())],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -470,7 +493,11 @@ fn extract_macros(
                         if !name.is_empty() {
                             let start = (cap.node.start_position().row + 1) as usize;
                             let end = (cap.node.end_position().row + 1) as usize;
-                            let qn = format!("{}::{}", file_qn, name);
+                            let scope = rust_scope(&cap.node, source);
+                            let qn = std::iter::once(file_qn)
+                                .chain(scope.iter().map(String::as_str))
+                                .chain(["macro", name.as_str()])
+                                .collect::<Vec<_>>().join("::");
                             result.nodes.push(ExtractedNode {
                                 kind: "macro".to_string(),
                                 qualified_name: qn.clone(),
@@ -478,12 +505,9 @@ fn extract_macros(
                                 source_uri: Some(file_path.to_string()),
                                 line_start: start,
                                 line_end: end,
-                                source_text: super::truncated_source_text(
-                                    &String::from_utf8_lossy(source),
-                                    start,
-                                    end,
-                                ),
-                                properties: vec![("dialect".to_string(), "rust".to_string())],
+                                source_text: super::javascript::scope_source(cap.node, source),
+                                properties: vec![("dialect".to_string(), "rust".to_string()),
+                                    ("role".to_string(), "macro".to_string())],
                             });
                             result.edges.push(ExtractedEdge {
                                 src_qn: file_qn.to_string(),
@@ -508,47 +532,59 @@ fn emit_imports_rust(
     source: &[u8],
     result: &mut ExtractionResult,
 ) {
-    // Query for use statements with various patterns
-    let use_query = Query::new(
-        &tree_sitter_rust::LANGUAGE.into(),
-        r#"(use_declaration path: (scoped_identifier path: (ident)* @path name: (ident) @name))"#,
-    )
-    .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("invalid query: {}", e)))
-    .ok();
-
-    if let Some(use_query) = use_query {
-        let mut cursor = QueryCursor::new();
-        let mut matches = cursor.matches(&use_query, *root, source);
-        while let Some(m) = matches.next() {
-            for cap in m.captures {
-                let cn = use_query.capture_names()[cap.index as usize];
-                if matches!(cn, "path" | "name") {
-                    let path_text = text(&cap.node, source);
-                    if !path_text.is_empty() && !path_text.starts_with('"') {
-                        let mod_qn = format!("module::{}", path_text);
-                        if !result.nodes.iter().any(|n| n.qualified_name == mod_qn) {
-                            result.nodes.push(ExtractedNode {
-                                kind: "module".to_string(),
-                                qualified_name: mod_qn.clone(),
-                                name: path_text.to_string(),
-                                source_uri: None,
-                                line_start: 0,
-                                line_end: 0,
-                                source_text: None,
-                                properties: vec![("dialect".to_string(), "rust".to_string())],
-                            });
-                            result.edges.push(ExtractedEdge {
-                                src_qn: file_qn.to_string(),
-                                dst_qn: mod_qn,
-                                kind: "imports".to_string(),
-                                conf_class: "extracted".to_string(),
-                                confidence: 1.0,
-                                properties: vec![],
-                            });
-                        }
+    let mut stack = vec![*root];
+    while let Some(node) = stack.pop() {
+        if node.kind() != "use_declaration" {
+            stack.extend(node.named_children(&mut node.walk()));
+            continue;
+        }
+        let Some(argument) = node.child_by_field_name("argument") else { continue; };
+        let mut paths = vec![(argument, String::new())];
+        while let Some((item, prefix)) = paths.pop() {
+            let join = |part: &str| {
+                if prefix.is_empty() { part.to_string() }
+                else if part.is_empty() || part == "self" { prefix.clone() }
+                else { format!("{}::{}", prefix, part) }
+            };
+            match item.kind() {
+                "scoped_use_list" => {
+                    let base = item.child_by_field_name("path")
+                        .map(|path| join(&text(&path, source))).unwrap_or(prefix);
+                    if let Some(list) = item.child_by_field_name("list") {
+                        paths.push((list, base));
                     }
+                    continue;
                 }
+                "use_list" => {
+                    paths.extend(item.named_children(&mut item.walk())
+                        .map(|child| (child, prefix.clone())));
+                    continue;
+                }
+                "use_as_clause" => {
+                    if let Some(path) = item.child_by_field_name("path") {
+                        paths.push((path, prefix));
+                    }
+                    continue;
+                }
+                "line_comment" | "block_comment" => continue,
+                _ => {}
             }
+            let path_text = join(text(&item, source).trim());
+            if path_text.is_empty() { continue; }
+            let module_qn = format!("module::{}", path_text);
+            if !result.nodes.iter().any(|node| node.qualified_name == module_qn) {
+                result.nodes.push(ExtractedNode {
+                    kind: "module".to_string(), qualified_name: module_qn.clone(),
+                    name: path_text, source_uri: None, line_start: 0, line_end: 0,
+                    source_text: None,
+                    properties: vec![("dialect".to_string(), "rust".to_string())],
+                });
+            }
+            result.edges.push(ExtractedEdge {
+                src_qn: file_qn.to_string(), dst_qn: module_qn,
+                kind: "imports".to_string(), conf_class: "extracted".to_string(),
+                confidence: 1.0, properties: vec![],
+            });
         }
     }
 }
@@ -557,7 +593,7 @@ fn has_method_parent(node: &tree_sitter::Node) -> bool {
     // Check grandparent because impl_item -> declaration_list -> function_item
     if let Some(parent) = node.parent() {
         if let Some(grandparent) = parent.parent() {
-            if matches!(grandparent.kind(), "impl_item") {
+            if matches!(grandparent.kind(), "impl_item" | "trait_item") {
                 return true;
             }
         }
@@ -570,7 +606,7 @@ fn rust_scope(node: &tree_sitter::Node, source: &[u8]) -> Vec<String> {
     let mut current = node.parent();
     while let Some(parent) = current {
         match parent.kind() {
-            "mod_item" => {
+            "mod_item" | "function_item" => {
                 let name_node = parent.child_by_field_name("name");
                 if let Some(name_node) = name_node {
                     scope.push(text(&name_node, source));
@@ -584,7 +620,11 @@ fn rust_scope(node: &tree_sitter::Node, source: &[u8]) -> Vec<String> {
                 let type_node = parent
                     .child_by_field_name("subject")
                     .or_else(|| parent.child_by_field_name("type"));
-                if let Some(type_node) = type_node {
+                if let Some(mut type_node) = type_node {
+                    while type_node.kind() == "generic_type" {
+                        let Some(base) = type_node.child_by_field_name("type") else { break; };
+                        type_node = base;
+                    }
                     let type_name = text(&type_node, source);
                     if !type_name.is_empty() {
                         scope.push(type_name.to_string());
@@ -614,14 +654,30 @@ fn emit_calls(
 ) {
     let mut stack: Vec<tree_sitter::Node> = children(node);
     while let Some(child) = stack.pop() {
+        if matches!(child.kind(), "function_item" | "closure_expression") {
+            continue;
+        }
         if child.kind() == "call_expression" {
-            let func_node = child.child_by_field_name("function");
+            let mut func_node = child.child_by_field_name("function");
+            while let Some(func) = func_node {
+                func_node = match func.kind() {
+                    "generic_function" => func.child_by_field_name("function"),
+                    "parenthesized_expression" => func.named_child(0),
+                    _ => break,
+                };
+            }
             if let Some(func) = func_node {
                 let mut name = None;
                 let mut receiver = None;
                 match func.kind() {
                     "identifier" => {
                         name = Some(text(&func, source));
+                    }
+                    "field_expression" => {
+                        if let Some(field) = func.child_by_field_name("field") {
+                            name = Some(text(&field, source));
+                            receiver = func.named_child(0).map(|object| text(&object, source));
+                        }
                     }
                     "scoped_identifier" => {
                         if let Some(name_node) = func.child_by_field_name("name") {
@@ -634,11 +690,12 @@ fn emit_calls(
                     _ => {}
                 }
                 if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
+                    if !n.is_empty() {
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
                             receiver,
+                            shadowed_bindings: Vec::new(),
                         });
                     }
                 }
@@ -695,11 +752,12 @@ fn emit_macro_calls(
                 ) {
                     continue;
                 }
-                if !name.starts_with('_') && !should_suppress_call_placeholder(&name) {
+                if !name.is_empty() {
                     result.calls.push(CallPlaceholder {
                         caller_qn: caller_qn.to_string(),
                         callee_qn: format!("call::{}", name),
                         receiver: None,
+                        shadowed_bindings: Vec::new(),
                     });
                 }
             }
@@ -710,8 +768,7 @@ fn emit_macro_calls(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::should_suppress;
+    use crate::{should_suppress, should_suppress_call_placeholder};
 
     #[test]
     fn should_suppress_python_builtins() {

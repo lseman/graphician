@@ -358,12 +358,12 @@ def test_native_data_flow_matches_python_fallback() -> None:
 
 def test_library_stub_resolution_creates_typed_node() -> None:
     graph = Graph()
-    caller = graph.add_node(Node.new(NodeKind.FUNCTION, "app::caller"))
+    caller = graph.add_node(Node.new(NodeKind.FUNCTION, "app::caller").with_source("app.py", 1, 2))
     placeholder = graph.add_node(Node.new(NodeKind.FUNCTION, "call::append"))
     graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
 
     assert resolve_library_stubs(graph) == 1
-    stub_id = graph.find_by_qname("stub::list")
+    stub_id = graph.find_by_qname("stub::python::list")
     assert stub_id is not None
     stub = graph.node(stub_id)
     assert stub is not None

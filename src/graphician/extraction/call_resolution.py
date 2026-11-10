@@ -192,6 +192,7 @@ def _build_by_name(graph: Graph) -> dict[str, list[NodeId]]:
             node.kind in (NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS, NodeKind.TYPE)
             and not node.qualified_name.startswith(("call::", "stub::", "type::"))
             and not node.properties.get("_stub")
+            and node.properties.get("role") != "macro"
         ):
             by_name.setdefault(node.name, []).append(nid)
             for exported in node.properties.get("exported_names", []):
@@ -204,7 +205,7 @@ def _build_caller_impl_context(graph: Graph) -> dict[NodeId, str]:
     """Map caller NodeId → impl type string for method resolution."""
     context: dict[NodeId, str] = {}
     for nid, node in graph.nodes():
-        if node.kind != NodeKind.METHOD:
+        if node.kind != NodeKind.METHOD or node.properties.get("lexical_this") is True:
             continue
         qn = node.qualified_name
         parts = qn.split("::")
@@ -216,6 +217,23 @@ def _build_caller_impl_context(graph: Graph) -> dict[NodeId, str]:
         # impossible to disambiguate when several classes defined ``foo``.
         if len(parts) >= 2 and parts[-2]:
             context[nid] = parts[-2]
+    for nid, node in graph.nodes():
+        if node.properties.get("lexical_this") is not True:
+            continue
+        scope = node.qualified_name.rsplit("::", 1)[0]
+        while scope:
+            owner_id = graph.find_by_qname(scope)
+            owner = graph.node(owner_id) if owner_id is not None else None
+            if owner is not None and owner.properties.get("lexical_this") is not True:
+                if owner.kind is NodeKind.METHOD and owner_id in context:
+                    context[nid] = context[owner_id]
+                    break
+                if owner.kind is NodeKind.CLASS:
+                    context[nid] = owner.name
+                    break
+                if owner.kind in {NodeKind.FUNCTION, NodeKind.FILE}:
+                    break  # Regular functions have their own dynamic this.
+            scope = scope.rsplit("::", 1)[0] if "::" in scope else ""
     return context
 
 
@@ -414,6 +432,7 @@ def _build_import_tokens(graph: Graph) -> dict[str, set[str]]:
 
 def _build_imported_symbol_modules(
     graph: Graph,
+    *, include_types: bool = False,
 ) -> dict[tuple[str, str], list[tuple[str, str]]]:
     """Map file/scoped import names to ``(module, original name)`` bindings."""
     imported: dict[tuple[str, str], list[tuple[str, str]]] = {}
@@ -425,6 +444,8 @@ def _build_imported_symbol_modules(
             continue
         module_path = edge.properties.get("module_path")
         symbols = edge.properties.get("imported_symbols")
+        if include_types and isinstance(type_symbols := edge.properties.get("type_imported_symbols"), dict):
+            symbols = {**(symbols if isinstance(symbols, dict) else {}), **type_symbols}
         if not isinstance(module_path, str) or not isinstance(symbols, dict):
             continue
         for local_name, original_name in symbols.items():
@@ -517,15 +538,21 @@ def _visible_imports(
     if caller is None:
         return [], None
     scope = caller.qualified_name
+    python = Path(caller.source_uri or "").suffix == ".py"
     while scope:
         scope_id = graph.find_by_qname(scope)
         owner = graph.node(scope_id) if scope_id is not None else None
+        if (python and owner is not None and scope != caller.qualified_name
+                and owner.properties.get("python_scope_type") == "class"):
+            scope = scope.rsplit("::", 1)[0] if "::" in scope else ""
+            continue
         key = owner.source_uri if owner is not None and owner.kind is NodeKind.FILE else scope
         if key is not None and (bindings := imports.get((key, local))):
             if owner is not None and local in owner.properties.get("reassigned_bindings", []):
                 return [], scope
             return bindings, None
-        if owner is not None and local in owner.properties.get("local_bindings", []):
+        if owner is not None and (local in owner.properties.get("local_bindings", [])
+                                  or local in owner.properties.get("reassigned_bindings", [])):
             return [], scope
         if "::" not in scope:
             break
@@ -537,7 +564,10 @@ def _import_candidates(
     graph: Graph, source: NodeId, name: str, by_name: dict[str, list[NodeId]],
     imports: dict[tuple[str, str], list[tuple[str, str]]],
     modules: ModuleResolver,
+    edge: Edge | None = None,
 ) -> list[NodeId] | None:
+    if edge is not None and name in edge.properties.get("call_shadowed_bindings", []):
+        return []
     bindings, shadowed = _visible_imports(graph, source, name, imports)
     if shadowed is not None:
         local = graph.find_by_qname(shadowed + "::" + name)
@@ -560,9 +590,14 @@ def _import_candidates(
         return []
     allowed = []
     javascript = Path(caller.source_uri).suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+    alternatives = []
     for module, original in bindings:
         public = "default" if original == "*" and javascript else original
-        allowed.extend(modules.resolve(caller.source_uri, module, public))
+        targets = modules.resolve(caller.source_uri, module, public)
+        alternatives.append(set(targets))
+        allowed.extend(targets)
+    if len(alternatives) > 1 and any(targets != alternatives[0] for targets in alternatives[1:]):
+        return []
     return list(dict.fromkeys(allowed))
 
 
@@ -598,8 +633,10 @@ def _receiver_candidates(
     caller = graph.node(source)
     if caller is None:
         return []
-    allowed = []
+    allowed: list[NodeId] = []
     root, _, suffix = receiver.partition(".")
+    if root in edge.properties.get("call_shadowed_bindings", []):
+        return []
     bindings, shadowed = _visible_imports(graph, source, root, imported_symbols)
     root_types = {receiver_type} if receiver_type is not None and not bindings else set()
     javascript = Path(caller.source_uri or "").suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
@@ -610,7 +647,9 @@ def _receiver_candidates(
                 and namespace.properties.get("is_namespace")):
             return modules.namespace_members(root_id, ".".join(part for part in (suffix, name) if part))
     method = name
+    alternatives = []
     for module, original in bindings:
+        start = len(allowed)
         if not caller.source_uri:
             continue
         public = ".".join(part for part in (suffix, method) if part)
@@ -629,12 +668,15 @@ def _receiver_candidates(
                     continue  # Namespace exports must pass the visibility checks above.
                 if (node is not None and node.source_uri
                         and node.qualified_name.rsplit("::", 1)[0].endswith("::" + class_name.replace(".", "::"))
-                        and _module_matches_source(module, caller.source_uri, node.source_uri, exact=True)):
+                        and modules.selects_source(caller.source_uri, module, node.source_uri)):
                     allowed.append(candidate)
             for target in modules.resolve(caller.source_uri, module, class_name):
                 node = graph.node(target)
                 if node is not None and node.kind is NodeKind.CLASS:
                     allowed.extend(modules.methods(target, method))
+        alternatives.append(set(allowed[start:]))
+    if len(alternatives) > 1 and any(targets != alternatives[0] for targets in alternatives[1:]):
+        return []
     typed_candidates: list[tuple[NodeId, int]] = []
     distances = {name: 0 for name in root_types}
     pending = deque(distances)
@@ -682,7 +724,8 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
     node_records = [
         (
             node_id.value,
-            "stub" if node.properties.get("_stub") else node.kind.value,
+            ("macro" if node.properties.get("role") == "macro" else
+             "stub" if node.properties.get("_stub") else node.kind.value),
             node.name,
             node.qualified_name,
             node.source_uri,
@@ -714,7 +757,7 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
             allowed = _receiver_candidates(graph, source, edge, by_name.get(bare, []), bare, receiver_type,
                                            imported_symbol_modules, receiver_parents, modules)
             if allowed is None:
-                allowed = _import_candidates(graph, source, bare, by_name, imported_symbol_modules, modules)
+                allowed = _import_candidates(graph, source, bare, by_name, imported_symbol_modules, modules, edge=edge)
             if allowed is not None:
                 constraints.append((edge_id.value, [candidate.value for candidate in allowed]))
         edge_records.append(
@@ -833,7 +876,7 @@ def _resolve_call_placeholders_python(graph: Graph) -> int:
         allowed = _receiver_candidates(graph, src_id, edge, candidates, bare, receiver_type,
                                        imported_symbol_modules, receiver_parents, modules)
         if allowed is None:
-            allowed = _import_candidates(graph, src_id, bare, by_name, imported_symbol_modules, modules)
+            allowed = _import_candidates(graph, src_id, bare, by_name, imported_symbol_modules, modules, edge=edge)
         if allowed is not None:
             candidates = allowed
         suppressed_name = (should_suppress_call_placeholder(bare)

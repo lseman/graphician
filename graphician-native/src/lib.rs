@@ -7,7 +7,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use rayon::prelude::*;
 use serde_json::json;
-use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
+use tree_sitter::{Node};
 
 /// Safe text extraction from a tree-sitter node via byte-slicing.
 pub fn node_text<'a>(node: &Node<'a>, source: &'a [u8]) -> &'a [u8] {
@@ -208,6 +208,7 @@ pub struct CallPlaceholder {
     caller_qn: String,
     callee_qn: String,
     receiver: Option<String>,
+    shadowed_bindings: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -421,6 +422,33 @@ pub fn should_suppress(name: &str) -> bool {
     should_suppress_call_placeholder(name)
 }
 
+pub fn parse_quality_properties(root: Node) -> Vec<(String, String)> {
+    let mut samples = Vec::new();
+    let mut count = 0usize;
+    let mut pending = if root.has_error() { vec![root] } else { Vec::new() };
+    while let Some(node) = pending.pop() {
+        if node.kind() == "ERROR" || node.is_missing() {
+            count += 1;
+            if samples.len() < 8 {
+                samples.push(json!({
+                    "kind": node.kind(), "missing": node.is_missing(),
+                    "start_line": node.start_position().row + 1,
+                    "start_column": node.start_position().column + 1,
+                    "end_line": node.end_position().row + 1,
+                    "end_column": node.end_position().column + 1,
+                }));
+            }
+        }
+        let children: Vec<_> = node.children(&mut node.walk()).collect();
+        pending.extend(children.into_iter().rev().filter(|child| child.has_error() || child.is_missing()));
+    }
+    vec![
+        ("parse_has_errors".to_string(), root.has_error().to_string()),
+        ("parse_error_count".to_string(), count.to_string()),
+        ("parse_error_samples".to_string(), json!(samples).to_string()),
+    ]
+}
+
 /// Import text capped at 10KB to bound memory for large nodes.
 pub fn truncated_source_text(source: &str, line_start: usize, line_end: usize) -> Option<String> {
     if line_start == 0 || line_end == 0 || line_end < line_start {
@@ -448,52 +476,100 @@ pub fn truncated_source_text(source: &str, line_start: usize, line_end: usize) -
     }
 }
 
-/// Extract imports using a tree-sitter Query — faster and more robust
-/// than manual child iteration.
+/// Preserve exact imported names and their lexical owner for Python adapters.
 fn emit_imports(root: &Node, source: &[u8], file_qn: &str, result: &mut ExtractionResult) {
-    let query = Query::new(
-        &tree_sitter_python::LANGUAGE.into(),
-        r#"
-        [
-          (import_statement name: (dotted_name) @path)
-          (import_statement (aliased_import (dotted_name) @path))
-          (import_from_statement module_name: (dotted_name) @path)
-        ]
-        "#,
-    )
-    .expect("import query is valid");
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(&query, *root, source);
-    while let Some(m) = matches.next() {
-        for cap in m.captures {
-            if cap.node.kind() != "dotted_name" {
-                continue;
+    let mut stack = vec![*root];
+    while let Some(node) = stack.pop() {
+        let mut cursor = node.walk();
+        if !matches!(node.kind(), "import_statement" | "import_from_statement") {
+            stack.extend(node.named_children(&mut cursor));
+            continue;
+        }
+        let mut scope = Vec::new();
+        let mut ancestor = node.parent();
+        while let Some(parent) = ancestor {
+            if matches!(parent.kind(), "function_definition" | "class_definition") {
+                if let Some(name) = parent.child_by_field_name("name") {
+                    scope.push(node_text_str(&name, source));
+                }
             }
-            let path_text = node_text_str(&cap.node, source);
-            if path_text.is_empty() {
-                continue;
+            ancestor = parent.parent();
+        }
+        scope.reverse();
+        let owner = if scope.is_empty() { file_qn.to_string() }
+                    else { format!("{}::{}", file_qn, scope.join("::")) };
+        let from = node.child_by_field_name("module_name");
+        let mut records = Vec::new();
+        let mut names = std::collections::BTreeMap::new();
+        for child in node.named_children(&mut cursor) {
+            if Some(child) == from || child.kind() == "comment" { continue; }
+            let (name, alias) = if child.kind() == "aliased_import" {
+                (child.child_by_field_name("name"), child.child_by_field_name("alias"))
+            } else if matches!(child.kind(), "dotted_name" | "identifier") {
+                (Some(child), None)
+            } else { continue; };
+            let Some(name) = name else { continue; };
+            let original = node_text_str(&name, source);
+            if from.is_some() {
+                let local = alias.map(|alias| node_text_str(&alias, source)).unwrap_or_else(|| original.clone());
+                names.insert(local, original);
+            } else {
+                let local = alias.map(|alias| node_text_str(&alias, source))
+                    .unwrap_or_else(|| original.split('.').next().unwrap_or(&original).to_string());
+                let module = if alias.is_some() { original.clone() } else { local.clone() };
+                records.push((module, original, std::collections::BTreeMap::from([(local, "*".to_string())])));
             }
-            let mod_qn = format!("module::{}", path_text);
+        }
+        if let Some(module) = from {
+            let module = node_text_str(&module, source);
+            records.push((module.clone(), module, names));
+        }
+        for (module, loaded, bindings) in records {
+            let qname = format!("module::{}", loaded);
             result.nodes.push(ExtractedNode {
-                kind: "module".to_string(),
-                qualified_name: mod_qn.clone(),
-                name: path_text,
-                source_uri: None,
-                line_start: 0,
-                line_end: 0,
-                source_text: None,
+                kind: "module".to_string(), qualified_name: qname.clone(), name: loaded.clone(),
+                source_uri: None, line_start: 0, line_end: 0, source_text: None,
                 properties: vec![("dialect".to_string(), "python".to_string())],
             });
             result.edges.push(ExtractedEdge {
-                src_qn: file_qn.to_string(),
-                dst_qn: mod_qn,
-                kind: "imports".to_string(),
-                conf_class: "extracted".to_string(),
-                confidence: 1.0,
-                properties: vec![],
+                src_qn: owner.clone(), dst_qn: qname, kind: "imports".to_string(),
+                conf_class: "extracted".to_string(), confidence: 1.0,
+                properties: vec![("module_path".to_string(), module),
+                    ("loaded_module".to_string(), loaded),
+                    ("imported_symbols".to_string(), json!(bindings).to_string())],
             });
         }
     }
+}
+
+fn python_call_shadowed_bindings(node: Node, source: &[u8]) -> Vec<String> {
+    let mut bindings = std::collections::BTreeSet::new();
+    let mut parent = node.parent();
+    while let Some(scope) = parent {
+        if matches!(scope.kind(), "list_comprehension" | "set_comprehension"
+            | "dictionary_comprehension" | "generator_expression") {
+            let clauses: Vec<_> = scope.named_children(&mut scope.walk())
+                .filter(|child| child.kind() == "for_in_clause").collect();
+            let first = clauses.first().and_then(|clause| clause.child_by_field_name("right"));
+            let in_first = first.is_some_and(|iterable| {
+                iterable.start_byte() <= node.start_byte() && node.start_byte() < iterable.end_byte()
+            });
+            if !in_first {
+                for clause in clauses {
+                    let mut pending: Vec<_> = clause.child_by_field_name("left").into_iter().collect();
+                    while let Some(pattern) = pending.pop() {
+                        match pattern.kind() {
+                            "identifier" => { bindings.insert(node_text_str(&pattern, source)); }
+                            "attribute" | "subscript" => {}
+                            _ => pending.extend(pattern.named_children(&mut pattern.walk())),
+                        }
+                    }
+                }
+            }
+        }
+        parent = scope.parent();
+    }
+    bindings.into_iter().collect()
 }
 
 fn emit_calls(
@@ -505,6 +581,22 @@ fn emit_calls(
 ) {
     let mut stack: Vec<Node> = node.children(&mut node.walk()).collect();
     while let Some(child) = stack.pop() {
+        if matches!(child.kind(), "lambda" | "function_definition") {
+            if let Some(parameters) = child.child_by_field_name("parameters") {
+                for parameter in parameters.named_children(&mut parameters.walk()) {
+                    if let Some(value) = parameter.child_by_field_name("value") {
+                        stack.push(value);
+                    }
+                }
+            }
+            continue;
+        }
+        if child.kind() == "class_definition" {
+            if let Some(bases) = child.child_by_field_name("superclasses") {
+                stack.push(bases);
+            }
+            continue;
+        }
         if suppress_types.contains(&child.kind()) {
             continue;
         }
@@ -543,6 +635,7 @@ fn emit_calls(
                             caller_qn: caller_qn.to_string(),
                             callee_qn,
                             receiver,
+                            shadowed_bindings: python_call_shadowed_bindings(child, source),
                         });
                     }
                 }
@@ -621,6 +714,14 @@ fn walk_scope(
                 result,
                 None,
             ),
+            "block" | "if_statement" | "elif_clause" | "else_clause" | "try_statement"
+            | "except_clause" | "except_group_clause" | "finally_clause" | "with_statement"
+            | "for_statement" | "while_statement" | "match_statement" | "case_clause" => {
+                walk_scope(
+                    &child, file_qn, path, parent_qn, scope, parent_is_class,
+                    file_is_test, source, result,
+                );
+            }
             _ => {}
         }
     }
@@ -677,7 +778,7 @@ fn handle_class(
     }
     let node_lines = (node.start_position().row + 1) as usize;
     let node_end = (node.end_position().row + 1) as usize;
-    let source_text = truncated_source_text(&node_text_str(node, source), node_lines, node_end);
+    let source_text = truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
     result.nodes.push(ExtractedNode {
         kind: kind.to_string(),
         qualified_name: qn.clone(),
@@ -726,6 +827,10 @@ fn handle_class(
         }
     }
     if let Some(body) = body {
+        emit_calls(
+            &body, source, &qn, result,
+            &["function_definition", "class_definition", "lambda"],
+        );
         walk_scope(
             &body,
             file_qn,
@@ -764,6 +869,10 @@ fn handle_function(
     let child_scope: Vec<String> = scope.iter().cloned().chain(Some(name.clone())).collect();
     let qn = format!("{}::{}", file_qn, child_scope.join("::"));
     let mut props: Vec<(String, String)> = Vec::new();
+    let is_declaration = provided_decorators.is_some_and(|decorators| {
+        decorators.iter().any(|decorator| decorator.rsplit('.').next() == Some("overload"))
+    });
+    props.push(("is_declaration".to_string(), is_declaration.to_string()));
     if let Some(decs) = provided_decorators {
         if !decs.is_empty() {
             props.push(("decorators".to_string(), format!("{}", json!(decs))));
@@ -784,7 +893,7 @@ fn handle_function(
     };
     let node_lines = (node.start_position().row + 1) as usize;
     let node_end = (node.end_position().row + 1) as usize;
-    let source_text = truncated_source_text(&node_text_str(node, source), node_lines, node_end);
+    let source_text = truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
     result.nodes.push(ExtractedNode {
         kind,
         qualified_name: qn.clone(),
@@ -809,7 +918,7 @@ fn handle_function(
             source,
             &qn,
             result,
-            &["function_definition", "class_definition"],
+            &["function_definition", "class_definition", "lambda"],
         );
         walk_scope(
             &body,
@@ -861,9 +970,13 @@ fn extract_python(
         line_start: 0,
         line_end: source.split(|&b| b == b'\n').count() as usize,
         source_text: Some(String::from_utf8_lossy(source).into_owned()),
-        properties: vec![("dialect".to_string(), "python".to_string())],
+        properties: vec![("dialect".to_string(), "python".to_string())].into_iter().chain(parse_quality_properties(root)).collect(),
     });
     emit_imports(&root, source, &file_qn_full, &mut result);
+    emit_calls(
+        &root, source, &file_qn_full, &mut result,
+        &["function_definition", "class_definition", "lambda"],
+    );
     let file_is_test =
         is_test_file_path(file_path) || is_test_file_path(&format!("/{}", file_path));
     walk_scope(
@@ -933,6 +1046,7 @@ fn extract_python_file(source: &[u8], file_path: &str, file_qn: &str) -> PyResul
             dict.set_item("caller_qn", &call.caller_qn)?;
             dict.set_item("callee_qn", &call.callee_qn)?;
             dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
+            dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
             calls_list.append(dict)?;
         }
         let output = PyDict::new(py);
@@ -965,13 +1079,19 @@ fn available() -> PyResult<bool> {
 #[pyo3(signature = (files))]
 fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObject> {
     // Convert Python list of dicts to Vec<(path, source_bytes)>
-    let file_data: Vec<(String, Vec<u8>)> = files
+    let file_data: Vec<(String, Vec<u8>, String)> = files
         .iter()
         .map(|item| {
             let dict = item.downcast::<PyDict>()?;
-            let path = dict.get_item("path")?.unwrap().extract::<String>()?;
-            let source = dict.get_item("source")?.unwrap().extract::<Vec<u8>>()?;
-            Ok((path, source))
+            let path = dict.get_item("path")?
+                .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("batch item requires path"))?
+                .extract::<String>()?;
+            let source = dict.get_item("source")?
+                .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("batch item requires source"))?
+                .extract::<Vec<u8>>()?;
+            let qname = dict.get_item("file_qn")?.map(|value| value.extract::<String>())
+                .transpose()?.unwrap_or_else(|| format!("file::{}", path));
+            Ok((path, source, qname))
         })
         .collect::<PyResult<_>>()?;
 
@@ -983,10 +1103,7 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
     // Process files in parallel using rayon
     let results: Result<Vec<ExtractionResult>, PyErr> = file_data
         .par_iter()
-        .map(|(path, source)| {
-            let file_qn = format!("file::{}", path);
-            extract_python(source, path, &file_qn)
-        })
+        .map(|(path, source, file_qn)| extract_python(source, path, file_qn))
         .collect();
 
     let all_results = results?;
@@ -1054,6 +1171,7 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
             dict.set_item("caller_qn", &call.caller_qn)?;
             dict.set_item("callee_qn", &call.callee_qn)?;
             dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
+            dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
             calls_list.append(dict)?;
         }
         let output = PyDict::new(py);
@@ -1517,6 +1635,7 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
         m
     )?)?;
     m.add_function(wrap_pyfunction!(persistence::load_graph_sqlite, m)?)?;
+    m.add_function(wrap_pyfunction!(persistence::sqlite_runtime_identity, m)?)?;
     m.add_class::<CommunityOptions>()?;
     m.add_class::<graph::NativeGraph>()?;
     m.add(

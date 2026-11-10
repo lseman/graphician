@@ -1,0 +1,20 @@
+name = "double-conversion"
+url = "https://github.com/google/double-conversion"
+commit = "71b329c21e8255643e9c5a23e1013c6eba4f604b"
+evaluation_note = "Four manually source-verified development retrieval queries, fixed before first evaluation. Not held-out, whole-graph, compiler-accuracy, or agent-success evidence."
+
+[[search_queries]]
+query = "how is an arbitrary precision integer multiplied by a 64 bit factor"
+relevant_symbols = ["file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt64"]
+
+[[search_queries]]
+query = "where is a cached power selected for a requested decimal exponent"
+relevant_symbols = ["file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache::GetCachedPowerForDecimalExponent"]
+
+[[search_queries]]
+query = "how is the shortest decimal representation of a floating point number formatted"
+relevant_symbols = ["file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::ToShortestIeeeNumber"]
+
+[[search_queries]]
+query = "where are leading zeros trimmed from the input digit buffer"
+relevant_symbols = ["file::double-conversion/strtod.cc::double_conversion::TrimLeadingZeros"]

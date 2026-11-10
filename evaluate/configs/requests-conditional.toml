@@ -1,0 +1,15 @@
+name = "requests-conditional"
+url = "https://github.com/psf/requests"
+commit = "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+evaluation_note = "Two manually source-verified development call pairs for a function defined inside except ImportError. Labels fixed before first evaluation; not held-out, whole-graph, or branch-execution evidence. Separate from the original Requests labels."
+
+[[call_checks]]
+caller = "file::src/requests/adapters.py::SOCKSProxyManager"
+callee = "file::src/requests/exceptions.py::InvalidSchema"
+note = "The conditional fallback directly constructs InvalidSchema at adapters.py:67."
+
+[[call_checks]]
+caller = "file::src/requests/adapters.py::SOCKSProxyManager"
+callee = "file::src/requests/exceptions.py::RetryError"
+expected = false
+note = "RetryError is imported in the same module but is not called by the conditional fallback."

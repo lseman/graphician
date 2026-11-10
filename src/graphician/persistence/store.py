@@ -33,6 +33,7 @@ from .embeddings.local import (
     encode_embedding,
     semantic_embedding,
 )
+from .sqlite_runtime import native_sqlite_compatible
 from .utils import (
     confidence_class_name,
     edge_properties,
@@ -341,7 +342,8 @@ class GraphStore:
     def _native_sqlite_available(self, operation: Any) -> bool:
         """Return whether a separate native connection can address this store."""
         path = str(self.db_path)
-        if operation is None or path == ":memory:" or path.startswith("file:") or self._conn.in_transaction:
+        if (operation is None or path == ":memory:" or path.startswith("file:")
+                or self._conn.in_transaction or not native_sqlite_compatible()):
             return False
         # Publish committed Python WAL frames before opening a separate native
         # connection. Fall back when active readers prevent synchronization.

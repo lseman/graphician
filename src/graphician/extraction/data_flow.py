@@ -19,6 +19,7 @@ Variable nodes are created on-the-fly when an assignment is detected.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -157,7 +158,11 @@ def _ts_extract_python(
     params: list[str],
     source_path: str,
 ) -> list[DataFlowEdge]:
-    """Extract data flow from Python source using tree-sitter."""
+    """Extract entity-level may-flow with joins for conditional assignments.
+
+    Variables have one node per owner/name, rather than per definition. This is
+    not a statement-level slice, general loop fixed-point analysis, or exception CFG.
+    """
     try:
         import tree_sitter as ts
         import tree_sitter_python as tspython
@@ -169,25 +174,245 @@ def _ts_extract_python(
     parser = ts.Parser(lang)
     tree = parser.parse(source_text.encode())
 
-    # Walk the AST to find assignments and returns
-    for node in tree.root_node.children:
-        if node.type == "expression_statement":
-            child = node.children[0] if node.children else None
-            if child and child.type == "assignment":
+    # Function snippets contain a definition wrapper. Enter that body once,
+    # then avoid deferred nested scopes while walking control-flow blocks.
+    roots = list(tree.root_node.named_children)
+    for item in roots:
+        definition = item.child_by_field_name("definition") if item.type == "decorated_definition" else item
+        name = definition.child_by_field_name("name") if definition is not None else None
+        if (definition is not None and definition.type == "function_definition"
+                and name is not None and (name.text or b"").decode() == _node_name(graph, function_id)):
+            body = definition.child_by_field_name("body")
+            roots = list(body.named_children) if body is not None else []
+            break
+    def repeatable_loop_body(loop: Any) -> Any | None:
+        body = loop.child_by_field_name("body")
+        if body is None or loop.has_error:
+            return None
+        pending = list(loop.named_children)
+        while pending:
+            child = pending.pop()
+            if child.type in {"function_definition", "class_definition", "lambda", "decorated_definition"}:
+                continue
+            if child.type in {"else_clause"}:
+                continue  # The else suite is outside the repetition.
+            if child.type in {"for_statement", "while_statement", "return_statement", "raise_statement",
+                              "break_statement", "continue_statement", "try_statement", "match_statement",
+                              "yield", "named_expression", "delete_statement"}:
+                return None
+            pending.extend(child.named_children)
+        return body
+
+    external_bindings: set[str] = set()
+    construct_limits: set[str] = set()
+    limit_kinds = {
+        "try_statement": "exception_control_flow", "match_statement": "pattern_matching_control_flow",
+        "break_statement": "loop_exits", "continue_statement": "loop_exits",
+        "named_expression": "assignment_expression_flow", "delete_statement": "binding_deletion",
+        "yield": "yield_flow", "import_statement": "import_binding_flow",
+        "import_from_statement": "import_binding_flow", "lambda": "deferred_body_flow",
+        "function_definition": "nested_definition_binding", "class_definition": "nested_definition_binding",
+        "decorated_definition": "nested_definition_binding",
+        "for_statement": "loop_fixed_point", "while_statement": "loop_fixed_point",
+        "global_statement": "external_binding_flow", "nonlocal_statement": "external_binding_flow",
+    }
+    pending = list(roots)
+    while pending:
+        current = pending.pop()
+        if ((limitation := limit_kinds.get(current.type))
+                and (limitation != "loop_fixed_point" or repeatable_loop_body(current) is None)):
+            construct_limits.add(limitation)
+        if current.type in {"function_definition", "class_definition", "lambda", "decorated_definition"}:
+            continue
+        if current.type in {"global_statement", "nonlocal_statement"}:
+            external_bindings.update((child.text or b"").decode()
+                                     for child in current.named_children if child.type == "identifier")
+        else:
+            pending.extend(current.named_children)
+    owner_node = graph.node(function_id)
+    if owner_node is not None:
+        graph.add_node(owner_node.with_property("data_flow_analysis", {
+            "format_version": 1, "engine": "python_entity_flow",
+            "source_sha256": hashlib.sha256(source_text.encode()).hexdigest(),
+            "parse_has_errors": tree.root_node.has_error,
+            "construct_limits": sorted(construct_limits),
+            "loop_model": "simple_entity_fixed_point",
+        }))
+
+    def walk(node: Any, possible: set[str], definite: set[str]) -> bool:
+        if node.type in {"function_definition", "class_definition", "lambda", "decorated_definition"}:
+            return True
+        if node.type == "if_statement":
+            arms = [node.child_by_field_name("consequence")]
+            alternatives = node.children_by_field_name("alternative")
+            arms.extend(alt.child_by_field_name("body" if alt.type == "else_clause" else "consequence")
+                        for alt in alternatives)
+            states = []
+            for arm in arms:
+                arm_possible, arm_definite = set(possible), set(definite)
+                if arm is None or walk(arm, arm_possible, arm_definite):
+                    states.append((arm_possible, arm_definite))
+            if not any(alt.type == "else_clause" for alt in alternatives):
+                states.append((set(possible), set(definite)))
+            if not states:
+                return False
+            possible.update(set.union(*(state[0] for state in states)))
+            guaranteed = set.intersection(*(state[1] for state in states))
+            definite.clear()
+            definite.update(guaranteed)
+            return True
+        if node.type == "with_item":
+            value = node.child_by_field_name("value")
+            if value is not None and value.type == "as_pattern":
                 _ts_extract_python_assignment(
-                    graph, function_id, child, source_text, params, edges
+                    graph, function_id, value, source_text, params, edges,
+                    possible, definite, external_bindings,
+                )
+            return True
+        if node.type == "expression_statement":
+            child = node.named_children[0] if node.named_children else None
+            if child and child.type in {"assignment", "augmented_assignment"}:
+                _ts_extract_python_assignment(
+                    graph, function_id, child, source_text, params, edges, possible, definite, external_bindings
                 )
             elif child and child.type == "call":
                 _ts_extract_python_method_chain(
                     graph, function_id, child, source_text, params, edges
                 )
-        elif node.type == "return_statement":
-            if node.children:
+            return True
+        if node.type == "return_statement":
+            if node.named_children:
                 _ts_extract_python_return(
-                    graph, function_id, node.children[0], source_text, params, edges
+                    graph, function_id, node.named_children[0], source_text, params, edges, possible, definite
                 )
+            return False
+        before = set(definite)
+        if node.type in {"for_statement", "while_statement"}:
+            if node.type == "for_statement":
+                # Evaluate the iterable binding once; reassigning the iterable
+                # name in the body does not replace an existing iterator.
+                _ts_extract_python_assignment(
+                    graph, function_id, node, source_text, params, edges,
+                    possible, definite, external_bindings,
+                )
+            body_entry_definite = set(definite)
+            repeated = repeatable_loop_body(node)
+            body = node.child_by_field_name("body")
+            # Eligible bodies visit every modeled target in the first pass.
+            # A second pass closes loop-carried entity references; there are
+            # no new names after that, and nested loops are excluded.
+            for _ in range(2 if repeated is not None else 1):
+                incoming_names = set(possible)
+                definite.clear()
+                definite.update(body_entry_definite)
+                if body is not None:
+                    walk(body, possible, definite)
+                if possible == incoming_names:
+                    break
+            definite.clear()
+            definite.update(before)  # The body can execute zero times.
+            for child in node.named_children:
+                if child.type == "else_clause":
+                    walk(child, possible, definite)
+            definite.clear()
+            definite.update(before)
+            return True
+        for child in node.named_children:
+            continues = walk(child, possible, definite)
+            if node.type in {"block", "with_statement"} and not continues:
+                return False
+        return True
+
+    possible: set[str] = set()
+    definite: set[str] = set()
+    for root in roots:
+        if not walk(root, possible, definite):
+            break
 
     return edges
+
+
+def _ts_python_read_names(node: Any) -> set[str]:
+    """Read lexical identifiers, respecting comprehension bindings and deferred bodies."""
+    names = set()
+    pending: list[tuple[Any, frozenset[str]]] = [(node, frozenset())]
+    while pending:
+        current, bound = pending.pop()
+        if current.type in {"lambda", "function_definition", "class_definition"}:
+            continue
+        if current.type in {"list_comprehension", "set_comprehension", "dictionary_comprehension",
+                            "generator_expression"}:
+            clauses = [child for child in current.named_children if child.type == "for_in_clause"]
+            if current.type == "generator_expression":
+                # Only the outer iterable is evaluated when the generator is
+                # created. Its body and subsequent clauses are deferred.
+                right = clauses[0].child_by_field_name("right") if clauses else None
+                if right is not None:
+                    pending.append((right, bound))
+                continue
+            # Every target is local throughout the comprehension's implicit
+            # scope, even before its own clause. Only the first iterable is
+            # evaluated in the enclosing scope.
+            local = set(bound)
+            for clause in clauses:
+                left = clause.child_by_field_name("left")
+                targets = [left] if left is not None else []
+                while targets:
+                    target = targets.pop()
+                    if target.type == "identifier":
+                        local.add((target.text or b"").decode(errors="replace"))
+                    elif target.type in {"pattern_list", "tuple_pattern", "list_pattern", "list_splat_pattern"}:
+                        targets.extend(target.named_children)
+            first_iterable = True
+            for clause in current.named_children:
+                if clause.type == "for_in_clause":
+                    right = clause.child_by_field_name("right")
+                    if right is not None:
+                        pending.append((right, bound if first_iterable else frozenset(local)))
+                    first_iterable = False
+                elif clause.type == "if_clause":
+                    pending.append((clause, frozenset(local)))
+            body = current.child_by_field_name("body")
+            if body is not None:
+                pending.append((body, frozenset(local)))
+            continue
+        if current.type == "identifier":
+            name = (current.text or b"").decode(errors="replace")
+            if name not in bound:
+                names.add(name)
+        elif current.type == "assignment":
+            value = current.child_by_field_name("right")
+            if value is not None:
+                pending.append((value, bound))
+        elif current.type in {"attribute", "keyword_argument"}:
+            if current.type == "attribute":
+                field_name = _ts_python_target_name(current)
+                if field_name is not None and field_name.split(".", 1)[0] not in bound:
+                    names.add(field_name)
+            child = current.child_by_field_name("object" if current.type == "attribute" else "value")
+            if child is not None:
+                pending.append((child, bound))
+        else:
+            pending.extend((child, bound) for child in current.named_children)
+    return names
+
+
+def _python_flow_edge(graph: Graph, owner_id: NodeId, node: Any, source: str) -> Edge:
+    """Keep the first syntax-site evidence for an aggregate entity-flow edge."""
+    text = _ts_node_text(node, source)
+    evidence: dict[str, Any] = {
+        "scope": "first_extracted_site", "owner": scope_key(graph, owner_id),
+        "snippet_line_start": node.start_point.row + 1,
+        "snippet_line_end": node.end_point.row + 1,
+        "source_text": text[:2000], "source_truncated": len(text) > 2000,
+    }
+    owner = graph.node(owner_id)
+    if owner is not None and owner.source_text == source and owner.source_uri:
+        evidence["source_uri"] = owner.source_uri
+        if owner.line_start is not None:
+            evidence["line_start"] = owner.line_start + node.start_point.row
+            evidence["line_end"] = owner.line_start + node.end_point.row
+    return Edge.extracted(EdgeKind.DATA_FLOW).with_property("flow_evidence", evidence)
 
 
 def _ts_extract_python_assignment(
@@ -197,37 +422,58 @@ def _ts_extract_python_assignment(
     source_text: str,
     params: list[str],
     edges: list[DataFlowEdge],
+    known_locals: set[str],
+    definite_locals: set[str],
+    external_bindings: set[str],
 ) -> None:
     """Extract Python assignment node."""
+    target = node.child_by_field_name("alias" if node.type == "as_pattern" else "left")
     targets = []
-    value = None
-
-    for child in node.children:
-        if child.type == "target":
-            targets.append(child)
-        elif child.type == "value":
-            value = child
-
-    if not value:
+    pending = [target] if target is not None else []
+    while pending:
+        item = pending.pop()
+        if item.type in {"pattern_list", "tuple_pattern", "list_pattern", "list_splat_pattern",
+                         "as_pattern_target", "tuple", "list"}:
+            pending.extend(reversed(item.named_children))
+        else:
+            targets.append(item)
+    value = (node.named_children[0] if node.type == "as_pattern" and node.named_children
+             else node.child_by_field_name("right"))
+    if value is None:
         return
+    if value.type == "assignment":
+        _ts_extract_python_assignment(
+            graph, function_id, value, source_text, params, edges, known_locals, definite_locals, external_bindings
+        )
+    # All reads happen before any target is written, including unpacking.
+    value_names = _ts_python_read_names(value)
+    if node.type == "augmented_assignment" and target is not None:
+        value_names.update(_ts_python_read_names(target))
+    prior_locals, prior_definite = set(known_locals), set(definite_locals)
+    positional = (list(value.named_children)
+                  if node.type == "assignment" and target is not None
+                  and target.type in {"pattern_list", "tuple_pattern", "list_pattern"}
+                  and value.type in {"expression_list", "tuple", "list"} else [])
+    if len(positional) != len(targets) or any("splat" in item.type for item in positional):
+        positional = []
 
     # Get the variable names
-    for target in targets:
+    for index, target in enumerate(targets):
         var_name = _ts_python_target_name(target)
-        if not var_name or var_name.startswith("_"):
+        if not var_name or var_name.split(".", 1)[0] in external_bindings:
             continue
 
         var_qn = f"var::{scope_key(graph, function_id)}::{var_name}"
         var_id = ensure_variable_node(graph, function_id, var_qn, var_name)
 
         # Check if value references params
-        value_text = _ts_node_text(value, source_text)
+        target_reads = _ts_python_read_names(positional[index]) if positional else value_names
         for param in params:
-            if param in value_text:
+            if param in target_reads and param not in prior_definite:
                 param_qn = f"param::{scope_key(graph, function_id)}::{param}"
                 param_id = ensure_variable_node(graph, function_id, param_qn, param)
                 if not _has_edge_kind(graph, param_id, var_id, EdgeKind.DATA_FLOW):
-                    graph.add_edge(param_id, var_id, Edge.extracted(EdgeKind.DATA_FLOW))
+                    graph.add_edge(param_id, var_id, _python_flow_edge(graph, function_id, node, source_text))
                     edges.append(DataFlowEdge(
                         source_id=param_id.value,
                         target_id=var_id.value,
@@ -236,13 +482,28 @@ def _ts_extract_python_assignment(
                         source_name=param,
                         target_name=var_name,
                         flow_type="param_flow",
-                        source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                        source_text=_ts_node_text(node, source_text),
                         dialect="python",
                     ))
 
+        for name in sorted(target_reads & prior_locals):
+            local_id = graph.find_by_qname(f"var::{scope_key(graph, function_id)}::{name}")
+            if local_id is None or local_id == var_id:
+                continue
+            if not _has_edge_kind(graph, local_id, var_id, EdgeKind.DATA_FLOW):
+                graph.add_edge(local_id, var_id, _python_flow_edge(graph, function_id, node, source_text))
+                edges.append(DataFlowEdge(
+                    source_id=local_id.value, target_id=var_id.value,
+                    source_kind="variable", target_kind="variable",
+                    source_name=name, target_name=var_name, flow_type="assignment",
+                    source_text=_ts_node_text(node, source_text), dialect="python",
+                ))
+        known_locals.add(var_name)
+        definite_locals.add(var_name)
+
         # Function → variable flow
         if not _has_edge_kind(graph, function_id, var_id, EdgeKind.DATA_FLOW):
-            graph.add_edge(function_id, var_id, Edge.extracted(EdgeKind.DATA_FLOW))
+            graph.add_edge(function_id, var_id, _python_flow_edge(graph, function_id, node, source_text))
             edges.append(DataFlowEdge(
                 source_id=function_id.value,
                 target_id=var_id.value,
@@ -251,7 +512,7 @@ def _ts_extract_python_assignment(
                 source_name=_node_name(graph, function_id),
                 target_name=var_name,
                 flow_type="assignment",
-                source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                source_text=_ts_node_text(node, source_text),
                 dialect="python",
             ))
 
@@ -263,7 +524,7 @@ def _ts_extract_python_assignment(
                 field_qn = f"var::{scope_key(graph, function_id)}::self.{field_name}"
                 field_id = ensure_variable_node(graph, function_id, field_qn, f"self.{field_name}")
                 if not _has_edge_kind(graph, var_id, field_id, EdgeKind.DATA_FLOW):
-                    graph.add_edge(var_id, field_id, Edge.extracted(EdgeKind.DATA_FLOW))
+                    graph.add_edge(var_id, field_id, _python_flow_edge(graph, function_id, node, source_text))
                     edges.append(DataFlowEdge(
                         source_id=var_id.value,
                         target_id=field_id.value,
@@ -272,7 +533,7 @@ def _ts_extract_python_assignment(
                         source_name=var_name,
                         target_name=f"self.{field_name}",
                         flow_type="field_flow",
-                        source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                        source_text=_ts_node_text(node, source_text),
                         dialect="python",
                     ))
 
@@ -302,7 +563,7 @@ def _ts_extract_python_method_chain(
                     param_qn = f"param::{scope_key(graph, function_id)}::{param}"
                     param_id = ensure_variable_node(graph, function_id, param_qn, param)
                     if not _has_edge_kind(graph, param_id, chain_id, EdgeKind.DATA_FLOW):
-                        graph.add_edge(param_id, chain_id, Edge.extracted(EdgeKind.DATA_FLOW))
+                        graph.add_edge(param_id, chain_id, _python_flow_edge(graph, function_id, node, source_text))
                         edges.append(DataFlowEdge(
                             source_id=param_id.value,
                             target_id=chain_id.value,
@@ -311,7 +572,7 @@ def _ts_extract_python_method_chain(
                             source_name=param,
                             target_name=chain_name,
                             flow_type="chain_flow",
-                            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                            source_text=_ts_node_text(node, source_text),
                             dialect="python",
                         ))
 
@@ -323,6 +584,8 @@ def _ts_extract_python_return(
     source_text: str,
     params: list[str],
     edges: list[DataFlowEdge],
+    known_locals: set[str],
+    definite_locals: set[str],
 ) -> None:
     """Extract Python return statement."""
     if not node:
@@ -330,15 +593,15 @@ def _ts_extract_python_return(
 
     return_qn = f"return::{scope_key(graph, function_id)}"
     return_id = ensure_variable_node(graph, function_id, return_qn, "return_value")
-    return_text = _ts_node_text(node, source_text)
+    return_names = _ts_python_read_names(node)
 
     # Check if return references params
     for param in params:
-        if param in return_text:
+        if param in return_names and param not in definite_locals:
             param_qn = f"param::{scope_key(graph, function_id)}::{param}"
             param_id = ensure_variable_node(graph, function_id, param_qn, param)
             if not _has_edge_kind(graph, param_id, return_id, EdgeKind.DATA_FLOW):
-                graph.add_edge(param_id, return_id, Edge.extracted(EdgeKind.DATA_FLOW))
+                graph.add_edge(param_id, return_id, _python_flow_edge(graph, function_id, node, source_text))
                 edges.append(DataFlowEdge(
                     source_id=param_id.value,
                     target_id=return_id.value,
@@ -347,13 +610,24 @@ def _ts_extract_python_return(
                     source_name=param,
                     target_name="return_value",
                     flow_type="return_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="python",
                 ))
 
+    for name in sorted(return_names & known_locals):
+        local_id = graph.find_by_qname(f"var::{scope_key(graph, function_id)}::{name}")
+        if local_id is not None and not _has_edge_kind(graph, local_id, return_id, EdgeKind.DATA_FLOW):
+            graph.add_edge(local_id, return_id, _python_flow_edge(graph, function_id, node, source_text))
+            edges.append(DataFlowEdge(
+                source_id=local_id.value, target_id=return_id.value,
+                source_kind="variable", target_kind="return_value",
+                source_name=name, target_name="return_value", flow_type="return_flow",
+                source_text=_ts_node_text(node, source_text), dialect="python",
+            ))
+
     # Function → return value flow
     if not _has_edge_kind(graph, function_id, return_id, EdgeKind.DATA_FLOW):
-        graph.add_edge(function_id, return_id, Edge.extracted(EdgeKind.DATA_FLOW))
+        graph.add_edge(function_id, return_id, _python_flow_edge(graph, function_id, node, source_text))
         edges.append(DataFlowEdge(
             source_id=function_id.value,
             target_id=return_id.value,
@@ -362,7 +636,7 @@ def _ts_extract_python_return(
             source_name=_node_name(graph, function_id),
             target_name="return_value",
             flow_type="return_flow",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="python",
         ))
 
@@ -371,6 +645,21 @@ def _ts_python_target_name(node: Any) -> str | None:
     """Extract variable name from a Python assignment target."""
     if node.type == "identifier":
         return node.text.decode(errors="replace")
+    elif node.type == "attribute":
+        # Receiver paths are owner-local entities, not alias-resolved heap
+        # locations. Computed receivers need separate identity evidence.
+        fields = []
+        current = node
+        while current.type == "attribute":
+            field = current.child_by_field_name("attribute")
+            receiver = current.child_by_field_name("object")
+            if field is None or receiver is None:
+                return None
+            fields.append((field.text or b"").decode(errors="replace"))
+            current = receiver
+        if current.type == "identifier" and current.text in {b"self", b"cls"}:
+            return ".".join([(current.text or b"").decode(), *reversed(fields)])
+        return None
     elif node.type == "dotted_name":
         parts = [child.text.decode(errors="replace") for child in node.children]
         return ".".join(parts)
@@ -410,17 +699,7 @@ def _ts_python_call_chain(node: Any, source: str) -> str | None:
 
 def _ts_node_text(node: Any, source: str) -> str:
     """Extract text from a tree-sitter node."""
-    start = node.start_point[0]
-    end = node.end_point[0]
-    line_start = node.start_point[1]
-    line_end = node.end_point[1]
-    lines = source.split('\n')
-    if start == end:
-        return lines[start][line_start:line_end + 1]
-    result = [lines[start][line_start:]]
-    result.extend(lines[start + 1:end])
-    result.append(lines[end][:line_end + 1])
-    return '\n'.join(result)
+    return source.encode()[node.start_byte:node.end_byte].decode(errors="replace")
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -499,7 +778,7 @@ def _ts_extract_rust_let(
                     source_name=param,
                     target_name=let_name,
                     flow_type="param_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="rust",
                 ))
 
@@ -513,7 +792,7 @@ def _ts_extract_rust_let(
             source_name=_node_name(graph, function_id),
             target_name=let_name,
             flow_type="assignment",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="rust",
         ))
 
@@ -531,7 +810,7 @@ def _ts_extract_rust_let(
                 source_name=let_name,
                 target_name=f"{let_name}?.error",
                 flow_type="error_flow",
-                source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                source_text=_ts_node_text(node, source_text),
                 dialect="rust",
             ))
 
@@ -566,7 +845,7 @@ def _ts_extract_rust_return(
                     source_name=param,
                     target_name="return_value",
                     flow_type="return_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="rust",
                 ))
 
@@ -580,7 +859,7 @@ def _ts_extract_rust_return(
             source_name=_node_name(graph, function_id),
             target_name="return_value",
             flow_type="return_flow",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="rust",
         ))
 
@@ -619,7 +898,7 @@ def _ts_extract_rust_expression(
                             source_name=param,
                             target_name=chain_text,
                             flow_type="chain_flow",
-                            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                            source_text=_ts_node_text(node, source_text),
                             dialect="rust",
                         ))
 
@@ -744,7 +1023,7 @@ def _ts_extract_ts_let(
                     source_name=param,
                     target_name=var_name,
                     flow_type="param_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="typescript",
                 ))
 
@@ -758,7 +1037,7 @@ def _ts_extract_ts_let(
             source_name=_node_name(graph, function_id),
             target_name=var_name,
             flow_type="assignment",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="typescript",
         ))
 
@@ -796,7 +1075,7 @@ def _ts_extract_ts_expression(
                                 source_name=param,
                                 target_name=var_name,
                                 flow_type="param_flow",
-                                source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                                source_text=_ts_node_text(node, source_text),
                                 dialect="typescript",
                             ))
                 if not _has_edge_kind(graph, function_id, var_id, EdgeKind.DATA_FLOW):
@@ -809,7 +1088,7 @@ def _ts_extract_ts_expression(
                         source_name=_node_name(graph, function_id),
                         target_name=var_name,
                         flow_type="assignment",
-                        source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                        source_text=_ts_node_text(node, source_text),
                         dialect="typescript",
                     ))
 
@@ -835,7 +1114,7 @@ def _ts_extract_ts_expression(
                                 source_name=param,
                                 target_name=chain_text,
                                 flow_type="chain_flow",
-                                source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                                source_text=_ts_node_text(node, source_text),
                                 dialect="typescript",
                             ))
 
@@ -870,7 +1149,7 @@ def _ts_extract_ts_return(
                     source_name=param,
                     target_name="return_value",
                     flow_type="return_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="typescript",
                 ))
 
@@ -884,7 +1163,7 @@ def _ts_extract_ts_return(
             source_name=_node_name(graph, function_id),
             target_name="return_value",
             flow_type="return_flow",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="typescript",
         ))
 
@@ -1005,7 +1284,7 @@ def _ts_extract_java_var(
                     source_name=param,
                     target_name=var_name,
                     flow_type="param_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="java",
                 ))
 
@@ -1019,7 +1298,7 @@ def _ts_extract_java_var(
             source_name=_node_name(graph, function_id),
             target_name=var_name,
             flow_type="assignment",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="java",
         ))
 
@@ -1054,7 +1333,7 @@ def _ts_extract_java_return(
                     source_name=param,
                     target_name="return_value",
                     flow_type="return_flow",
-                    source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+                    source_text=_ts_node_text(node, source_text),
                     dialect="java",
                 ))
 
@@ -1068,7 +1347,7 @@ def _ts_extract_java_return(
             source_name=_node_name(graph, function_id),
             target_name="return_value",
             flow_type="return_flow",
-            source_text=source_text[node.start_point[0]:node.end_point[0] + 1].strip(),
+            source_text=_ts_node_text(node, source_text),
             dialect="java",
         ))
 
@@ -1319,7 +1598,8 @@ def extract_params(source_text: str, source_path: str = "") -> list[str]:
     Extracts parameter names from function signatures across languages.
     Uses dialect from source_path to choose the right parser.
     """
-    _detect_dialect(source_path)
+    if _detect_dialect(source_path) == "python":
+        return _extract_python_params(source_text)
     params: list[str] = []
 
     for line in source_text.splitlines():
@@ -1334,7 +1614,7 @@ def extract_params(source_text: str, source_path: str = "") -> list[str]:
 
         # Python: `def name(args):` or `async def name(args):`
         if trimmed.startswith("def ") or trimmed.startswith("async def "):
-            result = _extract_python_params(trimmed)
+            result = _extract_python_params(source_text)
             if result:
                 params.extend(result)
             break
@@ -1383,29 +1663,33 @@ def _extract_rust_params(line: str) -> list[str]:
     return params if params else []
 
 
-def _extract_python_params(line: str) -> list[str]:
-    """Extract Python function parameters."""
-    paren_start = line.find("(")
-    paren_end = line.find(")")
-    if paren_start == -1 or paren_end == -1:
+def _extract_python_params(source: str) -> list[str]:
+    """Read formal parameter bindings from one Python definition snippet."""
+    try:
+        import tree_sitter as ts
+        import tree_sitter_python
+    except ImportError:
         return []
-
-    args = line[paren_start + 1:paren_end]
-    params: list[str] = []
-
-    for arg in args.split(","):
-        arg = arg.strip()
-        if not arg or arg in ("self", "cls"):
-            continue
-
-        # Strip type annotations and defaults
-        name = arg.split(":")[0].split("=")[0].strip()
-        name = name.rstrip("?").strip()
-
-        if name and not name.startswith("_"):
-            params.append(name)
-
-    return params if params else []
+    root = ts.Parser(ts.Language(tree_sitter_python.language())).parse(source.encode()).root_node
+    definition = next((child for child in root.named_children if child.type != "comment"), None)
+    if definition is not None and definition.type == "decorated_definition":
+        definition = definition.child_by_field_name("definition")
+    if definition is None or definition.type != "function_definition":
+        return []
+    parameters = definition.child_by_field_name("parameters")
+    if parameters is None or parameters.has_error:
+        return []
+    names = []
+    wrappers = {"identifier", "list_splat_pattern", "dictionary_splat_pattern"}
+    for parameter in parameters.named_children:
+        name = parameter if parameter.type == "identifier" else parameter.child_by_field_name("name")
+        if name is None:
+            name = next((child for child in parameter.named_children if child.type in wrappers), None)
+        while name is not None and name.type in {"list_splat_pattern", "dictionary_splat_pattern"}:
+            name = next(iter(name.named_children), None)
+        if name is not None and name.type == "identifier":
+            names.append((name.text or b"").decode())
+    return names
 
 
 def _extract_ts_params(line: str) -> list[str]:

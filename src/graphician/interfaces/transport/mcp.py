@@ -213,7 +213,7 @@ class GraphicianMCP:
             "architecture_overview", "architecture", "god_nodes", "flows",
             "affected_flows", "blast_radius", "test_coverage", "hub_nodes",
             "community_split", "dead_code", "find_related", "minimal_context",
-            "context", "export_graphml", "paths", "rename_preview",
+            "context", "data_flow_slice", "statement_slice", "export_graphml", "paths", "rename_preview",
             "snapshot_diff", "differential", "token_savings", "token_benchmark",
         }
 
@@ -254,6 +254,8 @@ class GraphicianMCP:
             raise RuntimeError("Graph not loaded")
 
         match operation:
+            case "data_flow_slice" | "statement_slice":
+                return tool_response_cached(self.db_path, operation, params)
             case "minimal_context" | "context":
                 return self._op_minimal_context(graph, params)
             case "status":

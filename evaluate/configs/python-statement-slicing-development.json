@@ -1,0 +1,146 @@
+{
+  "format_version": 1,
+  "kind": "manually_authored_semantic_development_fixtures",
+  "semantics": "Backward data dependencies of normally returned values; control dependencies excluded. Parameter bindings are named separately from statement starts. May-executed loop paths are included. No external calls or alias modeling in these cases.",
+  "note": "Fixed before statement-slicing implementation. Not held-out, agent-success, or repository benchmark evidence. Entity may-flow can overapproximate these version-sensitive expectations.",
+  "cases": [
+    {
+      "name": "rename_chain",
+      "source": "def work(source):\n    original = source\n    renamed = original\n    return renamed\n",
+      "source_sha256": "5ea1133c8c17d41cce15a331d69f7ac76276e84503f685cdc0ad195e9238860e",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "source"
+      ],
+      "required_statement_start_lines": [
+        2,
+        3,
+        4
+      ],
+      "excluded_statement_start_lines": []
+    },
+    {
+      "name": "overwritten_definition",
+      "source": "def work(first, second):\n    value = first\n    value = second\n    return value\n",
+      "source_sha256": "f13fcf642435487c1788cdbdc2ebe274112bfc02d05aaf80e23a020be0eee428",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "second"
+      ],
+      "required_statement_start_lines": [
+        3,
+        4
+      ],
+      "excluded_statement_start_lines": [
+        2
+      ]
+    },
+    {
+      "name": "branch_alternatives",
+      "source": "def work(flag, left, right):\n    if flag:\n        value = left\n    else:\n        value = right\n    return value\n",
+      "source_sha256": "afba73730d06bc8bee569af700541b0616101370299b0ad092d78af4efda089c",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "left",
+        "right"
+      ],
+      "required_statement_start_lines": [
+        3,
+        5,
+        6
+      ],
+      "excluded_statement_start_lines": []
+    },
+    {
+      "name": "loop_carried_paths",
+      "source": "def work(source, flags):\n    for flag in flags:\n        if flag:\n            carried = source\n        else:\n            copied = carried\n    return copied\n",
+      "source_sha256": "867a02a49f105f2e50666904cd5a50f22b136a2418f87a14c0d6bcb7171d9506",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "source"
+      ],
+      "required_statement_start_lines": [
+        4,
+        6,
+        7
+      ],
+      "excluded_statement_start_lines": []
+    },
+    {
+      "name": "nested_scope_isolation",
+      "source": "def work(source, other):\n    value = source\n    def nested():\n        value = other\n        return value\n    return value\n",
+      "source_sha256": "179cc1a91fbd807f0fce4c5380342dea404c5326209cc13b251cfee56dbcf768",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "source"
+      ],
+      "required_statement_start_lines": [
+        2,
+        6
+      ],
+      "excluded_statement_start_lines": [
+        4,
+        5
+      ]
+    },
+    {
+      "name": "augmented_read_write",
+      "source": "def work(seed, increment):\n    value = seed\n    value += increment\n    return value\n",
+      "source_sha256": "4ec3db99d67eb31b7fc463764806d446f4487481e3826fa1a9394f8e595eee30",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "seed",
+        "increment"
+      ],
+      "required_statement_start_lines": [
+        2,
+        3,
+        4
+      ],
+      "excluded_statement_start_lines": []
+    },
+    {
+      "name": "comprehension_bindings",
+      "source": "def work(values, offset, item):\n    result = [item + offset for item in values]\n    return result\n",
+      "source_sha256": "312a4edc0314c8db753ad849e6a72b8e1662f24c5acdc907922ac9c2e2f1cba5",
+      "owner": "work",
+      "criterion": {
+        "entity": "return_value",
+        "direction": "backward"
+      },
+      "expected_parameter_names": [
+        "values",
+        "offset"
+      ],
+      "required_statement_start_lines": [
+        2,
+        3
+      ],
+      "excluded_statement_start_lines": []
+    }
+  ]
+}

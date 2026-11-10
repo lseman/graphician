@@ -32,6 +32,25 @@ def test_body_terms_are_stemmed_and_camel_identifiers_split():
     assert result["results"][0]["id"] == wanted.value
 
 
+def test_search_tool_preserves_camel_case_source_query():
+    graph = Graph()
+    wanted = definition(graph, "perform", "def perform():\n    validatePaymentCredentials()")
+    for params in ({"query": "  validatePaymentCredentials  "},
+                   {"target": "validatePaymentCredentials"}):
+        result = handle_search(graph, params)
+        assert result["hits"][0]["id"] == wanted.value
+        assert "source_match" in result["hits"][0]["reasons"]
+
+
+def test_search_tool_preserves_camel_case_query_with_persisted_index(tmp_path):
+    graph = Graph()
+    wanted = definition(graph, "perform", "def perform():\n    validatePaymentCredentials()")
+    with GraphStore(tmp_path / "graph.db") as store:
+        store.save_graph(graph)
+        result = handle_search(store.load_graph(), {"query": "validatePaymentCredentials"}, store=store)
+    assert result["hits"][0]["id"] == wanted.value
+
+
 def test_exact_symbol_lookup_wins_over_repeated_body_mentions():
     graph = Graph()
     wanted = definition(graph, "TokenBucket", "def TokenBucket():\n    return 1")

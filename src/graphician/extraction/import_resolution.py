@@ -19,8 +19,9 @@ class ModuleResolver:
 
     def __init__(self, graph: Graph, by_name: dict[str, list[NodeId]],
                  imports: dict[tuple[str, str], list[tuple[str, str]]],
-                 matches: Callable[[str, str, str], bool]):
+                 matches: Callable[[str, str, str], bool], *, include_type_exports: bool = False):
         self.graph, self.by_name, self.imports, self.matches = graph, by_name, imports, matches
+        self.include_type_exports = include_type_exports
         self.files = [node for _, node in graph.nodes() if node.kind is NodeKind.FILE and node.source_uri]
         known = {node.source_uri for node in self.files}
         for _, node in graph.nodes():
@@ -39,8 +40,14 @@ class ModuleResolver:
             if edge.kind is not EdgeKind.IMPORTS or owner is None or not owner.source_uri or not isinstance(module, str):
                 continue
             names = edge.properties.get("reexported_symbols", {})
-            if isinstance(names, dict) and (names or edge.properties.get("reexport_all")):
-                self.forwards.setdefault(owner.source_uri, []).append((module, names, bool(edge.properties.get("reexport_all"))))
+            wildcard = bool(edge.properties.get("reexport_all"))
+            if include_type_exports:
+                type_names = edge.properties.get("type_reexported_symbols", {})
+                if isinstance(type_names, dict):
+                    names = {**(names if isinstance(names, dict) else {}), **type_names}
+                wildcard |= bool(edge.properties.get("type_reexport_all"))
+            if isinstance(names, dict) and (names or wildcard):
+                self.forwards.setdefault(owner.source_uri, []).append((module, names, wildcard))
         self.module_files: dict[tuple[str, str], list[Node]] = {}
         self.cache: dict[tuple[str, str, str], list[NodeId]] = {}
 
@@ -104,7 +111,7 @@ class ModuleResolver:
                     continue
                 explicit = False
                 head, _, member = name.partition(".")
-                local = file.properties.get("exported_locals", {}).get(head)
+                local = self._exported_locals(file).get(head)
                 if isinstance(local, str):
                     explicit = True
                     candidates = [candidate for candidate in self.by_name.get(local, []) if not member
@@ -138,6 +145,17 @@ class ModuleResolver:
         return result
 
 
+    def selects_source(self, caller_uri: str, module: str, candidate_uri: str) -> bool:
+        """Honor source/declaration precedence even for partial symbol graphs."""
+        return (candidate_uri in self.path_index.candidates(module, caller_uri)
+                and self.matches(module, caller_uri, candidate_uri))
+
+    def _exported_locals(self, owner: Node) -> dict[str, str]:
+        names = owner.properties.get("exported_locals", {})
+        if self.include_type_exports:
+            return {**names, **owner.properties.get("type_exported_locals", {})}
+        return names
+
     def namespace_members(self, namespace_id: NodeId, member: str) -> list[NodeId]:
         """Follow only explicitly exported members of a source namespace."""
         current = namespace_id
@@ -145,14 +163,14 @@ class ModuleResolver:
             owner = self.graph.node(current)
             if owner is None or owner.kind is not NodeKind.MODULE or not owner.properties.get("is_namespace"):
                 return []
-            local = owner.properties.get("exported_locals", {}).get(part, part)
+            local = self._exported_locals(owner).get(part, part)
             if not isinstance(local, str) or local in owner.properties.get("reassigned_bindings", []):
                 return []
             target = self.graph.find_by_qname(owner.qualified_name + "::" + local)
             node = self.graph.node(target) if target is not None else None
             if node is None or (not owner.properties.get("implicit_exports")
                                 and part not in node.properties.get("exported_names", [])
-                                and part not in owner.properties.get("exported_locals", {})):
+                                and part not in self._exported_locals(owner)):
                 return []
             assert target is not None
             current = target

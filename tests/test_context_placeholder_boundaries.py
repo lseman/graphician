@@ -1,0 +1,75 @@
+"""Unresolved bare-call nodes must not bridge unrelated callers in context."""
+
+import pytest
+
+from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
+from graphician.interfaces.cli.response import _minimal_context
+
+
+def make_graph():
+    graph = Graph()
+    ids = {name: graph.add_node(Node.new(NodeKind.FUNCTION, name))
+           for name in ("start", "unrelated", "resolved", "related", "call::save")}
+    graph.add_edge(ids["start"], ids["call::save"], Edge.ambiguous(EdgeKind.CALLS))
+    graph.add_edge(ids["unrelated"], ids["call::save"], Edge.ambiguous(EdgeKind.CALLS))
+    graph.add_edge(ids["start"], ids["resolved"], Edge.extracted(EdgeKind.CALLS))
+    graph.add_edge(ids["related"], ids["resolved"], Edge.extracted(EdgeKind.CALLS))
+    return graph
+
+
+def test_unresolved_call_is_visible_but_not_a_context_bridge():
+    result = _minimal_context(make_graph(), {"target": "start", "max_hops": 2})
+    nodes = {node["qualified_name"]: node for node in result["nodes"]}
+    assert set(nodes) == {"start", "resolved", "related", "call::save"}
+    assert nodes["call::save"]["traversal_boundary"] == "unresolved_call"
+    assert all(edge["source"] != "unrelated" for edge in result["edges"])
+
+
+def test_explicit_placeholder_target_can_inspect_potential_callers():
+    result = _minimal_context(make_graph(), {"target": "call::save", "max_hops": 1})
+    assert {node["qualified_name"] for node in result["nodes"]} == {"call::save", "start", "unrelated"}
+
+
+@pytest.mark.parametrize("edge_kind", [EdgeKind.INHERITS, EdgeKind.IMPLEMENTS])
+def test_unresolved_base_does_not_bridge_unrelated_types(edge_kind):
+    graph = Graph()
+    ids = {name: graph.add_node(Node.new(NodeKind.CLASS, name)) for name in
+           ("file::a::Owner", "file::b::Unrelated", "file::shared::Parent",
+            "file::c::Related", "type::Base")}
+    for child in ("file::a::Owner", "file::b::Unrelated"):
+        graph.add_edge(ids[child], ids["type::Base"], Edge.extracted(edge_kind))
+    for child in ("file::a::Owner", "file::c::Related"):
+        graph.add_edge(ids[child], ids["file::shared::Parent"], Edge.extracted(edge_kind))
+    result = _minimal_context(graph, {"target": "file::a::Owner", "max_hops": 2})
+    nodes = {node["qualified_name"]: node for node in result["nodes"]}
+    assert set(nodes) == {"file::a::Owner", "file::shared::Parent", "file::c::Related", "type::Base"}
+    assert nodes["type::Base"]["traversal_boundary"] == "unresolved_type"
+    direct = _minimal_context(graph, {"target": "type::Base", "max_hops": 1})
+    assert {node["qualified_name"] for node in direct["nodes"]} == {
+        "type::Base", "file::a::Owner", "file::b::Unrelated",
+    }
+
+
+@pytest.mark.parametrize("name, properties", [
+    ("stub::list", {}), ("external::list", {"is_stub": True}),
+    ("external::import::list", {"_stub": True}),
+])
+def test_external_stub_is_visible_without_bridging_its_users(name, properties):
+    graph = Graph()
+    owner = graph.add_node(Node.new(NodeKind.FUNCTION, "file::a.py::owner"))
+    unrelated = graph.add_node(Node.new(NodeKind.FUNCTION, "file::b.py::unrelated"))
+    stub = Node.new(NodeKind.CLASS, name).with_source("<python-stdlib:list>", 0, 0)
+    for key, value in properties.items():
+        stub = stub.with_property(key, value)
+    external = graph.add_node(stub)
+    graph.add_edge(owner, external, Edge.extracted(EdgeKind.CALLS))
+    graph.add_edge(unrelated, external, Edge.extracted(EdgeKind.CALLS))
+    result = _minimal_context(graph, {"target": "file::a.py::owner", "max_hops": 2})
+    nodes = {node["qualified_name"]: node for node in result["nodes"]}
+    assert set(nodes) == {"file::a.py::owner", name}
+    assert nodes[name]["traversal_boundary"] == "external_stub"
+    assert len(result["edges"]) == 1
+    direct = _minimal_context(graph, {"target": name, "max_hops": 1})
+    assert {node["qualified_name"] for node in direct["nodes"]} == {
+        name, "file::a.py::owner", "file::b.py::unrelated",
+    }

@@ -2,11 +2,10 @@
 //! Emits: File, Namespace, Class, Struct, Function, Method, Module
 
 use pyo3::prelude::*;
-use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
-use crate::{is_test_file_path, is_test_name, should_suppress_call_placeholder};
+use crate::{is_test_file_path, is_test_name};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -23,7 +22,7 @@ pub fn extract_cpp_file(
     })?;
     let source_str = String::from_utf8_lossy(source).into_owned();
     let tree = parser
-        .parse(&source_str, None)
+        .parse(source, None)
         .ok_or_else(|| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("parse failed"))?;
     let root = tree.root_node();
 
@@ -49,7 +48,7 @@ pub fn extract_cpp_file(
         calls: Vec::new(),
     };
 
-    let lines = source_str.lines().count();
+    let lines = source.split(|&byte| byte == b'\n').count();
     result.nodes.push(ExtractedNode {
         kind: "file".to_string(),
         qualified_name: file_qn_full.clone(),
@@ -58,7 +57,8 @@ pub fn extract_cpp_file(
         line_start: 0,
         line_end: lines,
         source_text: Some(source_str.clone()),
-        properties: vec![("dialect".to_string(), "cpp".to_string())],
+        properties: std::iter::once(("dialect".to_string(), "cpp".to_string()))
+            .chain(crate::parse_quality_properties(root)).collect(),
     });
 
     walk_scope(
@@ -72,40 +72,29 @@ pub fn extract_cpp_file(
         &mut result,
     );
 
-    // Namespace imports
-    let ns_query = Query::new(
-        &lang,
-        r#"(namespace_definition name: (namespace_identifier) @name)"#,
-    )
-    .map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("invalid query: {}", e))
-    })?;
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(&ns_query, root, source.as_ref());
-    while let Some(m) = matches.next() {
-        for cap in m.captures {
-            let name = text(&cap.node, source.as_ref());
-            if !name.is_empty() {
-                let ns_qn = format!("namespace::{}", name);
+    // Literal includes are dependencies; namespace declarations are definitions.
+    let mut pending = vec![root];
+    while let Some(node) = pending.pop() {
+        if node.kind() == "preproc_include" {
+            let Some(path) = node.child_by_field_name("path") else { continue; };
+            if !matches!(path.kind(), "string_literal" | "system_lib_string") { continue; }
+            let name = text(&path, source).trim_matches('"').trim_matches(|c| c == '<' || c == '>').to_string();
+            if name.is_empty() { continue; }
+            let qn = format!("include::{}", name);
+            if !result.nodes.iter().any(|node| node.qualified_name == qn) {
                 result.nodes.push(ExtractedNode {
-                    kind: "module".to_string(),
-                    qualified_name: ns_qn.clone(),
-                    name: name,
-                    source_uri: None,
-                    line_start: 0,
-                    line_end: 0,
-                    source_text: None,
+                    kind: "module".to_string(), qualified_name: qn.clone(), name,
+                    source_uri: None, line_start: 0, line_end: 0, source_text: None,
                     properties: vec![("dialect".to_string(), "cpp".to_string())],
                 });
-                result.edges.push(ExtractedEdge {
-                    src_qn: file_qn_full.clone(),
-                    dst_qn: ns_qn,
-                    kind: "imports".to_string(),
-                    conf_class: "extracted".to_string(),
-                    confidence: 1.0,
-                    properties: vec![],
-                });
             }
+            result.edges.push(ExtractedEdge {
+                src_qn: file_qn_full.clone(), dst_qn: qn,
+                kind: "imports".to_string(), conf_class: "extracted".to_string(),
+                confidence: 1.0, properties: vec![],
+            });
+        } else {
+            pending.extend(node.named_children(&mut node.walk()));
         }
     }
 
@@ -148,7 +137,7 @@ fn walk_scope(
                 };
                 let start = (child.start_position().row + 1) as usize;
                 let end = (child.end_position().row + 1) as usize;
-                let src_text = super::truncated_source_text(source_str, start, end);
+                let src_text = super::javascript::scope_source(child, source);
 
                 result.nodes.push(ExtractedNode {
                     kind: kind.to_string(),
@@ -223,12 +212,17 @@ fn walk_scope(
                 let Some(declarator) = child.child_by_field_name("declarator") else {
                     continue;
                 };
-                let name_node = declarator
-                    .child_by_field_name("name")
-                    .or_else(|| declarator.child_by_field_name("declarator"));
-                let Some(name_node) = name_node else {
-                    continue;
-                };
+                let mut name_node = declarator;
+                while matches!(name_node.kind(), "function_declarator" | "pointer_declarator" |
+                    "reference_declarator" | "parenthesized_declarator" | "attributed_declarator") {
+                    let nested = name_node.child_by_field_name("declarator").or_else(|| {
+                        if matches!(name_node.kind(), "reference_declarator" | "parenthesized_declarator") {
+                            name_node.named_child(0)
+                        } else { None }
+                    });
+                    let Some(nested) = nested else { break; };
+                    name_node = nested;
+                }
                 let name = text(&name_node, source);
                 if name.is_empty() {
                     continue;
@@ -241,7 +235,7 @@ fn walk_scope(
                 };
                 let start = (child.start_position().row + 1) as usize;
                 let end = (child.end_position().row + 1) as usize;
-                let src_text = super::truncated_source_text(source_str, start, end);
+                let src_text = super::javascript::scope_source(child, source);
 
                 let mut props = vec![("dialect".to_string(), "cpp".to_string())];
                 if is_test {
@@ -276,50 +270,35 @@ fn walk_scope(
                 }
             }
             "namespace_definition" => {
-                if let Some(name_node) = child.child_by_field_name("name") {
-                    let name = text(&name_node, source);
-                    if !name.is_empty() {
-                        let ns_qn = if scope.is_empty() {
-                            format!("{}::{}", file_qn, name)
-                        } else {
-                            format!("{}::{}::{}", file_qn, scope.join("::"), name)
-                        };
-                        let start = (child.start_position().row + 1) as usize;
-                        let end = (child.end_position().row + 1) as usize;
-                        result.nodes.push(ExtractedNode {
-                            kind: "module".to_string(),
-                            qualified_name: ns_qn.clone(),
-                            name: name.clone(),
-                            source_uri: Some(file_path.to_string()),
-                            line_start: start,
-                            line_end: end,
-                            source_text: None,
-                            properties: vec![("dialect".to_string(), "cpp".to_string())],
-                        });
-                        result.edges.push(ExtractedEdge {
-                            src_qn: file_qn.to_string(),
-                            dst_qn: ns_qn.clone(),
-                            kind: "defines".to_string(),
-                            conf_class: "extracted".to_string(),
-                            confidence: 1.0,
-                            properties: vec![],
-                        });
-                        if let Some(body) = child.child_by_field_name("body") {
-                            let mut child_scope = scope.to_vec();
-                            child_scope.push(name);
-                            walk_scope(
-                                &body,
-                                source_str,
-                                file_qn,
-                                file_path,
-                                &child_scope,
-                                file_is_test,
-                                source,
-                                result,
-                            );
-                        }
-                    }
+                let name = child.child_by_field_name("name")
+                    .map(|name| text(&name, source)).unwrap_or_else(|| "__anon".to_string());
+                if name.is_empty() { continue; }
+                let ns_qn = if scope.is_empty() {
+                    format!("{}::{}", file_qn, name)
+                } else {
+                    format!("{}::{}::{}", file_qn, scope.join("::"), name)
+                };
+                result.nodes.push(ExtractedNode {
+                    kind: "module".to_string(), qualified_name: ns_qn.clone(), name: name.clone(),
+                    source_uri: Some(file_path.to_string()),
+                    line_start: child.start_position().row + 1,
+                    line_end: child.end_position().row + 1,
+                    source_text: super::javascript::scope_source(child, source),
+                    properties: vec![("dialect".to_string(), "cpp".to_string())],
+                });
+                result.edges.push(ExtractedEdge {
+                    src_qn: owner_qn(file_qn, scope), dst_qn: ns_qn,
+                    kind: "defines".to_string(), conf_class: "extracted".to_string(),
+                    confidence: 1.0, properties: vec![],
+                });
+                if let Some(body) = child.child_by_field_name("body") {
+                    let mut child_scope = scope.to_vec();
+                    child_scope.push(name);
+                    walk_scope(&body, source_str, file_qn, file_path, &child_scope, file_is_test, source, result);
                 }
+            }
+            "preproc_if" | "preproc_ifdef" | "preproc_elif" | "preproc_else" | "template_declaration" | "field_declaration" => {
+                walk_scope(&child, source_str, file_qn, file_path, scope, file_is_test, source, result);
             }
             _ => {}
         }
@@ -354,36 +333,54 @@ fn emit_calls(
     caller_qn: &str,
     result: &mut ExtractionResult,
 ) {
-    let mut stack: Vec<tree_sitter::Node> = children(node);
+    let mut stack = children(node);
     while let Some(child) = stack.pop() {
+        if child.kind() == "lambda_expression" {
+            if let Some(captures) = child.child_by_field_name("captures") { stack.push(captures); }
+            continue;
+        }
+        if matches!(child.kind(), "class_specifier" | "struct_specifier" | "function_definition") {
+            continue;
+        }
         if child.kind() == "call_expression" {
-            if let Some(func) = child.child_by_field_name("function") {
-                let mut name = None;
-                let receiver = None;
-                match func.kind() {
-                    "identifier" => {
-                        name = Some(text(&func, source));
-                    }
+            let mut function = child.child_by_field_name("function");
+            let mut qualifiers = Vec::new();
+            while let Some(func) = function {
+                function = match func.kind() {
+                    "parenthesized_expression" => func.named_child(0),
+                    "template_function" | "template_method" => func.child_by_field_name("name"),
                     "qualified_identifier" => {
-                        let parts: Vec<String> = func
-                            .children(&mut func.walk())
-                            .filter(|n| n.kind() == "identifier")
-                            .map(|n| text(&n, source))
-                            .collect();
-                        if !parts.is_empty() {
-                            name = Some(parts.join("::"));
+                        if let Some(scope) = func.child_by_field_name("scope") {
+                            qualifiers.push(text(&scope, source));
+                        }
+                        func.child_by_field_name("name")
+                    }
+                    _ => break,
+                };
+            }
+            if let Some(func) = function {
+                let mut receiver = if qualifiers.is_empty() { None } else { Some(qualifiers.join("::")) };
+                let mut name = None;
+                match func.kind() {
+                    "identifier" | "field_identifier" => name = Some(text(&func, source)),
+                    "field_expression" => {
+                        let mut field = func.child_by_field_name("field");
+                        while let Some(target) = field {
+                            if !matches!(target.kind(), "template_method" | "template_function") { break; }
+                            field = target.child_by_field_name("name");
+                        }
+                        if let Some(field) = field {
+                            name = Some(text(&field, source));
+                            receiver = func.child_by_field_name("argument").map(|arg| text(&arg, source));
                         }
                     }
                     _ => {}
                 }
-                if let Some(n) = name {
-                    if !n.starts_with('_') && !should_suppress_call_placeholder(&n) {
-                        result.calls.push(CallPlaceholder {
-                            caller_qn: caller_qn.to_string(),
-                            callee_qn: format!("call::{}", n),
-                            receiver,
-                        });
-                    }
+                if let Some(name) = name.filter(|name| !name.is_empty()) {
+                    result.calls.push(CallPlaceholder {
+                        caller_qn: caller_qn.to_string(), callee_qn: format!("call::{}", name),
+                        receiver, shadowed_bindings: Vec::new(),
+                    });
                 }
             }
         }

@@ -85,6 +85,7 @@ if _lib_path is not None:
     save_graph_sqlite = getattr(_mod, "save_graph_sqlite", None)
     save_graph_incremental_sqlite = getattr(_mod, "save_graph_incremental_sqlite", None)
     load_graph_sqlite = getattr(_mod, "load_graph_sqlite", None)
+    sqlite_runtime_identity = getattr(_mod, "sqlite_runtime_identity", None)
     NativeGraph = _mod.NativeGraph
     HAS_RUST = True
 else:
@@ -111,6 +112,7 @@ else:
     save_graph_sqlite = None
     save_graph_incremental_sqlite = None
     load_graph_sqlite = None
+    sqlite_runtime_identity = None
     NativeGraph = None
 
     def available() -> bool:
@@ -148,6 +150,7 @@ __all__ = [
     "plan_type_resolution",
     "save_graph_incremental_sqlite",
     "save_graph_sqlite",
+    "sqlite_runtime_identity",
     "trigram_candidates",
     "version",
 ]

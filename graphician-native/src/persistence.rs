@@ -2,6 +2,15 @@
 
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
+
+/// A version match alone cannot distinguish separate copies of SQLite.
+#[pyfunction]
+pub fn sqlite_runtime_identity() -> (String, usize) {
+    (
+        rusqlite::version().to_string(),
+        rusqlite::ffi::sqlite3_libversion as *const () as usize,
+    )
+}
 use rusqlite::{params, Connection};
 use std::collections::HashMap;
 use std::collections::HashSet;

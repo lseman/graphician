@@ -29,7 +29,7 @@ def _add_node(
     graph: Graph,
     kind: NodeKind,
     qn: str,
-    path: Path,
+    path: Path | None,
     line_start: int,
     line_end: int,
     source_text: str | None = None,
@@ -38,9 +38,13 @@ def _add_node(
     """Add a node to the graph, deduplicating by qualified_name."""
     existing = graph.find_by_qname(qn)
     if existing is not None:
-        return existing
+        previous = graph.node(existing)
+        if not (props and props.get("is_declaration") is False and previous is not None
+                and previous.properties.get("is_declaration") is True):
+            return existing
     node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
+    if path is not None:
+        node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source_text is not None:
         node = node.with_source_text(source_text)
     if props:
@@ -57,7 +61,7 @@ def _parse_properties(props: Any) -> dict[str, Any]:
     if isinstance(props, dict):
         import json
         result = dict(props)
-        for key in ("imported_symbols", "exported_names", "local_bindings", "reassigned_bindings", "reexported_symbols", "reexport_all", "exported_locals"):
+        for key in ("parse_error_count", "parse_error_samples", "imported_symbols", "type_imported_symbols", "type_reexported_symbols", "type_reexport_all", "type_exported_locals", "exported_names", "local_bindings", "reassigned_bindings", "reexported_symbols", "reexport_all", "exported_locals"):
             if isinstance(result.get(key), str):
                 with suppress(json.JSONDecodeError):
                     result[key] = json.loads(result[key])
@@ -107,7 +111,7 @@ def _extract_file(
         file_qn_full,
         record_path,
         0,
-        0,
+        raw.count(b"\n"),
         source_text=source,
         props=file_properties,
     )
@@ -118,24 +122,26 @@ def _extract_file(
             continue
         kind_map = {
             "function": NodeKind.FUNCTION,
+            "macro": NodeKind.FUNCTION,
             "class": NodeKind.CLASS,
             "method": NodeKind.METHOD,
             "trait": NodeKind.TRAIT,
             "type": NodeKind.TYPE,
             "variable": NodeKind.VARIABLE,
+            "constant": NodeKind.VARIABLE,
             "module": NodeKind.MODULE,
         }
         kind = kind_map.get(node_data["kind"], NodeKind.FUNCTION)
         props = _parse_properties(node_data.get("properties", {}))
-        synthetic_module = kind is NodeKind.MODULE and not node_data.get("source_uri")
+        synthetic = not node_data.get("source_uri")
         _add_node(
             graph,
             kind,
             node_data["qualified_name"],
-            Path("") if synthetic_module else record_path,
+            None if synthetic else record_path,
             max(0, node_data["line_start"] - 1),
             max(0, node_data["line_end"] - 1),
-            source_text=None if synthetic_module else node_data.get("source_text", ""),
+            source_text=None if synthetic else node_data.get("source_text", ""),
             props=props,
         )
 
@@ -181,7 +187,7 @@ def _extract_file(
             graph,
             NodeKind.FUNCTION,
             callee_qn,
-            Path(""),
+            None,
             0,
             0,
             props={"dialect": dialect},
@@ -189,6 +195,8 @@ def _extract_file(
         edge = Edge.ambiguous(EdgeKind.CALLS)
         if receiver:
             edge = edge.with_property("call_receiver", receiver)
+        if call_data.get("shadowed_bindings"):
+            edge = edge.with_property("call_shadowed_bindings", call_data["shadowed_bindings"])
         graph.add_edge(caller_id, callee_id, edge)
 
 

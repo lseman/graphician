@@ -28,7 +28,7 @@ from graphician.core.id import NodeId
 from graphician.core.node import NodeKind
 
 # Import shared utilities from base.py
-from .base import _add_node, _children, _text
+from .base import _add_node, _children, _parse_quality, _text
 
 
 def _extract_annotations(node: ts.Node, source: str) -> list[str]:
@@ -58,12 +58,16 @@ def _emit_calls(
     stack = _children(node)
     while stack:
         child = stack.pop()
+        if child.type in {"lambda_expression", "class_declaration", "interface_declaration",
+                          "enum_declaration", "record_declaration",
+                          "method_declaration", "constructor_declaration"}:
+            continue
         if child.type == "method_invocation":
             name_node = child.child_by_field_name("name")
             if name_node:
                 name = _text(name_node)
                 callee_qn = f"call::{name}"
-                callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
+                callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, None, 0, 0)
                 edge = Edge.ambiguous(EdgeKind.CALLS)
                 object_node = child.child_by_field_name("object")
                 if object_node:
@@ -88,7 +92,7 @@ def extract_file(
 
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source)
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, raw.count(b"\n"), source, props=_parse_quality(root))
 
     _walk_body(root, source, graph, file_qn, record_path, file_id, [])
 
@@ -122,12 +126,39 @@ def _walk_body(
                 mod_qn = f"module::{import_path}"
                 mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0)
                 graph.add_edge(parent_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
-        elif child.type == "class_declaration":
+        elif child.type in {"class_declaration", "enum_declaration", "record_declaration"}:
             _handle_class(child, source, graph, file_qn, path, parent_id, scope)
         elif child.type == "interface_declaration":
             _handle_interface(child, source, graph, file_qn, path, parent_id, scope)
-        elif child.type == "method_declaration":
+        elif child.type == "enum_body_declarations":
+            _walk_body(child, source, graph, file_qn, path, parent_id, scope)
+        elif child.type in {"method_declaration", "constructor_declaration"}:
             _handle_method(child, source, graph, file_qn, path, parent_id, scope, False)
+
+
+def _emit_heritage(node: ts.Node, graph: Graph, owner: NodeId) -> None:
+    for clause in node.named_children:
+        if clause.type not in {"superclass", "super_interfaces", "extends_interfaces"}:
+            continue
+        is_class = clause.type == "superclass"
+        edge_kind = EdgeKind.IMPLEMENTS if clause.type == "super_interfaces" else EdgeKind.INHERITS
+        pending = list(clause.named_children)
+        while pending:
+            target = pending.pop()
+            if target.type == "type_list":
+                pending.extend(target.named_children)
+                continue
+            while target.type == "generic_type":
+                base = target.named_child(0)
+                if base is None:
+                    break
+                target = base
+            if target.type not in {"type_identifier", "scoped_type_identifier"}:
+                continue
+            name = _text(target)
+            target_id = _add_node(graph, NodeKind.CLASS if is_class else NodeKind.TRAIT,
+                                  "type::" + name, None, 0, 0)
+            graph.add_edge(owner, target_id, Edge.extracted(edge_kind))
 
 
 def _handle_class(
@@ -149,6 +180,8 @@ def _handle_class(
 
     annotations = _extract_annotations(node, source)
     props: dict = {}
+    if node.type in {"enum_declaration", "record_declaration"}:
+        props["role"] = node.type.removesuffix("_declaration")
     if annotations:
         props["annotations"] = annotations
 
@@ -157,24 +190,7 @@ def _handle_class(
                          _text(node), props)
     graph.add_edge(parent_id, class_id, Edge.extracted(EdgeKind.DEFINES))
 
-    # Handle extends (superclass)
-    superclass = node.child_by_field_name("superclass")
-    if superclass:
-        type_node = superclass.child_by_field_name("type")
-        super_name = _text(type_node) if type_node else _text(superclass)
-        super_qn = f"type::{super_name}"
-        super_id = _add_node(graph, NodeKind.CLASS, super_qn, Path(""), 0, 0)
-        graph.add_edge(class_id, super_id, Edge.extracted(EdgeKind.INHERITS))
-
-    # Handle implements (interfaces)
-    super_interfaces = node.child_by_field_name("super_interfaces")
-    if super_interfaces:
-        for iface in _children(super_interfaces):
-            if iface.type == "identifier":
-                iface_name = _text(iface)
-                iface_qn = f"type::{iface_name}"
-                iface_id = _add_node(graph, NodeKind.TRAIT, iface_qn, Path(""), 0, 0)
-                graph.add_edge(class_id, iface_id, Edge.extracted(EdgeKind.IMPLEMENTS))
+    _emit_heritage(node, graph, class_id)
 
     # Walk class body
     body = node.child_by_field_name("body")
@@ -209,15 +225,7 @@ def _handle_interface(
                          _text(node), props)
     graph.add_edge(parent_id, iface_id, Edge.extracted(EdgeKind.DEFINES))
 
-    # Handle extends (parent interfaces)
-    super_interfaces = node.child_by_field_name("super_interfaces")
-    if super_interfaces:
-        for iface in _children(super_interfaces):
-            if iface.type == "identifier":
-                iface_name = _text(iface)
-                iface_qn = f"type::{iface_name}"
-                iface_id = _add_node(graph, NodeKind.TRAIT, iface_qn, Path(""), 0, 0)
-                graph.add_edge(iface_id, iface_id, Edge.extracted(EdgeKind.INHERITS))
+    _emit_heritage(node, graph, iface_id)
 
     # Walk interface body
     body = node.child_by_field_name("body")
@@ -244,9 +252,19 @@ def _handle_method(
     qn = f"{file_qn}::{'::'.join(child_scope)}"
 
     annotations = _extract_annotations(node, source)
-    props: dict = {}
+    props: dict = ({"role": "constructor"}
+                   if node.type == "constructor_declaration" else {})
     if annotations:
         props["annotations"] = annotations
+    if node.type == "method_declaration" and node.child_by_field_name("body") is None:
+        props["is_declaration"] = True
+        in_interface = node.parent is not None and node.parent.type == "interface_body"
+        abstract_modifier = any(
+            child.type == "modifiers" and any(token.type == "abstract" for token in child.children)
+            for child in node.named_children
+        )
+        if in_interface or abstract_modifier:
+            props["is_abstract"] = True
 
     method_id = _add_node(graph, NodeKind.METHOD, qn, path,
                           node.start_point.row, node.end_point.row,

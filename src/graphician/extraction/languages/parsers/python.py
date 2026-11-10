@@ -16,6 +16,7 @@ from graphician.core.node import Node, NodeKind
 from .base import (
     _extract_decorators,
     _is_test_name,
+    _parse_quality,
     _text,
 )
 
@@ -135,6 +136,28 @@ def _add_node(
     return result
 
 
+def _call_shadowed_bindings(node: ts.Node, source: bytes) -> list[str]:
+    """Comprehension targets are local except in the first iterable."""
+    bindings: set[str] = set()
+    parent = node.parent
+    while parent is not None:
+        if parent.type in {"list_comprehension", "set_comprehension", "dictionary_comprehension", "generator_expression"}:
+            clauses = [child for child in parent.named_children if child.type == "for_in_clause"]
+            first = clauses[0].child_by_field_name("right") if clauses else None
+            if first is None or not (first.start_byte <= node.start_byte < first.end_byte):
+                for clause in clauses:
+                    target = clause.child_by_field_name("left")
+                    pending = [target] if target is not None else []
+                    while pending:
+                        pattern = pending.pop()
+                        if pattern.type == "identifier":
+                            bindings.add(_text(pattern, source))
+                        elif pattern.type not in {"attribute", "subscript"}:
+                            pending.extend(pattern.named_children)
+        parent = parent.parent
+    return sorted(bindings)
+
+
 def _emit_calls(
     node: ts.Node,
     graph: Graph,
@@ -143,10 +166,25 @@ def _emit_calls(
     suppress_types: tuple[str, ...] | None = None,
 ) -> None:
     if suppress_types is None:
-        suppress_types = ("function_definition", "class_definition")
+        suppress_types = ("function_definition", "class_definition", "lambda")
     stack = list(node.children)
     while stack:
         child = stack.pop()
+        if child.type in {"lambda", "function_definition"}:
+            # Defaults run in the creation scope. Annotations have separate
+            # version/future-import semantics and are not evaluated here.
+            parameters = child.child_by_field_name("parameters")
+            if parameters is not None:
+                for parameter in parameters.named_children:
+                    value = parameter.child_by_field_name("value")
+                    if value is not None:
+                        stack.append(value)
+            continue
+        if child.type == "class_definition":
+            bases = child.child_by_field_name("superclasses")
+            if bases is not None:
+                stack.append(bases)
+            continue
         if child.type in suppress_types:
             continue
         if child.type == "call":
@@ -177,6 +215,8 @@ def _emit_calls(
                 edge = Edge.ambiguous(EdgeKind.CALLS)
                 if receiver:
                     edge = edge.with_property("call_receiver", receiver)
+                if shadowed := _call_shadowed_bindings(child, source):
+                    edge = edge.with_property("call_shadowed_bindings", shadowed)
                 graph.add_edge(caller_id, callee_id, edge)
         stack.extend(child.children)
 
@@ -192,6 +232,7 @@ def _walk_scope(
     file_is_test: bool,
     source: bytes,
 ) -> None:
+    _emit_imports(node, graph, parent_id, source)
     for child in node.children:
         if child.type == "decorated_definition":
             _walk_scope(
@@ -204,6 +245,17 @@ def _walk_scope(
             _handle_function(
                 child, graph, file_qn, path, parent_id, scope, parent_is_class, file_is_test,
                 source,
+            )
+        elif child.type in {
+            "block", "if_statement", "elif_clause", "else_clause", "try_statement",
+            "except_clause", "except_group_clause", "finally_clause", "with_statement",
+            "for_statement", "while_statement", "match_statement", "case_clause",
+        }:
+            # Control-flow suites share their enclosing lexical scope. Definitions
+            # still enter their own scope through the handlers above.
+            _walk_scope(
+                child, graph, file_qn, path, parent_id, scope, parent_is_class,
+                file_is_test, source,
             )
 
 
@@ -270,6 +322,7 @@ def _handle_class(
 
     # Walk class body
     if body:
+        _emit_calls(body, graph, class_id, source)
         _walk_scope(body, graph, file_qn, path, class_id, child_scope, True, file_is_test, source)
 
 
@@ -381,6 +434,7 @@ def _emit_imports(
                                    props={"dialect": "python"})
                 import_edge = Edge.extracted(EdgeKind.IMPORTS)
                 import_edge.properties["module_path"] = module_path
+                import_edge.properties["loaded_module"] = module_path
                 import_edge.properties["imported_symbols"] = imported_symbols
                 graph.add_edge(file_id, mod_id, import_edge)
 
@@ -398,10 +452,12 @@ def extract_file(
 
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0,
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, raw.count(b"\n"),
                         raw.decode("utf-8", errors="replace"),
-                        props={"dialect": "python"})
+                        props={"dialect": "python", **_parse_quality(root)})
 
-    _emit_imports(root, graph, file_id, raw)
     _walk_scope(root, graph, file_qn, record_path, file_id, [], False,
                 _is_test_name(path.stem), raw)
+    _emit_calls(root, graph, file_id, raw)
+    from .python_bindings import apply_python_bindings
+    apply_python_bindings(graph, file_qn, raw.decode("utf-8", errors="replace"), str(record_path))

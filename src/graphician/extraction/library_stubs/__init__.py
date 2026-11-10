@@ -86,7 +86,7 @@ def _get_stub_lookup() -> dict[str, list[tuple[str, str]]]:
 
 def _create_stub_node(graph: Graph, type_name: str, dialect: str) -> NodeId | None:
     """Create or return an existing stub node for a library type."""
-    stub_name = f"stub::{type_name}"
+    stub_name = f"stub::{dialect}::{type_name}"
     existing = graph.find_by_qname(stub_name)
     if existing is not None:
         return existing
@@ -152,13 +152,6 @@ def resolve_library_stubs(graph: Graph) -> int:
     lookup = _get_stub_lookup()
     imports = _build_imported_symbol_modules(graph)
 
-    # Gather all stub type names that already have nodes (avoid duplicates)
-    stub_type_nodes: dict[str, NodeId] = {}
-    for nid, node in graph.nodes():
-        if node.qualified_name.startswith("stub::"):
-            type_name = node.qualified_name[len("stub::"):]
-            stub_type_nodes[type_name] = nid
-
     # Collect edges to process (avoid mutation during iteration)
     edge_data = []
     for eid, src, dst, edge in graph.edges():
@@ -179,16 +172,19 @@ def resolve_library_stubs(graph: Graph) -> int:
         method_name = callee_qn[6:]  # strip "call::"
         receiver = edge.properties.get("call_receiver")
         local = receiver.split(".", 1)[0] if isinstance(receiver, str) else method_name
+        if local in edge.properties.get("call_shadowed_bindings", []):
+            continue
         bindings, shadowed = _visible_imports(graph, src, local, imports)
         if shadowed is not None:
             continue
+        source_node = graph.node(src)
+        source_dialect = _source_dialect(source_node.source_uri if source_node is not None else None)
+        if (source_dialect in {"python", "javascript"} and isinstance(receiver, str)
+                and not all(part.replace("$", "_").isidentifier() for part in receiver.split("."))):
+            # Returned objects require return-type evidence, including calls
+            # through aliases where the receiver no longer starts with a module.
+            continue
         if bindings:
-            if isinstance(receiver, str) and not all(
-                part.replace("$", "_").isidentifier() for part in receiver.split(".")
-            ):
-                # The imported function's return value is not a module member.
-                # Chained calls/subscripts require return-type evidence.
-                continue
             # Explicit module evidence must not be replaced by a same-named
             # method on an unrelated library type (for example Promise.resolve).
             unique = set(bindings)
@@ -249,10 +245,11 @@ def resolve_library_stubs(graph: Graph) -> int:
         source_dialect = _source_dialect(
             source_node.source_uri if source_node is not None else None
         )
-        if source_dialect is not None:
-            candidates = [item for item in candidates if item[1] == source_dialect]
-            if not candidates:
-                continue
+        if source_dialect is None:
+            continue
+        candidates = [item for item in candidates if item[1] == source_dialect]
+        if not candidates:
+            continue
 
         # Pick the best candidate using disambiguation hints
         best_type = None
@@ -296,12 +293,8 @@ def resolve_library_stubs(graph: Graph) -> int:
             # so the fallback always sets both -- this is unreachable.
             continue
 
-        # Get or create the stub node
-        stub_id = stub_type_nodes.get(best_type)
-        if stub_id is None:
-            stub_id = _create_stub_node(graph, best_type, best_dialect)
-            if stub_id is not None:
-                stub_type_nodes[best_type] = stub_id
+        # The graph's qualified-name index deduplicates within each dialect.
+        stub_id = _create_stub_node(graph, best_type, best_dialect)
 
         if stub_id is not None:
             already_resolved = any(

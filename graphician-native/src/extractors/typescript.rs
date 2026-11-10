@@ -1,9 +1,10 @@
 //! TypeScript/TSX extraction.
 //! Emits: File, Class, Interface, TypeAlias, Enum, Function, Method, Module
 
+use super::javascript::scope_source;
 use super::javascript_bindings::{
-    exported_locals, exported_names, leading_comments, scope_bindings, scope_reassignments,
-    statement_import,
+    exported_locals, exported_names, exported_type_locals, leading_comments, scope_bindings,
+    scope_reassignments, statement_import, statement_type_import,
 };
 use pyo3::prelude::*;
 
@@ -32,7 +33,7 @@ pub fn extract_typescript_file(
     })?;
     let source_str = String::from_utf8_lossy(source).into_owned();
     let tree = parser
-        .parse(&source_str, None)
+        .parse(source, None)
         .ok_or_else(|| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>("parse failed"))?;
     let root = tree.root_node();
 
@@ -61,13 +62,14 @@ pub fn extract_typescript_file(
         .iter()
         .any(|suffix| file_path.ends_with(suffix));
     let mut file_properties = binding_properties(root, &file_name, source);
+    file_properties.extend(crate::parse_quality_properties(root));
     let implicit = implicit_exports(root, declaration_only)
         && children(&root)
             .iter()
             .any(|child| matches!(child.kind(), "import_statement" | "export_statement"));
     file_properties.push(("implicit_exports".to_string(), implicit.to_string()));
     // File node
-    let lines = source_str.lines().count();
+    let lines = source.split(|&byte| byte == b'\n').count();
     result.nodes.push(ExtractedNode {
         kind: "file".to_string(),
         qualified_name: file_qn_full.clone(),
@@ -94,12 +96,18 @@ fn implicit_exports(node: tree_sitter::Node, declaration_only: bool) -> bool {
 
 fn binding_properties(node: tree_sitter::Node, name: &str, source: &[u8]) -> Vec<(String, String)> {
     let mut locals = std::collections::BTreeMap::new();
+    let mut type_locals = std::collections::BTreeMap::new();
     for child in children(&node) {
         if child.kind() == "export_statement" {
             locals.extend(exported_locals(child, source));
+            type_locals.extend(exported_type_locals(child, source));
         }
     }
     vec![
+        (
+            "type_exported_locals".to_string(),
+            serde_json::json!(type_locals).to_string(),
+        ),
         ("dialect".to_string(), "typescript".to_string()),
         (
             "leading_comments".to_string(),
@@ -124,6 +132,75 @@ fn binding_properties(node: tree_sitter::Node, name: &str, source: &[u8]) -> Vec
     ]
 }
 
+fn heritage_reference(node: tree_sitter::Node, source: &[u8]) -> Option<String> {
+    match node.kind() {
+        "generic_type" => heritage_reference(node.child_by_field_name("name")?, source),
+        "identifier" | "type_identifier" | "nested_type_identifier" => Some(text(&node, source)),
+        "member_expression" => {
+            let owner = heritage_reference(node.child_by_field_name("object")?, source)?;
+            let member = node.child_by_field_name("property")?;
+            (member.kind() == "property_identifier")
+                .then(|| format!("{}.{}", owner, text(&member, source)))
+        }
+        _ => None,
+    }
+}
+
+fn emit_heritage(
+    node: &tree_sitter::Node,
+    owner: &str,
+    source: &[u8],
+    result: &mut ExtractionResult,
+) {
+    for heritage in children(node) {
+        let clauses = if heritage.kind() == "class_heritage" {
+            children(&heritage)
+        } else {
+            vec![heritage]
+        };
+        for clause in clauses {
+            let (bases, kind) = match clause.kind() {
+                "extends_clause" => (
+                    clause
+                        .child_by_field_name("value")
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                    "inherits",
+                ),
+                "implements_clause" => (children(&clause), "implements"),
+                "extends_type_clause" => (children(&clause), "inherits"),
+                _ => continue,
+            };
+            for base in bases {
+                if let Some(name) = heritage_reference(base, source) {
+                    let qname = format!("type::{}", name);
+                    result.nodes.push(ExtractedNode {
+                        kind: "class".to_string(),
+                        qualified_name: qname.clone(),
+                        name,
+                        source_uri: None,
+                        line_start: 0,
+                        line_end: 0,
+                        source_text: None,
+                        properties: vec![
+                            ("dialect".to_string(), "typescript".to_string()),
+                            ("role".to_string(), "base_class".to_string()),
+                        ],
+                    });
+                    result.edges.push(ExtractedEdge {
+                        src_qn: owner.to_string(),
+                        dst_qn: qname,
+                        kind: kind.to_string(),
+                        conf_class: "extracted".to_string(),
+                        confidence: 1.0,
+                        properties: vec![],
+                    });
+                }
+            }
+        }
+    }
+}
+
 fn emit_class(
     node: &tree_sitter::Node,
     file_qn: &str,
@@ -143,10 +220,13 @@ fn emit_class(
     let qn = format!("{}::{}", file_qn, name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     let mut props = binding_properties(*node, &name, source);
+    props.push((
+        "is_abstract".to_string(),
+        (node.kind() == "abstract_class_declaration").to_string(),
+    ));
     let decs = extract_decorators(node, source);
     if !decs.is_empty() {
         if !decs.is_empty() {
@@ -174,40 +254,16 @@ fn emit_class(
         properties: vec![],
     });
 
-    // Methods and inheritance
+    emit_heritage(node, &qn, source, result);
+    // Methods
     if let Some(body) = node.child_by_field_name("body") {
         let mut cursor = body.walk();
         for child in body.children(&mut cursor) {
-            if child.kind() == "method_definition" {
+            if matches!(
+                child.kind(),
+                "method_definition" | "method_signature" | "abstract_method_signature"
+            ) {
                 emit_method(&child, &qn, file_path, file_is_test, source, result, &[]);
-            }
-            if matches!(child.kind(), "class_heritage" | "extends_clause") {
-                for c in children(&child) {
-                    if c.kind() == "identifier" || c.kind() == "qualified_identifier" {
-                        let base = text(&c, source);
-                        if !base.is_empty() {
-                            let base_qn = format!("type::{}", base);
-                            result.nodes.push(ExtractedNode {
-                                kind: "class".to_string(),
-                                qualified_name: base_qn.clone(),
-                                name: base,
-                                source_uri: None,
-                                line_start: 0,
-                                line_end: 0,
-                                source_text: None,
-                                properties: vec![("dialect".to_string(), "typescript".to_string())],
-                            });
-                            result.edges.push(ExtractedEdge {
-                                src_qn: qn.clone(),
-                                dst_qn: base_qn,
-                                kind: "inherits".to_string(),
-                                conf_class: "extracted".to_string(),
-                                confidence: 1.0,
-                                properties: vec![],
-                            });
-                        }
-                    }
-                }
             }
         }
     }
@@ -230,8 +286,7 @@ fn emit_interface(
     let qn = format!("{}::{}", file_qn, name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     result.nodes.push(ExtractedNode {
         kind: "trait".to_string(),
@@ -241,7 +296,7 @@ fn emit_interface(
         line_start: start,
         line_end: end,
         source_text: src_text,
-        properties: vec![("dialect".to_string(), "typescript".to_string())],
+        properties: binding_properties(*node, &name, source),
     });
     result.edges.push(ExtractedEdge {
         src_qn: file_qn.to_string(),
@@ -251,6 +306,7 @@ fn emit_interface(
         confidence: 1.0,
         properties: vec![],
     });
+    emit_heritage(node, &qn, source, result);
 }
 
 fn emit_type_alias(
@@ -270,8 +326,7 @@ fn emit_type_alias(
     let qn = format!("{}::{}", file_qn, name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     result.nodes.push(ExtractedNode {
         kind: "type".to_string(),
@@ -281,7 +336,11 @@ fn emit_type_alias(
         line_start: start,
         line_end: end,
         source_text: src_text,
-        properties: vec![("dialect".to_string(), "typescript".to_string())],
+        properties: {
+            let mut props = binding_properties(*node, &name, source);
+            props.push(("role".to_string(), "type_alias".to_string()));
+            props
+        },
     });
     result.edges.push(ExtractedEdge {
         src_qn: file_qn.to_string(),
@@ -310,8 +369,7 @@ fn emit_enum(
     let qn = format!("{}::{}", file_qn, name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     result.nodes.push(ExtractedNode {
         kind: "class".to_string(),
@@ -352,8 +410,7 @@ fn emit_fn(
     let is_test = file_is_test || is_test_name(&name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     let mut props = binding_properties(*node, &name, source);
     if is_test {
@@ -406,10 +463,21 @@ fn emit_method(
     let is_test = file_is_test || is_test_name(&name);
     let start = (node.start_position().row + 1) as usize;
     let end = (node.end_position().row + 1) as usize;
-    let src_text =
-        super::truncated_source_text(&String::from_utf8_lossy(source).into_owned(), start, end);
+    let src_text = scope_source(*node, source);
 
     let mut props = binding_properties(*node, &name, source);
+    props.push((
+        "is_abstract".to_string(),
+        (node.kind() == "abstract_method_signature").to_string(),
+    ));
+    props.push((
+        "is_declaration".to_string(),
+        matches!(
+            node.kind(),
+            "method_signature" | "abstract_method_signature"
+        )
+        .to_string(),
+    ));
     if is_test {
         props.push(("is_test".to_string(), "true".to_string()));
     }
@@ -454,7 +522,14 @@ fn emit_callable(
         line_start: value.start_position().row + 1,
         line_end: value.end_position().row + 1,
         source_text: super::javascript::scope_source(value, source),
-        properties: binding_properties(value, name, source),
+        properties: {
+            let mut props = binding_properties(value, name, source);
+            props.push((
+                "lexical_this".to_string(),
+                (value.kind() == "arrow_function").to_string(),
+            ));
+            props
+        },
     });
     result.edges.push(ExtractedEdge {
         src_qn: owner.to_string(),
@@ -523,11 +598,27 @@ fn emit_import(
     }
     let mut properties = vec![("module_path".to_string(), module)];
     if node.kind() == "import_statement" {
+        if let Some((_, type_bindings)) = statement_type_import(*node, source) {
+            if type_bindings != bindings {
+                properties.push((
+                    "type_imported_symbols".to_string(),
+                    serde_json::json!(type_bindings).to_string(),
+                ));
+            }
+        }
         properties.push((
             "imported_symbols".to_string(),
             serde_json::json!(bindings).to_string(),
         ));
     } else {
+        if let Some((_, type_bindings)) = statement_type_import(*node, source) {
+            if type_bindings != bindings {
+                properties.push((
+                    "type_reexported_symbols".to_string(),
+                    serde_json::json!(type_bindings).to_string(),
+                ));
+            }
+        }
         properties.push((
             "reexported_symbols".to_string(),
             serde_json::json!(bindings).to_string(),
@@ -537,6 +628,9 @@ fn emit_import(
         let type_only = node
             .children(&mut node.walk())
             .any(|part| part.kind() == "type");
+        if wildcard && type_only {
+            properties.push(("type_reexport_all".to_string(), "true".to_string()));
+        }
         properties.push((
             "reexport_all".to_string(),
             serde_json::json!(wildcard && !type_only).to_string(),
@@ -687,7 +781,7 @@ fn emit_scope(
                 emit_fn(&child, caller_qn, &file_path, file_is_test, source, result);
                 continue;
             }
-            "class_declaration" => {
+            "class_declaration" | "abstract_class_declaration" => {
                 emit_class(&child, caller_qn, &file_path, file_is_test, source, result);
                 continue;
             }
@@ -768,6 +862,7 @@ fn emit_scope(
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", name),
                             receiver,
+                            shadowed_bindings: Vec::new(),
                         });
                     }
                 }

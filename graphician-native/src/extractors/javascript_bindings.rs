@@ -17,7 +17,9 @@ fn bound_names(node: Option<Node>, source: &[u8]) -> Vec<String> {
         return vec![];
     };
     match node.kind() {
-        "identifier" | "shorthand_property_identifier_pattern" => vec![text(&node, source)],
+        "identifier" | "type_identifier" | "shorthand_property_identifier_pattern" => {
+            vec![text(&node, source)]
+        }
         "assignment_pattern" => bound_names(node.child_by_field_name("left"), source),
         "pair_pattern" => bound_names(node.child_by_field_name("value"), source),
         "required_parameter" | "optional_parameter" => {
@@ -35,6 +37,13 @@ fn bound_names(node: Option<Node>, source: &[u8]) -> Vec<String> {
 
 pub fn statement_import(node: Node, source: &[u8]) -> Option<(String, BTreeMap<String, String>)> {
     statement_bindings(node, source, false)
+}
+
+pub fn statement_type_import(
+    node: Node,
+    source: &[u8],
+) -> Option<(String, BTreeMap<String, String>)> {
+    statement_bindings(node, source, true)
 }
 
 fn statement_bindings(
@@ -157,7 +166,10 @@ pub fn scope_bindings(node: Node, source: &[u8]) -> Vec<String> {
                 }
                 continue;
             }
-            "function_declaration" | "generator_function_declaration" | "class_declaration" => {
+            "function_declaration"
+            | "generator_function_declaration"
+            | "class_declaration"
+            | "abstract_class_declaration" => {
                 names.extend(bound_names(child.child_by_field_name("name"), source));
                 continue;
             }
@@ -165,6 +177,8 @@ pub fn scope_bindings(node: Node, source: &[u8]) -> Vec<String> {
             | "arrow_function"
             | "generator_function"
             | "method_definition"
+            | "method_signature"
+            | "abstract_method_signature"
             | "class" => continue,
             "variable_declarator" => {
                 names.extend(bound_names(child.child_by_field_name("name"), source))
@@ -236,7 +250,10 @@ pub fn scope_reassignments(node: Node, source: &[u8]) -> Vec<String> {
                 | "arrow_function"
                 | "generator_function"
                 | "method_definition"
+                | "method_signature"
+                | "abstract_method_signature"
                 | "class_declaration"
+                | "abstract_class_declaration"
                 | "class"
         ) {
             continue;
@@ -254,10 +271,22 @@ pub fn scope_reassignments(node: Node, source: &[u8]) -> Vec<String> {
 }
 
 pub fn exported_locals(node: Node, source: &[u8]) -> BTreeMap<String, String> {
+    exported_local_bindings(node, source, false)
+}
+
+pub fn exported_type_locals(node: Node, source: &[u8]) -> BTreeMap<String, String> {
+    exported_local_bindings(node, source, true)
+}
+
+fn exported_local_bindings(
+    node: Node,
+    source: &[u8],
+    include_types: bool,
+) -> BTreeMap<String, String> {
     let mut names = BTreeMap::new();
     let mut cursor = node.walk();
     if node.child_by_field_name("source").is_some()
-        || node.children(&mut cursor).any(|part| part.kind() == "type")
+        || (!include_types && node.children(&mut cursor).any(|part| part.kind() == "type"))
     {
         return names;
     }
@@ -271,9 +300,10 @@ pub fn exported_locals(node: Node, source: &[u8]) -> BTreeMap<String, String> {
         if clause.kind() == "export_clause" {
             for specifier in children(&clause) {
                 let mut cursor = specifier.walk();
-                if specifier
-                    .children(&mut cursor)
-                    .any(|part| part.kind() == "type")
+                if !include_types
+                    && specifier
+                        .children(&mut cursor)
+                        .any(|part| part.kind() == "type")
                 {
                     continue;
                 }

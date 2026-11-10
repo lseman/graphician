@@ -18,7 +18,7 @@ from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 
 # Import shared utilities from base.py
-from .base import _text
+from .base import _parse_quality, _text
 
 _SUPPRESS_CALLS = frozenset(["std::panic", "std::result", "std::option", "std::vec",
     "std::vec::Vec", "std::option::Option", "std::result::Result",
@@ -125,7 +125,7 @@ def _add_node(
     graph: Graph,
     kind: NodeKind,
     qn: str,
-    path: Path,
+    path: Path | None,
     line_start: int,
     line_end: int,
     source_lines: list[str] | str | None = None,
@@ -135,7 +135,8 @@ def _add_node(
     if existing is not None:
         return existing
     node = Node.new(kind, qn)
-    node = node.with_source(str(path), line_start + 1, line_end + 1)
+    if path is not None:
+        node = node.with_source(str(path), line_start + 1, line_end + 1)
     # Extract source text by line range (matching ariadne-rust's
     # extract_source_text behaviour) rather than passing the raw bytes.
     # This avoids data_flow from seeing the entire file for every node.
@@ -147,7 +148,7 @@ def _add_node(
         source_text = source_lines
     else:
         source_text = ""
-    if source_text:
+    if source_lines is not None:
         node = node.with_source_text(source_text)
     # Default dialect for Rust
     default_props: dict[str, Any] = {"dialect": "rust"}
@@ -169,10 +170,10 @@ def _emit_call(
     scope: str | None = None,
     receiver: str | None = None,
 ) -> None:
-    if _should_suppress_rust_call(name):
+    if not name:
         return
     callee_qn = f"call::{name}"
-    callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, Path(""), 0, 0)
+    callee_id = _add_node(graph, NodeKind.FUNCTION, callee_qn, None, 0, 0)
     if callee_id is None:
         return
     edge = Edge.ambiguous(EdgeKind.CALLS)
@@ -313,11 +314,15 @@ def _call_target_name(node: ts.Node) -> tuple[str, str | None] | None:
 
 def _impl_type_name(node: ts.Node) -> str | None:
     """Extract the type being impl'd, handling generic types like Foo<T>."""
-    for c in node.children:
-        if c.type in ("type_identifier", "scoped_type_identifier", "generic_type"):
-            text = _text(c)
-            return text.split("<")[0].strip()
-    return None
+    target = node.child_by_field_name("type")
+    if target is None:
+        return None
+    while target.type == "generic_type":
+        nested = target.child_by_field_name("type")
+        if nested is None:
+            return None
+        target = nested
+    return _text(target) or None
 
 
 def _extract_receiver(func_node: ts.Node) -> str | None:
@@ -325,11 +330,10 @@ def _extract_receiver(func_node: ts.Node) -> str | None:
         # tree-sitter-rust 0.24 exposes the receiver positionally rather
         # than through an ``object`` field.
         obj = func_node.child(0)
-        if obj and obj.type == "identifier":
-            return _text(obj)
+        if obj:
+            return _text(obj) or None
     if func_node.type in ("scoped_identifier", "scoped_type_identifier"):
-        text = _text(func_node)
-        return text.split("::")[0] if "::" in text else None
+        return _text(func_node.child_by_field_name("path")) or None
     return None
 
 
@@ -340,6 +344,8 @@ def _expand_use_paths(node: ts.Node, prefix: str = "") -> list[str]:
     independently resolvable module targets. Aliases retain the source path;
     the local alias is not a module identity.
     """
+    if node.type in {"line_comment", "block_comment"}:
+        return []
     if node.type == "scoped_use_list":
         path = node.child_by_field_name("path")
         use_list = node.child_by_field_name("list")
@@ -390,6 +396,9 @@ def _emit_calls_in_body(
                 if node.field_name_for_child(i) == "function":
                     func = c
                     break
+            while func is not None and func.type in {"generic_function", "parenthesized_expression"}:
+                func = (func.child_by_field_name("function") if func.type == "generic_function"
+                        else func.named_child(0))
             if func:
                 result = _call_target_name(func)
                 if result:
@@ -485,7 +494,6 @@ def extract_file(
     with open(path, "rb") as f:
         raw = f.read()
     source = raw.decode("utf-8", errors="replace")
-    source_lines = source.splitlines()
 
     lang_ptr = tree_sitter_rust.language()
     language = ts.Language(lang_ptr)
@@ -496,9 +504,8 @@ def extract_file(
     file_qn = file_qn or path.stem
     record_path = source_path if source_path is not None else path
     path = record_path
-    # File node stores the full source text (no line-range extraction).
-    # File node stores the full source text directly (no line-range extraction).
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, path, 0, 0, source_lines)
+    # File ranges cover the full input; symbol snippets still use line slices.
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, path, 0, raw.count(b"\n"), source, props=_parse_quality(root))
 
     # Pre-compute #[cfg(test)] mod ranges for test detection.
     test_mod_ranges = _find_cfg_test_mod_ranges(root, raw)
@@ -531,10 +538,26 @@ def extract_file(
                    or _in_any_range(fn_byte_range, test_mod_ranges))
         props = {"is_test": True} if is_test else {}
         fn_id = _add_node(graph, kind, qn, path, def_node.start_point.row, def_node.end_point.row,
-                          source_lines, props)
+                          _text(def_node), props)
         graph.add_edge(file_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
         if body_node:
             _emit_calls_in_body(graph, fn_id, body_node)
+
+    # Required trait methods and foreign declarations have signatures only.
+    signature_query = ts.Query(language, "(function_signature_item) @signature")
+    for _, captures in ts.QueryCursor(signature_query).matches(root):
+        for signature in captures.get("signature", []):
+            name = _text(signature.child_by_field_name("name"))
+            if not name:
+                continue
+            qn = "::".join([file_qn, *_rust_scope(signature), name])
+            is_method = _has_method_parent(signature)
+            signature_id = _add_node(
+                graph, NodeKind.METHOD if is_method else NodeKind.FUNCTION, qn, path,
+                signature.start_point.row, signature.end_point.row, _text(signature),
+                {"is_declaration": True, **({"is_abstract": True} if is_method else {})},
+            )
+            graph.add_edge(file_id, signature_id, Edge.extracted(EdgeKind.DEFINES))
 
     # Traits
     trait_q = ts.Query(language, r"(trait_item name: (type_identifier) @name) @def")
@@ -553,7 +576,7 @@ def extract_file(
         name = _text(name_node)
         qn = f"{file_qn}::{name}"
         tid = _add_node(graph, NodeKind.TRAIT, qn, path, def_node.start_point.row, def_node.end_point.row,
-                        source_lines)
+                        _text(def_node))
         graph.add_edge(file_id, tid, Edge.extracted(EdgeKind.DEFINES))
 
     # Structs
@@ -573,7 +596,7 @@ def extract_file(
         name = _text(name_node)
         qn = f"{file_qn}::{name}"
         sid = _add_node(graph, NodeKind.CLASS, qn, path, def_node.start_point.row, def_node.end_point.row,
-                        source_lines)
+                        _text(def_node))
         graph.add_edge(file_id, sid, Edge.extracted(EdgeKind.DEFINES))
 
     # Enums
@@ -593,13 +616,55 @@ def extract_file(
         name = _text(name_node)
         qn = f"{file_qn}::{name}"
         eid = _add_node(graph, NodeKind.TYPE, qn, path, def_node.start_point.row, def_node.end_point.row,
-                        source_lines)
+                        _text(def_node))
         graph.add_edge(file_id, eid, Edge.extracted(EdgeKind.DEFINES))
 
         # Walk enum body to extract variant names as Variable nodes
         body = def_node.child_by_field_name("body")
         if body:
             _walk_enum_body(graph, eid, qn, body)
+
+    # Constants and statics are values, not callable definitions.
+    value_query = ts.Query(language, "[(const_item) (static_item)] @value")
+    for _, captures in ts.QueryCursor(value_query).matches(root):
+        for value in captures.get("value", []):
+            name = _text(value.child_by_field_name("name"))
+            if not name or name == "_":
+                continue
+            qn = "::".join([file_qn, *_rust_scope(value), name])
+            value_id = _add_node(
+                graph, NodeKind.VARIABLE, qn, path, value.start_point.row, value.end_point.row,
+                _text(value), {"role": "constant" if value.type == "const_item" else "static"},
+            )
+            graph.add_edge(file_id, value_id, Edge.extracted(EdgeKind.DEFINES))
+
+    # Macros occupy a separate namespace from ordinary callable definitions.
+    macro_query = ts.Query(language, "(macro_definition) @macro")
+    for _, captures in ts.QueryCursor(macro_query).matches(root):
+        for macro in captures.get("macro", []):
+            name = _text(macro.child_by_field_name("name"))
+            if not name:
+                continue
+            qn = "::".join([file_qn, *_rust_scope(macro), "macro", name])
+            macro_id = _add_node(
+                graph, NodeKind.FUNCTION, qn, path, macro.start_point.row, macro.end_point.row,
+                _text(macro), {"role": "macro"},
+            )
+            graph.add_edge(file_id, macro_id, Edge.extracted(EdgeKind.DEFINES))
+
+    # Alias declarations are searchable definitions, not their target types.
+    alias_query = ts.Query(language, "(type_item) @alias")
+    for _, captures in ts.QueryCursor(alias_query).matches(root):
+        for alias in captures.get("alias", []):
+            name = _text(alias.child_by_field_name("name"))
+            if not name:
+                continue
+            qn = "::".join([file_qn, *_rust_scope(alias), name])
+            alias_id = _add_node(
+                graph, NodeKind.TYPE, qn, path, alias.start_point.row, alias.end_point.row,
+                _text(alias), {"role": "type_alias"},
+            )
+            graph.add_edge(file_id, alias_id, Edge.extracted(EdgeKind.DEFINES))
 
     # Impl blocks — skipped. Methods are already extracted by the
     # function_item query with their correct scope.  Creating a
@@ -623,7 +688,7 @@ def extract_file(
             if not path_text:
                 continue
             mod_qn = f"module::{path_text}"
-            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, Path(""), 0, 0)
+            mod_id = _add_node(graph, NodeKind.MODULE, mod_qn, None, 0, 0)
             graph.add_edge(file_id, mod_id, Edge.extracted(EdgeKind.IMPORTS))
 
     # Mod declarations

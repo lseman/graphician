@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from ...extraction.fingerprint import extraction_fingerprint
 from ...extraction.languages import LanguageRegistry
 from ...extraction.pipeline import ExtractionPipeline
 from ...persistence.store import GraphStore
@@ -40,6 +41,15 @@ def git_commit_hash(root: Path, revision: str = "HEAD") -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def extraction_freshness(store: GraphStore) -> dict[str, Any]:
+    """Check extraction compatibility without walking repository files."""
+    indexed = store.get_metadata("extraction_fingerprint")
+    current = extraction_fingerprint()
+    state = "missing" if indexed is None else "current" if indexed == current else "changed"
+    return {"state": state, "requires_rebuild": state != "current",
+            "indexed_fingerprint": indexed, "current_fingerprint": current}
+
+
 def graph_freshness(store: GraphStore) -> dict[str, Any]:
     """Compare the persisted file snapshot with the indexed repository."""
     root_value = store.get_metadata("repository_root")
@@ -60,9 +70,11 @@ def graph_freshness(store: GraphStore) -> dict[str, Any]:
     added = sorted(current.keys() - previous.keys())
     deleted = sorted(previous.keys() - current.keys())
     modified = sorted(path for path in current.keys() & previous.keys() if current[path] != previous[path])
+    extraction = extraction_freshness(store)
     sample_limit = 10
     return {
-        "state": "fresh" if not (added or modified or deleted) else "dirty",
+        "state": "stale" if extraction["requires_rebuild"] else "dirty" if (added or modified or deleted) else "fresh",
+        "extraction": extraction,
         "repository_root": root_value,
         "indexed_commit": store.get_metadata("indexed_commit"),
         "current_commit": git_commit_hash(root),

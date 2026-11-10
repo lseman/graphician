@@ -118,11 +118,13 @@ def _build_real_type_by_name(graph: Graph) -> dict[str, list[NodeId]]:
 
 
 def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
-    """Resolve each source-backed Python/JS supertype in its own import scope."""
+    """Resolve Python/JavaScript/TypeScript supertypes in their import scope."""
     imports = _build_imported_symbol_modules(graph)
     types = _build_real_type_by_name(graph)
     modules = ModuleResolver(graph, types, imports,
                              lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
+    type_imports = None
+    type_modules = None
     constraints = {}
     for eid, source, target, edge in graph.edges():
         if edge.kind not in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}:
@@ -132,15 +134,36 @@ def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
                 or not placeholder.qualified_name.startswith("type::")):
             continue
         suffix = Path(owner.source_uri).suffix.lower()
-        if suffix not in {".py", ".js", ".jsx", ".mjs", ".cjs"}:
+        if suffix not in {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}:
             continue
         name = placeholder.qualified_name.removeprefix("type::")
         root, _, member = name.partition(".")
-        bindings, shadowed = _visible_imports(graph, source, root, imports)
+        type_context = suffix in {".ts", ".tsx"} and (owner.kind is NodeKind.TRAIT or edge.kind is EdgeKind.IMPLEMENTS)
+        if type_context and type_modules is None:
+            type_imports = _build_imported_symbol_modules(graph, include_types=True)
+            type_types = {name: list(candidates) for name, candidates in types.items()}
+            for nid, alias_node in graph.nodes():
+                if alias_node.kind is NodeKind.TYPE and alias_node.properties.get("role") == "type_alias":
+                    type_types.setdefault(alias_node.name, []).append(nid)
+            type_modules = ModuleResolver(
+                graph, type_types, type_imports,
+                lambda module, caller, target: _module_matches_source(module, caller, target, exact=True),
+                include_type_exports=True,
+            )
+        visible_imports, resolver = imports, modules
+        if type_context:
+            assert type_imports is not None and type_modules is not None
+            visible_imports, resolver = type_imports, type_modules
+        bindings, shadowed = _visible_imports(graph, source, root, visible_imports)
         allowed = []
+        alternatives = []
         for module, original in bindings:
             public = (member if original == "*" else original + "." + member) if member else original
-            allowed.extend(modules.resolve(owner.source_uri, module, public))
+            candidates = resolver.resolve(owner.source_uri, module, public)
+            alternatives.append(set(candidates))
+            allowed.extend(candidates)
+        if len(alternatives) > 1 and any(candidates != alternatives[0] for candidates in alternatives[1:]):
+            allowed = []
         if not bindings:
             scope = shadowed or owner.qualified_name.rsplit("::", 1)[0]
             local = graph.find_by_qname(scope + "::" + name.replace(".", "::"))
@@ -148,5 +171,7 @@ def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
                 allowed.append(local)
         constraints[eid] = list(dict.fromkeys(candidate for candidate in allowed
                                               if (node := graph.node(candidate)) is not None
-                                              and node.kind in {NodeKind.CLASS, NodeKind.TRAIT}))
+                                              and (node.kind in {NodeKind.CLASS, NodeKind.TRAIT}
+                                                   or (type_context and node.kind is NodeKind.TYPE
+                                                       and node.properties.get("role") == "type_alias"))))
     return constraints

@@ -1,0 +1,28 @@
+name = "gson-context-development"
+url = "https://github.com/google/gson"
+commit = "a961b0fe088f8558d00cc1b56e506a3656907a91"
+evaluation_note = "Six manually source-verified Java development retrieval queries fixed before first evaluation. Not held-out, agent-success, overload-accuracy, or answer-sufficiency evidence."
+
+[[search_queries]]
+query = "where is a nested JSON value skipped without materializing it"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue"]
+
+[[search_queries]]
+query = "how are quotes control characters and unicode separators escaped in JSON strings"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::string"]
+
+[[search_queries]]
+query = "where is an AVL tree rebalanced after insertion or removal"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rebalance"]
+
+[[search_queries]]
+query = "why does parsing an empty JSON document return a null element"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse"]
+
+[[search_queries]]
+query = "where are trailing JSON tokens rejected after reading an object"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/Gson.java::Gson::assertFullConsumption"]
+
+[[search_queries]]
+query = "how does a type token capture and validate its generic superclass argument"
+relevant_symbols = ["file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::getTypeTokenTypeArgument"]

@@ -1,0 +1,15 @@
+name = "flask-class-init"
+url = "https://github.com/pallets/flask"
+commit = "49943b5a94413a530761350f04e896f76e8d620e"
+evaluation_note = "Two manually source-verified development pairs for Python class-body initialization, fixed before first evaluation. Not held-out, whole-graph, or observed-execution evidence."
+
+[[call_checks]]
+caller = "file::src/flask/app.py::Flask"
+callee = "file::src/flask/sessions.py::SecureCookieSessionInterface"
+note = "Flask's class body constructs its session_interface at app.py:249."
+
+[[call_checks]]
+caller = "file::src/flask/app.py"
+callee = "file::src/flask/sessions.py::SecureCookieSessionInterface"
+expected = false
+note = "The construction belongs to Flask's class body; the containing module must not duplicate that direct call."

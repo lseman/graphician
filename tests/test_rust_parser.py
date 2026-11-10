@@ -318,7 +318,7 @@ class TestExtractFileScoping:
         ]
         assert len(edges) == 1
         assert edges[0].properties.get("call_scope") == "std::process"
-        assert edges[0].properties.get("call_receiver") == "std"
+        assert edges[0].properties.get("call_receiver") == "std::process"
 
 
 class TestExtractFileImports:

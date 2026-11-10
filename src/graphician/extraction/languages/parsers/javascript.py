@@ -17,7 +17,7 @@ from graphician.core.id import NodeId
 from graphician.core.node import NodeKind
 
 # Import shared utilities from base.py
-from .base import _add_node, _child_by_name, _children, _text
+from .base import _add_node, _child_by_name, _children, _parse_quality, _text
 from .javascript_bindings import (
     declaration_import,
     exported_locals,
@@ -107,6 +107,7 @@ def _emit_assigned_function(
     fn_id = _add_node(graph, kind, qname, path, value.start_point.row,
                       value.end_point.row, _text(value, source),
                       {"leading_comments": leading_comments(value),
+                       "lexical_this": value.type == "arrow_function",
                        "exported_names": exported_names(value, name, module_scope=bool(
                           (parent := graph.node(parent_id)) and parent.kind is NodeKind.FILE))})
     graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
@@ -266,5 +267,5 @@ def extract_file(
 
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or path.stem
-    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, 0, source)
+    file_id = _add_node(graph, NodeKind.FILE, file_qn, record_path, 0, source.count(b"\n"), source, _parse_quality(root))
     _walk(root, source, graph, file_qn, record_path, file_id, False, False)

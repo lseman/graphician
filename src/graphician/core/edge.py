@@ -151,6 +151,12 @@ class Edge:
                 self.__dict__["properties"] = _ScoreProperties(properties, self)
 
     def __setattr__(self, name: str, value: Any) -> None:
+        if name not in self.__dict__:
+            # First assignment, during construction: nothing to invalidate.
+            object.__setattr__(self, name, value)
+            if name in {"properties", "confidence"}:
+                self._wrap_properties()
+            return
         previous = self.__dict__.get(name)
         previous_score = self.score() if name == "properties" and previous is not None else None
         object.__setattr__(self, name, value)

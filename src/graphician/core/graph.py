@@ -10,12 +10,20 @@ Lightweight directed graph with:
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from .edge import Edge, EdgeKind
 from .id import EdgeId, NodeId
 from .node import Node
 from .normalize import _normalize_identifier
+
+
+def _prune_adjacency(
+    adjacency: dict[int, list[tuple[int, int]]], owners: set[int], dead_edges: set[int]
+) -> None:
+    """Drop ``dead_edges`` from each owner's list, preserving edge order."""
+    for owner in owners:
+        adjacency[owner] = [entry for entry in adjacency[owner] if entry[1] not in dead_edges]
 
 
 class Graph:
@@ -47,6 +55,7 @@ class Graph:
         self.__dict__.pop("_idf_cache", None)
         self.__dict__.pop("_architecture_projection", None)
         self.__dict__.pop("_content_search_index", None)
+        self.__dict__.pop("_flow_index", None)
         self._native_revision += 1
         self._native_snapshot = None
         self._native_snapshot_key = None
@@ -118,23 +127,34 @@ class Graph:
 
     def remove_node(self, id: NodeId) -> None:
         """Remove a node and all incident edges."""
-        idx = id.value
-        if idx not in self._nodes:
+        self.remove_nodes((id,))
+
+    def remove_nodes(self, ids: Iterable[NodeId]) -> None:
+        """Remove a batch of nodes and all their incident edges.
+
+        Each surviving neighbor's adjacency list is rebuilt once per batch.
+        Removing nodes one edge at a time is quadratic for hub neighbors, such
+        as functions that belong to hundreds of flows.
+        """
+        doomed = {i.value for i in ids if i.value in self._nodes}
+        if not doomed:
             return
         self._invalidate_native_snapshot()
-        qn = self._nodes[idx].qualified_name
-        self._by_qname.pop(qn, None)
-
-        # Remove all incident edges
-        for dst, eid in self._out.pop(idx, []):
+        dead_edges: set[int] = set()
+        sources: set[int] = set()
+        targets: set[int] = set()
+        for idx in doomed:
+            self._by_qname.pop(self._nodes.pop(idx).qualified_name, None)
+            for dst, eid in self._out.pop(idx, []):
+                dead_edges.add(eid)
+                targets.add(dst)
+            for src, eid in self._in.pop(idx, []):
+                dead_edges.add(eid)
+                sources.add(src)
+        for eid in dead_edges:
             self._edges.pop(eid, None)
-            self._in[dst] = [(s, e) for s, e in self._in[dst] if e != eid]
-
-        for src, eid in self._in.pop(idx, []):
-            self._edges.pop(eid, None)
-            self._out[src] = [(d, e) for d, e in self._out[src] if e != eid]
-
-        del self._nodes[idx]
+        _prune_adjacency(self._out, sources - doomed, dead_edges)
+        _prune_adjacency(self._in, targets - doomed, dead_edges)
 
     def rename_node(self, id: NodeId, new_qn: str, new_name: str) -> NodeId:
         """Rename a node. Merges if new_qn collides with another node."""
@@ -210,14 +230,18 @@ class Graph:
 
     def remove_edges_by_id(self, ids: list[EdgeId]) -> None:
         """Remove a batch of edges by stable id."""
-        for eid_obj in ids:
-            eid = eid_obj.value
-            if eid in self._edges:
-                self._invalidate_native_snapshot()
-                src, dst, _ = self._edges[eid]
-                self._out[src] = [(d, e) for d, e in self._out[src] if e != eid]
-                self._in[dst] = [(s, e) for s, e in self._in[dst] if e != eid]
-                del self._edges[eid]
+        dead_edges = {i.value for i in ids if i.value in self._edges}
+        if not dead_edges:
+            return
+        self._invalidate_native_snapshot()
+        sources: set[int] = set()
+        targets: set[int] = set()
+        for eid in dead_edges:
+            src, dst, _ = self._edges.pop(eid)
+            sources.add(src)
+            targets.add(dst)
+        _prune_adjacency(self._out, sources, dead_edges)
+        _prune_adjacency(self._in, targets, dead_edges)
 
     def edge_by_id(self, id: EdgeId) -> tuple[int, int, Edge] | None:
         """Return (src, dst, edge) for an edge id."""
@@ -311,18 +335,24 @@ class Graph:
                 self.add_node(node) if mapped_index is None else NodeId(mapped_index)
             )
 
-        # Index endpoint/kind buckets once, but compare complete edge evidence.
+        # Compare complete edge evidence within endpoint/kind buckets.
         # Different import aliases, receivers, or confidence values are parallel
         # facts, not duplicates. Equality also handles nested property values.
+        # Only the sources named by ``other`` are indexed: indexing every edge
+        # here would make a build quadratic in the number of files.
         existing: dict[tuple[int, int, EdgeKind], list[Edge]] = defaultdict(list)
-        for src, dst, edge in self._edges.values():
-            existing[src, dst, edge.kind].append(edge)
+        indexed: set[int] = set()
 
         for _other_eid, (other_src, other_dst, edge) in other._edges.items():
             si = remap.get(other_src)
             di = remap.get(other_dst)
             if si is None or di is None:
                 continue
+            if si.value not in indexed:
+                indexed.add(si.value)
+                for dst, eid in self._out.get(si.value, []):
+                    present = self._edges[eid][2]
+                    existing[si.value, dst, present.kind].append(present)
             bucket = existing[si.value, di.value, edge.kind]
             if edge in bucket:
                 continue

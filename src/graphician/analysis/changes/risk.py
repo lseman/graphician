@@ -22,6 +22,7 @@ from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
+from ...extraction.flows import flow_index
 
 # ── Security-sensitive keywords ──────────────────────────────────────
 
@@ -48,14 +49,7 @@ _FLOW_WEIGHT = 0.25
 
 def _flow_participation(graph: Graph, nid: NodeId) -> float:
     """Sum of flow criticalities for flows this node belongs to, capped at 0.25."""
-    total = 0.0
-    for flow_id, edge in graph.out_neighbors(nid):
-        if edge.kind in (EdgeKind.MEMBER_OF, EdgeKind.ENTRY_OF):
-            flow_node = graph.node(flow_id)
-            if flow_node is not None:
-                crit = flow_node.properties.get("criticality")
-                if crit is not None and isinstance(crit, (int, float)):
-                    total += crit
+    total = sum(flow.criticality for flow in flow_index(graph).through(nid))
     return min(total, _FLOW_WEIGHT)
 
 

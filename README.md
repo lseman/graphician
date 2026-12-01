@@ -122,6 +122,9 @@ graphician --db "${GRAPHICIAN_DB_PATH:-$HOME/.graphician/default.db}" build /pat
 graphician build /path/to/project
 ```
 
+Larger builds parse files in up to eight worker processes. Set
+`GRAPHICIAN_WORKERS=1` to extract in a single process.
+
 ### Inspect the result
 
 ```bash
@@ -172,8 +175,10 @@ return its legacy neighborhood file list.
 
 ### Entity data-flow queries
 
-`data_flow_slice` traces indexed variable, parameter, or return dependencies within
-one function owner. Use an exact flow-node name from the graph:
+`data_flow_slice` traces variable, parameter, or return dependencies within one
+function owner. Data flow is computed from the function's indexed source when you
+query it; builds do not store it. Name a flow entity as `var::`, `param::`, or
+`return::` followed by the owner:
 
 ```bash
 graphician tool data_flow_slice --params '{"target":"return::file::app.py::work","direction":"backward","max_hops":8,"token_budget":1000}'
@@ -429,11 +434,13 @@ src/graphician/
 Output from `graphician status` on this repository:
 
 ```
-Graph stats: 18165 nodes, 39969 edges
+Graph stats: 5261 nodes, 27554 edges
 
-Node kinds: 13983 variable, 1360 function, 1090 flow, 752 method, 319 class, 293 module, 231 file
-Edge kinds: 14759 data_flow, 11620 member_of, 6849 calls, 2367 defines, 2099 tested_by, 1092 imports, 1090 entry_of
+Node kinds: 2999 function, 838 method, 536 module, 373 file, 332 class, 91 section, 44 concept, 18 package, 14 type, 7 diagram, 7 document, 2 variable
+Edge kinds: 17261 calls, 3857 tested_by, 3556 defines, 2673 imports, 120 mentions, 46 illustrates, 23 depends_on, 18 inherits
 ```
+
+Execution flows and data flow are not stored: they are computed when queried.
 
 ## Source-aware search
 

@@ -38,13 +38,14 @@ Resolution tiers (best first):
 import logging
 import re
 from collections import deque
+from collections.abc import Iterator
 from pathlib import Path
 
 from .._extract import plan_call_resolution
 from ..core.edge import Confidence, Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
-from ..core.node import NodeKind
+from ..core.node import Node, NodeKind
 from .import_resolution import ModuleResolver
 from .module_paths import module_matches_source as _module_matches_source
 
@@ -560,6 +561,22 @@ def _visible_imports(
     return imports.get((caller.source_uri, local), []) if caller.source_uri else [], None
 
 
+def _enclosing_scopes(caller: Node) -> Iterator[str]:
+    """Yield the scope keys under which an import is visible to ``caller``.
+
+    These are its file, its qualified name, and every ``::`` prefix of that
+    name, so import bindings can be looked up instead of scanned.
+    """
+    if caller.source_uri is not None:
+        yield caller.source_uri
+    qualified = caller.qualified_name
+    yield qualified
+    end = qualified.find("::")
+    while end != -1:
+        yield qualified[:end]
+        end = qualified.find("::", end + 1)
+
+
 def _import_candidates(
     graph: Graph, source: NodeId, name: str, by_name: dict[str, list[NodeId]],
     imports: dict[tuple[str, str], list[tuple[str, str]]],
@@ -576,9 +593,7 @@ def _import_candidates(
         caller = graph.node(source)
         if (owner is not None and caller is not None
                 and name in owner.properties.get("reassigned_bindings", [])
-                and any(local_name == name and (scope == caller.source_uri
-                        or caller.qualified_name == scope or caller.qualified_name.startswith(scope + "::"))
-                        for scope, local_name in imports)):
+                and any((scope, name) in imports for scope in _enclosing_scopes(caller))):
             return []
         if owner is not None and owner.name == name:
             return [owner_id] if owner_id is not None else []

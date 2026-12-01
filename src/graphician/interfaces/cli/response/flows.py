@@ -10,6 +10,7 @@ from typing import Any
 
 from ....core.edge import EdgeKind
 from ....core.node import NodeKind
+from ....extraction.flows import flow_index
 
 logger = logging.getLogger(__name__)
 
@@ -29,12 +30,10 @@ def handle_flows(graph, params: dict[str, Any] | None = None) -> dict[str, Any]:
     limit = int(params.get("limit", 25))
 
     hits: list[dict[str, Any]] = []
-    for _nid, node in graph.nodes():
-        if node.kind != NodeKind.FLOW:
-            continue
-        props = node.properties
+    for flow in flow_index(graph).flows:
+        props = flow.properties
         hits.append({
-            "qualified_name": node.qualified_name,
+            "qualified_name": flow.qualified_name,
             "entry_qualified_name": props.get("entry_qualified_name"),
             "entry_name": props.get("entry_name"),
             "criticality": props.get("criticality"),

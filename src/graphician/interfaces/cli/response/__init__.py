@@ -30,6 +30,7 @@ from ....core.edge import EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
 from ....core.node import Node, NodeKind
+from ....extraction.on_demand import data_flow_graph, data_flow_owner
 from ....persistence.store import GraphStore
 
 # Sub-modules
@@ -555,6 +556,17 @@ def _resolve_node(graph: Graph, target: str) -> NodeId | None:
 def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
     """Trace entity-level may-flow within one owner, not statement-level slicing."""
     target = _required_str(params, "target")
+    owner_hint = data_flow_owner(graph, target)
+    if owner_hint is None:
+        owner_hint = _resolve_node(graph, target)
+    local = data_flow_graph(graph, owner_hint) if owner_hint is not None else None
+    if local is not None:
+        # Replace a function reference with its exact name in the local graph.
+        if data_flow_owner(graph, target) is None:
+            owner_node = graph.node(owner_hint)
+            assert owner_node is not None
+            target = owner_node.qualified_name
+        graph = local
     start = _resolve_node(graph, target)
     node = graph.node(start) if start is not None else None
     if "variable" in params:

@@ -120,12 +120,17 @@ def _cpp_pybind11_modules(source: str) -> set[str]:
             modules.add(module)
     return modules
 
+_PYTHON_FFI_ROOTS = ("ctypes", "cffi", "cython")
+
+
 def _python_ffi_bindings(source: str) -> set[str]:
     """Find syntactic native-binding imports without treating strings as code.
 
     Snippets may be incomplete; invalid fragments provide no import evidence.
     An import indicates a possible binding, not execution of the native call.
     """
+    if not any(root in source for root in _PYTHON_FFI_ROOTS):
+        return set()
     try:
         tree = ast.parse(textwrap.dedent(source))
     except (SyntaxError, ValueError):
@@ -139,7 +144,7 @@ def _python_ffi_bindings(source: str) -> set[str]:
             modules = [node.module]
         for module in modules:
             root = module.split(".", 1)[0]
-            if root in {"ctypes", "cffi", "cython"}:
+            if root in _PYTHON_FFI_ROOTS:
                 bindings.add(root)
     return bindings
 

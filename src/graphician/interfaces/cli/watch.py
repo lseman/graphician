@@ -85,7 +85,7 @@ def cmd_watch(db_path: str, path: str, interval: int = POLL_INTERVAL) -> None:
 
     store = GraphStore(db_path)
     registry = LanguageRegistry()
-    pipeline = ExtractionPipeline(registry)
+    pipeline = ExtractionPipeline(registry, processes=True)
 
     # Persist build config (extensions / ignored dirs) so hooks can
     # re-read the same set of watched patterns.
@@ -210,7 +210,7 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
 def _queue_file_changes(root: Path, out_dir: Path) -> None:
     """Queue all source files for the rebuild lock holder to process."""
     with contextlib.suppress(Exception):
-        pipeline = ExtractionPipeline(LanguageRegistry())
+        pipeline = ExtractionPipeline(LanguageRegistry(), processes=True)
         files = pipeline.discover_files(root)
         queue_pending_changes(out_dir, files)
 

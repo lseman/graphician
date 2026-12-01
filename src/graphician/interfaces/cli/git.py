@@ -16,7 +16,7 @@ from ...persistence.store import GraphStore
 def collect_file_hashes(root: Path) -> dict[str, str]:
     """Hash every source accepted by the extraction pipeline."""
     root = root.resolve()
-    pipeline = ExtractionPipeline(LanguageRegistry())
+    pipeline = ExtractionPipeline(LanguageRegistry(), processes=True)
     hashes: dict[str, str] = {}
     for path in pipeline.discover_files(root):
         try:

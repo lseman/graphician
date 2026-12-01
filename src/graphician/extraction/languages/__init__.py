@@ -165,6 +165,11 @@ class LanguageRegistry:
         )
         return Parser(language)
 
+    @property
+    def languages(self) -> frozenset[Language]:
+        """The registered languages; enough to rebuild this registry elsewhere."""
+        return frozenset(self._lang_to_spec)
+
     def get_spec(self, path: Path) -> LanguageSpec | None:
         """Get language spec for a file path, or None if unsupported."""
         return self._specs.get(path.suffix)

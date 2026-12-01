@@ -43,6 +43,7 @@ from ...analysis.search import hybrid_search
 from ...core.graph import Graph
 from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
 from ...extraction.fingerprint import extraction_fingerprint
+from ...extraction.flows import flow_index
 from ...extraction.jedi import enrich_jedi_calls
 from ...extraction.languages import Language, LanguageRegistry
 from ...extraction.pipeline import DOCUMENT_SUFFIXES, MANIFEST_NAMES, ExtractionPipeline
@@ -496,7 +497,7 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
     if has_graph and has_file_hashes:
         # Compute current file hashes
         registry = _registry_from_args(args)
-        pipeline = ExtractionPipeline(registry, strict=True)
+        pipeline = ExtractionPipeline(registry, strict=True, processes=True)
         files = pipeline.discover_files(root)
         current_hashes: dict[str, str] = {}
         for f in files:
@@ -525,11 +526,11 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
         if can_incremental:
             print(f"Incremental update: {len(changed)} changed, {len(deleted)} deleted files", file=sys.stderr)
             registry = _registry_from_args(args)
-            pipeline = ExtractionPipeline(registry, strict=True)
+            pipeline = ExtractionPipeline(registry, strict=True, processes=True)
             existing = store.load_graph()
             previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
             if previous_revision and existing_status["node_count"]:
-                store.create_snapshot(previous_revision)
+                store.create_snapshot(previous_revision, existing)
             graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
             evidence_path = root / ".graphician" / "compiler-evidence.json"
             if evidence_path.exists():
@@ -567,7 +568,7 @@ def cmd_build_full(args: argparse.Namespace) -> None:
     root = Path(args.path).resolve()
     with _load_store(args) as store:
         registry = _registry_from_args(args)
-        pipeline = ExtractionPipeline(registry, strict=True)
+        pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
         print(f"Building graph from {root}...", file=sys.stderr)
         graph = pipeline.build(root)
@@ -615,7 +616,7 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
         return
 
     registry = _registry_from_args(args)
-    pipeline = ExtractionPipeline(registry, strict=True)
+    pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
     # Get current file hashes
     files = pipeline.discover_files(root)
@@ -635,11 +636,11 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
         store.close()
         return
 
-    previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
-    if previous_revision and store.status()["node_count"]:
-        store.create_snapshot(previous_revision)
-
     existing = store.load_graph()
+    previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
+    if previous_revision and existing.node_count():
+        store.create_snapshot(previous_revision, existing)
+
     graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
     evidence_path = root / ".graphician" / "compiler-evidence.json"
     if evidence_path.exists():
@@ -665,7 +666,7 @@ def cmd_rebuild(args: argparse.Namespace) -> None:
     out_dir = root / ".graphician"
     with rebuild_lock(out_dir) as acquired:
         if not acquired:
-            pipeline = ExtractionPipeline(_registry_from_args(args), strict=True)
+            pipeline = ExtractionPipeline(_registry_from_args(args), strict=True, processes=True)
             queue_pending_changes(out_dir, pipeline.discover_files(root))
             print("Rebuild already running; queued project files", file=sys.stderr)
             return
@@ -692,7 +693,7 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
             return
 
         registry = _registry_from_args(args)
-        pipeline = ExtractionPipeline(registry, strict=True)
+        pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
         # Discover current files and detect changes.
         files = pipeline.discover_files(root)
@@ -900,15 +901,14 @@ def cmd_flows(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    flows = []
-    for _nid, node in graph.nodes():
-        if node.kind.value == "flow":
-            flows.append({
-                "qualified_name": node.qualified_name,
-                "entry": node.properties.get("entry", "unknown"),
-                "size": node.properties.get("size", 0),
-            })
-
+    flows = [
+        {
+            "qualified_name": flow.qualified_name,
+            "entry": flow.properties.get("entry_qualified_name"),
+            "size": flow.properties.get("node_count", 0),
+        }
+        for flow in flow_index(graph).flows
+    ]
     flows.sort(key=lambda f: f["size"], reverse=True)
     print(json.dumps({"flows": flows[:args.top], "total": len(flows)}, indent=2))
     store.close()

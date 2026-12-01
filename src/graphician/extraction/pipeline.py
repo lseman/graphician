@@ -15,14 +15,16 @@ import logging
 import os
 import re
 from collections import defaultdict, deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import BrokenExecutor, ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
+from pickle import PicklingError
 from typing import Any
 
 from .._extract import HAS_RUST
 from .._extract.python import extract_data_flow as _native_extract_data_flow
 from ..core.edge import Edge, EdgeKind
+from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import Node, NodeKind
@@ -30,11 +32,11 @@ from .call_resolution import _module_matches_source, resolve_call_placeholders
 from .data_flow import extract_data_flow as _python_extract_data_flow
 from .documents import extract_html, extract_markdown, resolve_mentions
 from .documents.svg import extract_svg
-from .flows import FlowOptions, compute_flows
 from .languages import Language, LanguageRegistry
 from .languages.tsconfig_resolver import resolve_ts_path_aliases
 from .library_stubs import resolve_library_stubs_batch
 from .manifests import extract_manifest
+from .parallel import MIN_FILES, extract_in_processes, worker_count
 from .patterns.framework_patterns import detect_patterns
 from .type_resolution import resolve_type_placeholders
 
@@ -266,12 +268,21 @@ class ExtractionPipeline:
         *,
         strict: bool = False,
         workers: int | None = None,
+        processes: bool = False,
     ) -> None:
+        """``processes`` extracts large file sets in worker processes.
+
+        Leave it off when the calling program cannot safely be re-imported by a
+        child process, such as a script without a ``__main__`` guard.
+        """
         self.registry = registry
         self.strict = strict
         # Tree-sitter releases enough native work for a small thread-level
         # gain, but larger pools lose time to fragment merging and scheduling.
         self.workers = 2 if workers is None else max(1, workers)
+        # An explicit ``workers=1`` always means serial extraction.
+        self.processes = processes and workers != 1
+        self._requested_workers = workers
         self.graph = Graph()
         self._file_hashes: dict[str, str] = {}  # path → sha256
 
@@ -338,6 +349,7 @@ class ExtractionPipeline:
 
     # ── Main extraction ──────────────────────────────────────────────
 
+    @gc_paused()
     def build(self, root: Path) -> Graph:
         """Full graph build from a project root.
 
@@ -361,14 +373,12 @@ class ExtractionPipeline:
         self._resolve_type_placeholders()
         self._detect_patterns()
         self._derive_tested_by_edges()
-        self._enrich_data_flow()
         resolve_ts_path_aliases(self.graph, root)
         resolve_mentions(self.graph)
         # Edge quality filtering
         self._filter_cross_language_phantoms()
         self._dedup_generic_relations()
         self._create_stub_nodes()
-        self._build_flows()
 
         logger.info(
             "Graph built: %d nodes, %d edges",
@@ -379,9 +389,11 @@ class ExtractionPipeline:
 
     def _process_files(self, files: list[Path], root: Path) -> None:
         """Extract independent file fragments and merge them deterministically."""
+        if self.processes and len(files) >= MIN_FILES:
+            files = self._process_files_in_workers(files, root)
         if self.workers == 1 or len(files) < 2:
             for file_path in files:
-                self._process_file(file_path, root)
+                self._process_file_into_fragment(file_path, root)
             return
 
         extract = partial(self._extract_fragment, root=root)
@@ -389,8 +401,40 @@ class ExtractionPipeline:
             # executor.map preserves discovery order, keeping node IDs and
             # serialized output deterministic while parsing happens in parallel.
             for fragment, file_hashes in executor.map(extract, files):
-                self.graph.merge(fragment)
-                self._file_hashes.update(file_hashes)
+                self._merge_fragment(fragment, file_hashes)
+
+    def _process_files_in_workers(self, files: list[Path], root: Path) -> list[Path]:
+        """Extract in worker processes; return any files still to be processed."""
+        workers = self._requested_workers or worker_count()
+        if workers < 2:
+            return files
+        merged = 0
+        try:
+            for fragment, file_hashes in extract_in_processes(
+                files, root, self.registry.languages, strict=self.strict, workers=workers,
+            ):
+                self._merge_fragment(fragment, file_hashes)
+                merged += 1
+        except (BrokenExecutor, OSError, PicklingError) as exc:
+            logger.warning("Worker processes failed (%s); extracting in this process", exc)
+        return files[merged:]
+
+    def _process_file_into_fragment(self, file_path: Path, root: Path) -> None:
+        """Extract one file here, then merge it as parallel extraction would.
+
+        Merging drops repeated edges, so the graph must not depend on how many
+        files or workers there are.
+        """
+        graph, self.graph = self.graph, Graph()
+        try:
+            self._process_file(file_path, root)
+        finally:
+            fragment, self.graph = self.graph, graph
+        self.graph.merge(fragment)
+
+    def _merge_fragment(self, fragment: Graph, file_hashes: dict[str, str]) -> None:
+        self.graph.merge(fragment)
+        self._file_hashes.update(file_hashes)
 
     def _extract_fragment(self, file_path: Path, *, root: Path) -> tuple[Graph, dict[str, str]]:
         fragment = ExtractionPipeline(self.registry, strict=self.strict, workers=1)
@@ -414,6 +458,7 @@ class ExtractionPipeline:
             return node.qualified_name.split("file::", 1)[1].split("::", 1)[0]
         return None
 
+    @gc_paused()
     def update(
         self,
         root: Path,
@@ -492,18 +537,19 @@ class ExtractionPipeline:
             path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in self.discover_files(root)
         }
+        # Flows (older databases) and framework patterns summarize the whole
+        # graph, so they are rebuilt; keeping patterns would duplicate their links.
         remove_ids = [nid for nid, node in existing.nodes()
-                      if node.kind == NodeKind.FLOW or owners[nid] in affected]
-        for node_id in remove_ids:
-            self.graph.remove_node(node_id)
+                      if node.kind == NodeKind.FLOW or owners[nid] in affected
+                      or node.qualified_name.startswith("pattern::")]
+        self.graph.remove_nodes(remove_ids)
 
         # Removal can isolate shared synthetic import/call nodes. Keeping them
         # would retain obsolete module names that a clean build no longer has.
         isolated = [nid for nid, node in self.graph.nodes()
                     if node.qualified_name.startswith(("module::", "call::", "type::", "stub::"))
                     and not any(self.graph.in_neighbors(nid)) and not any(self.graph.out_neighbors(nid))]
-        for node_id in isolated:
-            self.graph.remove_node(node_id)
+        self.graph.remove_nodes(isolated)
 
         files = [root / path for path in sorted(affected)
                  if path not in deleted_paths
@@ -513,13 +559,11 @@ class ExtractionPipeline:
         self._resolve_type_placeholders()
         self._detect_patterns()
         self._derive_tested_by_edges()
-        self._enrich_data_flow(source_paths=affected)
         resolve_ts_path_aliases(self.graph, root)
         resolve_mentions(self.graph)
         self._filter_cross_language_phantoms()
         self._dedup_generic_relations()
         self._create_stub_nodes()
-        self._build_flows()
         return self.graph
 
     def _process_file(self, file_path: Path, root: Path) -> None:
@@ -1107,16 +1151,6 @@ class ExtractionPipeline:
         from .cross_language import enrich_with_cross_language_data
         return enrich_with_cross_language_data(self.graph)
 
-    def _enrich_data_flow(self, source_paths: set[str] | None = None) -> None:
-        functions = [
-            (node_id, node.source_text, node.source_uri or "")
-            for node_id, node in self.graph.nodes()
-            if node.kind in (NodeKind.FUNCTION, NodeKind.METHOD) and node.source_text
-            and (source_paths is None or node.source_uri in source_paths)
-        ]
-        for node_id, source_text, source_uri in functions:
-            extract_data_flow(self.graph, node_id, source_text or "", source_path=source_uri)
-
     def _derive_tested_by_edges(self) -> None:
         """Reverse every test_fn -[CALLS]-> production_fn edge into a
         production_fn -[TESTED_BY]-> test_fn edge.
@@ -1244,16 +1278,3 @@ class ExtractionPipeline:
         if stub_count:
             logger.info("Created %d stub nodes for dangling import/call edges", stub_count)
         return stub_count
-
-    def _build_flows(self) -> None:
-        """Build execution flows via the dedicated flow detection engine."""
-        count = compute_flows(
-            self.graph,
-            FlowOptions(
-                max_depth=6,
-                max_nodes_per_flow=200,
-                min_flow_size=3,
-            ),
-        )
-        if count:
-            logger.info("Flow detection: %d flows built", count)

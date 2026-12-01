@@ -18,6 +18,7 @@ from typing import Any
 
 from ...core.edge import EdgeKind
 from ...core.node import NodeKind
+from ...extraction.flows import flow_index
 
 logger = logging.getLogger(__name__)
 
@@ -250,19 +251,10 @@ def _generate_community_page(graph, comm: dict[str, Any]) -> str:
     lines.append("")
 
     community_flows: list[tuple[Any, Any, Any, Any]] = []
-    for nid, node in graph.nodes():
-        if node.kind != NodeKind.FLOW:
-            continue
-        flow_qn = node.qualified_name
-        if flow_qn in member_set:
-            crit = node.properties.get("criticality", 0.0)
-            if isinstance(crit, str):
-                try:
-                    crit = float(crit)
-                except (ValueError, TypeError):
-                    crit = 0.0
-            depth = node.properties.get("depth", 0)
-            community_flows.append((nid, crit, flow_qn, depth))
+    for flow in flow_index(graph).flows:
+        if flow.properties.get("entry_qualified_name") in member_set or flow.qualified_name in member_set:
+            depth = flow.properties.get("depth", 0)
+            community_flows.append((flow.entry, flow.criticality, flow.qualified_name, depth))
 
     community_flows.sort(key=lambda x: (-x[1], x[2]))
 

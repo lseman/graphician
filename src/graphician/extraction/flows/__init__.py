@@ -2,99 +2,52 @@
 
 from __future__ import annotations
 
-from ...core.node import NodeKind
+from ...core.edge import Edge, EdgeKind
+from ...core.node import Node, NodeKind
 from .entry_points import detect_entry_points
-from .trace import _compute_criticality, _is_test_node, trace_flow
+from .index import Flow, FlowIndex, flow_index, trace_flows
+from .trace import trace_flow
 from .types import FlowOptions
+
+__all__ = [
+    "Flow",
+    "FlowIndex",
+    "FlowOptions",
+    "affected_flows",
+    "all_flows",
+    "compute_flows",
+    "detect_entry_points",
+    "flow_index",
+    "flows_through",
+    "trace_flow",
+    "trace_flows",
+]
 
 
 def compute_flows(graph, options=None):
-    """Detect entry points, trace flows, and materialise them into the graph.
+    """Trace flows and materialise them into the graph.
 
-    Returns the number of flows produced.
+    Builds do not call this; queries use ``flow_index``. Returns the number of
+    flows produced.
     """
-    from ...core.edge import Edge, EdgeKind
-    from ...core.id import NodeId
-    from ...core.node import Node, NodeKind
-
-    opts = options or FlowOptions()
-    entries = detect_entry_points(graph)
-    native_members = None
-    if graph.node_count() >= 1_000 and len(entries) >= 32:
-        try:
-            from ...analysis.native import native_graph
-
-            snapshot = native_graph(graph)
-            if snapshot is not None:
-                placeholders = [
-                    node_id.value
-                    for node_id, node in graph.nodes()
-                    if node.qualified_name.startswith("call::")
-                ]
-                traced = snapshot.trace_flows(
-                    [entry.value for entry in entries],
-                    placeholders,
-                    opts.max_depth,
-                    opts.max_nodes_per_flow,
-                )
-                native_members = [
-                    [(NodeId(node_id), depth) for node_id, depth in members]
-                    for members in traced
-                ]
-        except (AttributeError, ImportError, RuntimeError, TypeError, ValueError):
-            native_members = None
     produced = 0
-    calls_fanin = graph.in_degree_by_kind(EdgeKind.CALLS)
-
-    for entry_index, entry in enumerate(entries):
-        entry_node = graph.node(entry)
-        if entry_node is None:
-            continue
-
-        entry_qn = entry_node.qualified_name
-        entry_name = entry_node.name
-        is_test_entry = _is_test_node(entry_node)
-
-        members = (
-            native_members[entry_index]
-            if native_members is not None
-            else trace_flow(graph, entry, opts)
-        )
-        if len(members) < opts.min_flow_size:
-            continue
-
-        member_count = len(members)
-        depth_reached = max((d for _, d in members), default=0)
-        criticality = _compute_criticality(graph, members, entry_name, is_test_entry, calls_fanin)
-
-        flow_qn = f"flow::{entry_qn}"
-        flow_node = (
-            Node.new(NodeKind.FLOW, flow_qn)
-            .with_property("entry_qualified_name", entry_qn)
-            .with_property("entry_name", entry_name)
-            .with_property("depth", depth_reached)
-            .with_property("node_count", member_count)
-            .with_property("criticality", round(criticality, 4))
-            .with_property("is_test_flow", is_test_entry)
-        )
+    for flow in trace_flows(graph, options):
+        flow_node = Node.new(NodeKind.FLOW, flow.qualified_name)
+        for key, value in flow.properties.items():
+            flow_node = flow_node.with_property(key, value)
         flow_id = graph.add_node(flow_node)
 
-        existing = set()
-        for src, edge in graph.in_neighbors(flow_id):
-            if edge.kind in (EdgeKind.MEMBER_OF, EdgeKind.ENTRY_OF):
-                existing.add((src, edge.kind))
-
-        if (entry, EdgeKind.ENTRY_OF) not in existing:
-            graph.add_edge(entry, flow_id, Edge.extracted(EdgeKind.ENTRY_OF))
-
-        for member, _depth in members:
-            if member == entry:
-                continue
-            if (member, EdgeKind.MEMBER_OF) not in existing:
+        existing = {
+            (source, edge.kind)
+            for source, edge in graph.in_neighbors(flow_id)
+            if edge.kind in (EdgeKind.MEMBER_OF, EdgeKind.ENTRY_OF)
+        }
+        if (flow.entry, EdgeKind.ENTRY_OF) not in existing:
+            graph.add_edge(flow.entry, flow_id, Edge.extracted(EdgeKind.ENTRY_OF))
+        for member in flow.members:
+            if member != flow.entry and (member, EdgeKind.MEMBER_OF) not in existing:
                 graph.add_edge(member, flow_id, Edge.extracted(EdgeKind.MEMBER_OF))
-
         produced += 1
-
     return produced
 
 

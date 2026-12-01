@@ -45,10 +45,10 @@ from ...analysis.impact import compute_impact
 from ...analysis.patterns import detect_patterns
 from ...analysis.search import hybrid_search
 from ...analysis.semsearch import EmbeddingIndex
-from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import NodeKind
+from ...extraction.flows import flow_index
 from ...persistence.store import GraphStore
 from ..cli.response import tool_response_cached
 from ..cli.response.paths import handle_paths
@@ -550,14 +550,14 @@ class GraphicianMCP:
         return {"callees": callees, "total": len(callees)}
 
     def _op_flows(self, graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
-        flows = []
-        for _nid, node in graph.nodes():
-            if node.kind.value == "flow":
-                flows.append({
-                    "qualified_name": node.qualified_name,
-                    "entry": node.properties.get("entry", "unknown"),
-                    "size": node.properties.get("size", 0),
-                })
+        flows = [
+            {
+                "qualified_name": flow.qualified_name,
+                "entry": flow.properties.get("entry_qualified_name"),
+                "size": flow.properties.get("node_count", 0),
+            }
+            for flow in flow_index(graph).flows
+        ]
         flows.sort(key=lambda f: f["size"], reverse=True)
         return {"flows": flows[:params.get("top", 20)], "total": len(flows)}
 
@@ -570,18 +570,12 @@ class GraphicianMCP:
             node_id = graph.find_by_qname(target)
             if node_id is None:
                 continue
-            for flow_id, edge in graph.out_neighbors(node_id):
-                flow = graph.node(flow_id)
-                if (
-                    flow is not None
-                    and flow.kind == NodeKind.FLOW
-                    and edge.kind in (EdgeKind.ENTRY_OF, EdgeKind.MEMBER_OF)
-                ):
-                    affected[flow.qualified_name] = {
-                        "qualified_name": flow.qualified_name,
-                        "entry": flow.properties.get("entry"),
-                        "size": flow.properties.get("size", 0),
-                    }
+            for flow in flow_index(graph).through(node_id):
+                affected[flow.qualified_name] = {
+                    "qualified_name": flow.qualified_name,
+                    "entry": flow.properties.get("entry_qualified_name"),
+                    "size": flow.properties.get("node_count", 0),
+                }
         return {"affected_flows": list(affected.values()), "total": len(affected)}
 
     def _op_gaps(self, graph: Graph) -> dict[str, Any]:

@@ -14,6 +14,7 @@ import json
 import logging
 import math
 import sqlite3
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from .._extract import (
     save_graph_sqlite,
 )
 from ..core.edge import Confidence, Edge, EdgeKind
+from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import Node, NodeKind
@@ -233,6 +235,7 @@ class GraphStore:
 
     # ── Save graph ───────────────────────────────────────────────────
 
+    @gc_paused()
     def save_graph(self, graph: Graph, file_hashes: dict[str, str] | None = None) -> None:
         """Save a complete graph to the database.
 
@@ -403,7 +406,7 @@ class GraphStore:
                     edge.kind.value,
                     edge.score(),
                     confidence_class_name(edge.confidence),
-                    json.dumps(edge.properties),
+                    json.dumps(edge.properties) if edge.properties else "{}",
                     edge.valid_from,
                     edge.valid_to,
                 )
@@ -414,6 +417,7 @@ class GraphStore:
         row = self._conn.execute("SELECT 1 FROM embeddings LIMIT 1").fetchone()
         return row is not None
 
+    @gc_paused()
     def save_graph_incremental(
         self,
         graph: Graph,
@@ -742,6 +746,7 @@ class GraphStore:
 
     # ── Load graph ───────────────────────────────────────────────────
 
+    @gc_paused()
     def load_graph(self) -> Graph:
         """Load a graph from the database."""
         if self._native_sqlite_available(load_graph_sqlite):
@@ -928,12 +933,19 @@ class GraphStore:
 
     # ── Immutable snapshots ─────────────────────────────────────────
 
-    def create_snapshot(self, label: str) -> None:
-        """Persist the current active graph under a stable label."""
+    @gc_paused()
+    def create_snapshot(self, label: str, graph: Graph | None = None) -> None:
+        """Persist the current active graph under a stable label.
+
+        Pass ``graph`` when the stored graph is already loaded, to avoid reading
+        it twice. The payload is stored as zlib-compressed JSON.
+        """
         if not label.strip():
             raise ValueError("snapshot label must not be empty")
-        graph = self.load_graph()
-        payload = json.dumps(graph_to_payload(graph), separators=(",", ":"))
+        if graph is None:
+            graph = self.load_graph()
+        encoded = json.dumps(graph_to_payload(graph), separators=(",", ":")).encode()
+        payload = zlib.compress(encoded, level=1)
         with self._conn:
             self._conn.execute(
                 "INSERT OR REPLACE INTO graph_snapshots(label, created_at, payload) VALUES (?, ?, ?)",
@@ -952,7 +964,11 @@ class GraphStore:
         ).fetchone()
         if row is None:
             raise KeyError(f"snapshot not found: {label}")
-        return graph_from_payload(json.loads(row["payload"]))
+        payload = row["payload"]
+        # Databases written by earlier versions hold uncompressed JSON text.
+        if isinstance(payload, bytes):
+            payload = zlib.decompress(payload)
+        return graph_from_payload(json.loads(payload))
 
     def load_graph_at(self, revision: str) -> Graph:
         """Load a graph snapshot by commit/revision label."""

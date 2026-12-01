@@ -9,6 +9,7 @@ from typing import Any
 
 from ...core.graph import Graph
 from ...core.node import NodeKind
+from ...extraction.flows import flow_index
 from .types import Change
 
 logger = logging.getLogger(__name__)
@@ -127,20 +128,18 @@ def _find_affected_flows(
 ) -> list[dict[str, Any]]:
     """Find flows affected by changes."""
     affected = []
-    for nid, node in graph.nodes():
-        if node.kind == NodeKind.FLOW:
-            # Check if any member is affected
-            for member, _ in graph.in_neighbors(nid):
-                member_node = graph.node(member)
-                if member_node:
-                    for change in changes:
-                        if change.affected_symbols and member_node.qualified_name in change.affected_symbols:
-                            affected.append({
-                                "flow": node.qualified_name,
-                                "entry": node.properties.get("entry", "unknown"),
-                                "affected_change": change.file_path,
-                            })
-                            break
+    for flow in flow_index(graph).flows:
+        for member in flow.members:
+            member_node = graph.node(member)
+            if member_node:
+                for change in changes:
+                    if change.affected_symbols and member_node.qualified_name in change.affected_symbols:
+                        affected.append({
+                            "flow": flow.qualified_name,
+                            "entry": flow.properties.get("entry_qualified_name"),
+                            "affected_change": change.file_path,
+                        })
+                        break
     return affected[:20]
 
 

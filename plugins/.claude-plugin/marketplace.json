@@ -1,0 +1,15 @@
+{
+  "name": "graphician",
+  "description": "Plugins for the Graphician code graph",
+  "owner": {
+    "name": "Logician",
+    "url": "https://github.com/lseman/graphician"
+  },
+  "plugins": [
+    {
+      "name": "graphician",
+      "source": "./graphician",
+      "description": "Local-first code graph for codebase navigation and structural analysis"
+    }
+  ]
+}

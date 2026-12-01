@@ -59,10 +59,11 @@ coverage.xml
 # ---------------------------------------------------------------------------
 .logician/
 .claude/settings.local.json
-.claude-plugin/
-.codex-plugin/
-.codex/
-.cursor/
+# Root only: the shipped plugin manifests under plugins/ are tracked.
+/.claude-plugin/
+/.codex-plugin/
+/.codex/
+/.cursor/
 .codegraph/
 graphify-out/
 

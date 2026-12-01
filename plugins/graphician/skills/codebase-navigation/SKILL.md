@@ -1,3 +1,8 @@
+---
+name: codebase-navigation
+description: "Use the graphician code graph for structural code queries: exploring architecture, finding callers and callees, tracing call chains and dependencies, impact analysis, dead code, high fan-out and refactor candidates, and graph query syntax."
+---
+
 # Codebase Navigation
 
 Use the graphician code graph for structural code queries. Triggers on: explore the codebase, understand the architecture, what functions exist, show me the structure, who calls this function, what does X call, trace the call chain, find callers of, show dependencies, impact analysis, dead code, unused functions, high fan-out, refactor candidates, code quality audit, graph query syntax, Cypher query examples, edge types, how to use search_graph.

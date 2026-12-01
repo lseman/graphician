@@ -64,8 +64,9 @@ def print_setup_instructions() -> None:
     print("    - Or use the MCP server: python -m graphician mcp-server")
     print("\n  Claude Code integration:")
     print("    - Set GRAPHICIAN_DB_PATH env var to point to your database")
-    print("    - Register the MCP server:")
-    print('      claude mcp add graphician -- python -m graphician --db "$GRAPHICIAN_DB_PATH" mcp-server')
+    print("    - Install the plugin from a clone of the repository:")
+    print("      claude plugin marketplace add ./plugins")
+    print("      claude plugin install graphician@graphician")
     print("=" * 60 + "\n")
 
 

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "graphician": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "db=\"${GRAPHICIAN_DB_PATH:-$HOME/.graphician/default.db}\"; mkdir -p \"$(dirname \"$db\")\" && exec graphician --db \"$db\" mcp-server"
+      ],
+      "env_vars": ["GRAPHICIAN_DB_PATH"],
+      "default_tools_approval_mode": "approve"
+    }
+  }
+}

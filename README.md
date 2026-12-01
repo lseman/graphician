@@ -55,13 +55,15 @@ pipx install "graphician[embeddings,jedi]"
 
 ### Provider Integrations
 
-Graphician works with major AI coding assistants:
+The Claude Code and Codex plugin lives in [`plugins/graphician/`](plugins/graphician/).
+It bundles the MCP server configuration and the agent skills.
 
 | Provider | Setup |
 |----------|-------|
-| **Claude Code** | Register the MCP server with `claude mcp add` (see below) |
-| **Pi (Agent)** | Use `skills/` and add to your AGENTS.md |
-| **Codex CLI / Cursor / VS Code** | `graphician install --mcp` generates MCP configs |
+| **Claude Code** | Install the plugin (see below) |
+| **Codex CLI** | Install the plugin (see below) |
+| **Pi (Agent)** | Use `plugins/graphician/skills/` and add to your AGENTS.md |
+| **Cursor / VS Code** | `graphician install --mcp` generates MCP configs |
 
 #### Quick Setup
 
@@ -89,11 +91,28 @@ Add this to your `AGENTS.md`:
 - Fall back to direct file reads only after Graphician identifies relevant symbols
 ```
 
-#### Claude Code Integration
+#### Claude Code and Codex Plugin
 
-1. Install graphician globally: `pip install graphician`
-2. Set the database path: `export GRAPHICIAN_DB_PATH=~/graphician/default.db`
-3. Register the MCP server: `claude mcp add graphician -- python -m graphician --db "$GRAPHICIAN_DB_PATH" mcp-server`
+The plugin needs the `graphician` command on your `PATH` and a POSIX `sh`.
+From a clone of this repository:
+
+```bash
+# Claude Code
+claude plugin marketplace add ./plugins
+claude plugin install graphician@graphician
+
+# Codex CLI
+codex plugin marketplace add ./plugins
+codex plugin add graphician@graphician
+```
+
+The MCP server reads the database named by `GRAPHICIAN_DB_PATH`, or
+`~/.graphician/default.db` if the variable is unset. Build your graph into that
+database:
+
+```bash
+graphician --db "${GRAPHICIAN_DB_PATH:-$HOME/.graphician/default.db}" build /path/to/project
+```
 
 ## Quick Start
 

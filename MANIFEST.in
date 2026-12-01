@@ -1,5 +1,5 @@
-# Include agent skills
-recursive-include skills *
+# Include agent plugins and skills
+recursive-include plugins *
 
 # Include documentation
 global-exclude __pycache__

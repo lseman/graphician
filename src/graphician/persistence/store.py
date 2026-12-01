@@ -1105,7 +1105,10 @@ class GraphStore:
             "SELECT payload FROM graph_snapshots WHERE label = ?", (label,)
         ).fetchone()
         if row is None:
-            raise KeyError(f"snapshot not found: {label}")
+            raise KeyError(
+                f"snapshot not found: {label} (updates save one only with --snapshot "
+                "or GRAPHICIAN_SNAPSHOTS=1)"
+            )
         payload = row["payload"]
         # Databases written by earlier versions hold uncompressed JSON text.
         if isinstance(payload, bytes):

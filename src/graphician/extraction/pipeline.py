@@ -39,7 +39,6 @@ from .languages.tsconfig_resolver import resolve_ts_path_aliases
 from .library_stubs import resolve_library_stubs_batch
 from .manifests import extract_manifest
 from .parallel import MIN_FILES, extract_in_processes, worker_count
-from .patterns.framework_patterns import detect_patterns
 from .type_resolution import resolve_type_placeholders
 
 extract_data_flow = _native_extract_data_flow if HAS_RUST else _python_extract_data_flow
@@ -381,7 +380,6 @@ class ExtractionPipeline:
         # Post-extraction: resolve calls, resolve types, detect patterns, build flows
         self._resolve_calls()
         self._resolve_type_placeholders()
-        self._detect_patterns()
         self._derive_tested_by_edges()
         resolve_ts_path_aliases(self.graph, root)
         resolve_mentions(self.graph)
@@ -570,8 +568,8 @@ class ExtractionPipeline:
             path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in self.discover_files(root)
         }
-        # Flows (older databases) and framework patterns summarize the whole
-        # graph, so they are rebuilt; keeping patterns would duplicate their links.
+        # Older databases store flows and framework patterns; both summarize the
+        # whole graph and would go stale, so drop them.
         remove_ids = [nid for nid, node in existing.nodes()
                       if node.kind == NodeKind.FLOW or owners[nid] in affected
                       or node.qualified_name.startswith("pattern::")]
@@ -590,7 +588,6 @@ class ExtractionPipeline:
         self._process_files(files, root)
         self._resolve_calls()
         self._resolve_type_placeholders()
-        self._detect_patterns()
         self._derive_tested_by_edges()
         resolve_ts_path_aliases(self.graph, root)
         resolve_mentions(self.graph)
@@ -1148,36 +1145,6 @@ class ExtractionPipeline:
         resolved = resolve_type_placeholders(self.graph)
         if resolved:
             logger.info("Type resolution: %d edges rewired", resolved)
-
-    def _detect_patterns(self) -> None:
-        """Detect framework patterns and annotate matched nodes."""
-        matches = detect_patterns(self.graph)
-        for m in matches:
-            pkg_qn = f"pattern::{m.pattern_id}"
-            existing = self.graph.find_by_qname(pkg_qn)
-            pkg_id = existing if existing is not None else self.graph.add_node(
-                Node.new(NodeKind.PACKAGE, pkg_qn)
-                    .with_property("pattern", m.pattern_id)
-                    .with_property("display_name", m.display_name)
-                    .with_property("framework", m.framework)
-                    .with_property("category", m.category)
-                    .with_property("confidence", m.confidence)
-                    .with_property("matched_nodes", m.matched_node_names)
-                    .with_property("source_uris", m.source_uris),
-            )
-            # Link matched nodes to the pattern package.
-            for nid_str in m.matched_node_ids:
-                try:
-                    nid = NodeId(int(nid_str))
-                    self.graph.add_edge(
-                        nid,
-                        pkg_id,
-                        Edge.extracted(EdgeKind.DEPENDS_ON),
-                    )
-                except (ValueError, TypeError):
-                    pass
-        if matches:
-            logger.info("Pattern detection: %d patterns found", len(matches))
 
     def _enrich_cross_language(self) -> dict[str, int]:
         """Run cross-language call resolution (Tier 8)."""

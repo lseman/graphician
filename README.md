@@ -125,6 +125,9 @@ graphician build /path/to/project
 Larger builds parse files in up to eight worker processes. Set
 `GRAPHICIAN_WORKERS=1` to extract in a single process.
 
+Updates do not keep the previous graph. To compare revisions with `graph-diff`,
+update with `--snapshot` or set `GRAPHICIAN_SNAPSHOTS=1`.
+
 ### Inspect the result
 
 ```bash

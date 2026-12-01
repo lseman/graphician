@@ -191,3 +191,18 @@ def test_snapshot_from_rows_matches_snapshot_of_the_loaded_graph(project):
             store.load_snapshot("loaded")
         )
         assert any(edge.properties.get("score") for _, _, _, edge in graph.edges())
+
+
+@pytest.mark.parametrize("requested", ["no", "flag", "environment"])
+def test_updates_keep_a_snapshot_only_when_asked(project, monkeypatch, requested):
+    root, args = project
+    monkeypatch.delenv("GRAPHICIAN_SNAPSHOTS", raising=False)
+    if requested == "environment":
+        monkeypatch.setenv("GRAPHICIAN_SNAPSHOTS", "1")
+    args.snapshot = requested == "flag"
+    (root / "c.py").write_text("def other():\n    return 3\n")
+
+    cmd_update(args)
+
+    with GraphStore(args.db) as store:
+        assert len(store.list_snapshots()) == (0 if requested == "no" else 1)

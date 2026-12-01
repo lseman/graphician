@@ -11,6 +11,7 @@ from graphician.extraction.flows import compute_flows, flow_index
 from graphician.extraction.languages import LanguageRegistry
 from graphician.extraction.on_demand import data_flow_graph
 from graphician.extraction.parallel import MIN_FILES
+from graphician.extraction.patterns import framework_patterns
 from graphician.extraction.patterns.framework_patterns import PatternMatch
 from graphician.extraction.pipeline import ExtractionPipeline
 from graphician.interfaces.cli.response import tool_response
@@ -198,22 +199,19 @@ def test_failed_workers_fall_back_to_this_process(tmp_path, monkeypatch):
     assert graph.find_by_qname(f"file::m{MIN_FILES - 1}.py::f{MIN_FILES - 1}") is not None
 
 
-def test_repeated_updates_do_not_accumulate_edges(tmp_path, monkeypatch):
+def test_framework_patterns_are_matched_on_query_and_not_stored(tmp_path, monkeypatch):
     def match_hooks(graph):
-        matched = [str(i.value) for i, node in graph.nodes() if node.name.startswith("hook_")]
-        return [PatternMatch("hooks", "Hooks", "test", "lifecycle", matched, [], [], 1.0, [])]
+        matched = [node.name for _, node in graph.nodes() if node.name.startswith("hook_")]
+        return [PatternMatch("hooks", "Hooks", "test", "lifecycle", [], matched, [], 1.0, [])]
 
-    monkeypatch.setattr("graphician.extraction.pipeline.detect_patterns", match_hooks)
+    monkeypatch.setattr(framework_patterns, "detect_patterns", match_hooks)
     (tmp_path / "hooks.py").write_text("def hook_one():\n    return 1\n")
-    other = tmp_path / "other.py"
-    other.write_text("def unrelated():\n    return 1\n")
-    graph = ExtractionPipeline(LanguageRegistry()).build(tmp_path)
-    built = graph.edge_count()
+    graph = _build(tmp_path)
+    database = tmp_path / "graph.db"
+    with GraphStore(database) as store:
+        store.save_graph(graph)
 
-    for value in (2, 3):
-        other.write_text(f"def unrelated():\n    return {value}\n")
-        graph = ExtractionPipeline(LanguageRegistry()).update(tmp_path, graph, ["other.py"], [])
+    result = tool_response(str(database), "patterns", {})
 
-    assert graph.edge_count() == built
-    pattern = graph.find_by_qname("pattern::hooks")
-    assert len(list(graph.in_neighbors(pattern))) == 1
+    assert not any(node.qualified_name.startswith("pattern::") for _, node in graph.nodes())
+    assert result["framework_patterns"][0]["matched_nodes"] == ["hook_one"]

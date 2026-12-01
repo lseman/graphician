@@ -69,6 +69,13 @@ _LANG_FLAGS: tuple[tuple[str, Language], ...] = (
 )
 
 
+def _add_snapshot_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--snapshot", action="store_true",
+        help="Keep the previous graph for graph-diff before updating (or GRAPHICIAN_SNAPSHOTS=1)",
+    )
+
+
 def _add_language_flags(p: argparse.ArgumentParser) -> None:
     """Add per-language extraction flags; selecting any limits extraction to those."""
     for flag, _lang in _LANG_FLAGS:
@@ -101,11 +108,13 @@ def main() -> None:
     build_p.add_argument("path", nargs="?", default=".", help="Project root")
     build_p.add_argument("--force", action="store_true",
                          help="Fully re-extract all files, even when source hashes are unchanged")
+    _add_snapshot_flag(build_p)
     _add_language_flags(build_p)
 
     # update
     update_p = subparsers.add_parser("update", help="Incrementally update graph")
     update_p.add_argument("path", nargs="?", default=".", help="Project root")
+    _add_snapshot_flag(update_p)
     _add_language_flags(update_p)
 
     # rebuild — drain pending queue and update
@@ -516,7 +525,7 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
             return
 
         print(f"Incremental update: {len(changed)} changed, {len(deleted)} deleted files", file=sys.stderr)
-        _refresh_stored_graph(store, pipeline, root)
+        _refresh_stored_graph(store, pipeline, root, snapshot=_wants_snapshot(args))
         store.close()
     else:
         # No existing graph — do full build
@@ -524,11 +533,18 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
         cmd_build_full(args)
         return
 
-def _refresh_stored_graph(store: GraphStore, pipeline: ExtractionPipeline, root: Path) -> None:
-    """Snapshot the stored graph, then replace it with the current one."""
-    previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
-    if previous_revision and store.status()["node_count"]:
-        store.create_snapshot(previous_revision)
+def _wants_snapshot(args: argparse.Namespace) -> bool:
+    return bool(getattr(args, "snapshot", False)) or os.environ.get("GRAPHICIAN_SNAPSHOTS") == "1"
+
+
+def _refresh_stored_graph(
+    store: GraphStore, pipeline: ExtractionPipeline, root: Path, *, snapshot: bool = False,
+) -> None:
+    """Replace the stored graph with the current one, optionally keeping a snapshot."""
+    if snapshot:
+        previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
+        if previous_revision and store.status()["node_count"]:
+            store.create_snapshot(previous_revision)
     graph = refresh_graph(store, pipeline, root)
     commit = git_commit_hash(root)
     if commit is not None:
@@ -601,7 +617,7 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
         store.close()
         return
 
-    _refresh_stored_graph(store, pipeline, root)
+    _refresh_stored_graph(store, pipeline, root, snapshot=_wants_snapshot(args))
     store.close()
 
 

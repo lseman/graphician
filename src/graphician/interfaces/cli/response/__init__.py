@@ -31,6 +31,7 @@ from ....core.graph import Graph
 from ....core.id import NodeId
 from ....core.node import Node, NodeKind
 from ....extraction.on_demand import data_flow_graph, data_flow_owner
+from ....extraction.patterns.framework_patterns import framework_matches
 from ....persistence.store import GraphStore
 
 # Sub-modules
@@ -930,6 +931,7 @@ def _patterns(graph: Graph) -> dict[str, Any]:
             for match in matches
         ],
         "total": len(matches),
+        "framework_patterns": framework_matches(graph),
     }
 
 

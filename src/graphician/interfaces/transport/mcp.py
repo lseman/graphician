@@ -49,6 +49,7 @@ from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import NodeKind
 from ...extraction.flows import flow_index
+from ...extraction.patterns.framework_patterns import framework_matches
 from ...persistence.store import GraphStore
 from ..cli.response import tool_response_cached
 from ..cli.response.paths import handle_paths
@@ -353,7 +354,8 @@ class GraphicianMCP:
                             "matched_nodes": match.matched_nodes,
                         }
                         for match in detect_patterns(graph)
-                    ]
+                    ],
+                    "framework_patterns": framework_matches(graph),
                 }
             case "wiki":
                 return self._op_wiki(graph)

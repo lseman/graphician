@@ -658,6 +658,22 @@ class PatternMatch:
 # Matching engine
 # ---------------------------------------------------------------------------
 
+def framework_matches(graph: Graph) -> list[dict[str, object]]:
+    """Framework pattern matches for query responses; builds do not store them."""
+    return [
+        {
+            "pattern_id": match.pattern_id,
+            "display_name": match.display_name,
+            "framework": match.framework,
+            "category": match.category,
+            "confidence": match.confidence,
+            "matched_nodes": match.matched_node_names,
+            "source_uris": match.source_uris,
+        }
+        for match in detect_patterns(graph)
+    ]
+
+
 def detect_patterns(graph: Graph) -> list[PatternMatch]:
     """Run all built-in patterns against the graph.
 

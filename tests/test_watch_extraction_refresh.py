@@ -39,11 +39,13 @@ def project(tmp_path, monkeypatch):
 def test_watcher_refreshes_under_lock_then_preserves_no_change_fast_path(project, monkeypatch):
     root, _, out, pipeline, store = project
     build = pipeline.build
+    builds = []
 
-    def locked_build(path):
+    def locked_build(path, **kwargs):
         with rebuild_lock(out) as acquired:
             assert not acquired, "extraction must retain the watcher rebuild lock"
-        return build(path)
+        builds.append(path)
+        return build(path, **kwargs)
 
     save = store.save_graph
 
@@ -61,15 +63,8 @@ def test_watcher_refreshes_under_lock_then_preserves_no_change_fast_path(project
     assert not watch._run_update(store, pipeline, root, out)
     source = root / "example.ts"
     source.write_text("export function run() {}\nexport function added() {}\n")
-    update = pipeline.update
-
-    def locked_update(*args, **kwargs):
-        with rebuild_lock(out) as acquired:
-            assert not acquired, "incremental extraction must retain the rebuild lock"
-        return update(*args, **kwargs)
-
-    monkeypatch.setattr(pipeline, "update", locked_update)
     assert watch._run_update(store, pipeline, root, out)
+    assert len(builds) == 2, "the incremental refresh must extract under the same lock"
     assert store.load_graph().find_by_qname("file::example.ts::added") is not None
     assert store.get_metadata("extraction_fingerprint") == "new"
 
@@ -78,7 +73,7 @@ def test_failed_refresh_requeues_pending_paths_and_preserves_old_index(project, 
     root, source, out, pipeline, store = project
     queue_pending_changes(out, [source])
 
-    def fail(*_args):
+    def fail(*_args, **_kwargs):
         raise RuntimeError("extractor failed")
 
     monkeypatch.setattr(pipeline, "build", fail)

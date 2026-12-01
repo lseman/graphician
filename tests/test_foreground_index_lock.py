@@ -94,7 +94,7 @@ def test_foreground_extraction_failure_releases_project_lock(tmp_path, monkeypat
     def fail(*_args, **_kwargs):
         raise RuntimeError("extraction failed")
 
-    monkeypatch.setattr(ExtractionPipeline, "build" if args.force else "update", fail)
+    monkeypatch.setattr(ExtractionPipeline, "build", fail)
     with pytest.raises(RuntimeError, match="extraction failed"):
         command(args)
     with rebuild_lock(root / ".graphician") as acquired:

@@ -47,6 +47,10 @@ from .utils import (
 
 logger = logging.getLogger(__name__)
 
+# Property text that marks results of explicit enrichment commands (jedi,
+# spring-di, and rust-analyzer or other compiler evidence).
+_ENRICHMENTS = ("jedi_enrichment", "spring_di", "compiler_evidence")
+
 DEFAULT_EMBEDDING_MODEL: str = "ariadne-hash-v2"
 DEFAULT_EMBEDDING_DIM: int = 384
 
@@ -137,6 +141,7 @@ class GraphStore:
             DROP TABLE IF EXISTS metadata;
             DROP TABLE IF EXISTS meta;
             DROP TABLE IF EXISTS graph_snapshots;
+            DROP TABLE IF EXISTS file_fragments;
         """)
         return True
 
@@ -185,6 +190,12 @@ class GraphStore:
             CREATE INDEX IF NOT EXISTS idx_edges_kind ON edges(kind);
             CREATE INDEX IF NOT EXISTS idx_edges_valid ON edges(valid_from, valid_to);
 
+            CREATE TABLE IF NOT EXISTS file_fragments (
+                path TEXT PRIMARY KEY,
+                key TEXT NOT NULL,
+                hash TEXT NOT NULL,
+                payload BLOB NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS embeddings (
                 node_id INTEGER PRIMARY KEY REFERENCES nodes(id),
                 model TEXT NOT NULL, vector BLOB NOT NULL
@@ -930,6 +941,105 @@ class GraphStore:
         """Persist repository or adapter metadata."""
         with self._conn:
             self._set_metadata(key, value)
+
+    # ── Saved extraction fragments ──────────────────────────────────
+
+    def load_fragments(self, key: str) -> dict[str, tuple[str, bytes]]:
+        """Return saved fragments produced under ``key``, by file path."""
+        rows = self._conn.execute(
+            "SELECT path, hash, payload FROM file_fragments WHERE key = ?", (key,)
+        ).fetchall()
+        return {row["path"]: (row["hash"], row["payload"]) for row in rows}
+
+    def save_fragments(
+        self, key: str, added: dict[str, tuple[str, bytes]], current_paths: set[str],
+    ) -> None:
+        """Add new fragments and drop those of other keys or vanished files."""
+        with self._conn:
+            self._conn.execute("DELETE FROM file_fragments WHERE key != ?", (key,))
+            stored = {row[0] for row in self._conn.execute("SELECT path FROM file_fragments")}
+            self._conn.executemany(
+                "DELETE FROM file_fragments WHERE path = ?",
+                [(path,) for path in stored - current_paths],
+            )
+            self._conn.executemany(
+                "INSERT OR REPLACE INTO file_fragments(path, key, hash, payload) VALUES (?, ?, ?, ?)",
+                [(path, key, digest, payload) for path, (digest, payload) in added.items()],
+            )
+
+    # ── Carried across updates ──────────────────────────────────────
+
+    @gc_paused()
+    def carry_forward(self, graph: Graph, unchanged_paths: set[str]) -> None:
+        """Copy onto a rebuilt graph what extraction alone cannot recreate.
+
+        Rows that already existed keep the revision that introduced them, and
+        enrichment edges survive while their source file is unchanged.
+        """
+        # Enrichments first: revisions are matched on the final edge properties.
+        self._carry_enrichments(graph, unchanged_paths)
+        self._carry_revisions(graph)
+
+    def _carry_revisions(self, graph: Graph) -> None:
+        stored_ids: dict[str, int] = {}
+        introduced: dict[str, str] = {}
+        for db_id, name, valid_from in self._conn.execute(
+            "SELECT id, qualified_name, valid_from FROM nodes"
+        ):
+            stored_ids[name] = db_id
+            if valid_from is not None:
+                introduced[name] = valid_from
+        ids: dict[int, int] = {}
+        for node_id, node in graph.nodes():
+            db_id = stored_ids.get(node.qualified_name)
+            if db_id is not None:
+                ids[node_id.value] = db_id
+            if node.valid_from is None:
+                node.valid_from = introduced.get(node.qualified_name)
+
+        since = {
+            (src, dst, kind, properties): valid_from
+            for src, dst, kind, properties, valid_from in self._conn.execute(
+                "SELECT src_id, dst_id, kind, properties, valid_from FROM edges "
+                "WHERE valid_from IS NOT NULL"
+            )
+        }
+        if not since:
+            return
+        for _, source, target, edge in graph.edges():
+            if edge.valid_from is None:
+                # Properties are compared as the save encodes them.
+                encoded = json.dumps(edge.properties) if edge.properties else "{}"
+                edge.valid_from = since.get(
+                    (ids.get(source.value), ids.get(target.value), edge.kind.value, encoded)
+                )
+
+    def _carry_enrichments(self, graph: Graph, unchanged_paths: set[str]) -> None:
+        marked = " OR ".join("e.properties LIKE ?" for _ in _ENRICHMENTS)
+        rows = self._conn.execute(
+            f"""SELECT s.qualified_name, s.source_uri, d.qualified_name, e.kind,
+                       e.confidence, e.conf_class, e.properties, e.valid_from
+                FROM edges e JOIN nodes s ON s.id = e.src_id JOIN nodes d ON d.id = e.dst_id
+                WHERE {marked}""",
+            [f'%"{name}"%' for name in _ENRICHMENTS],
+        ).fetchall()
+        for src, uri, dst, kind, score, conf_class, properties, valid_from in rows:
+            source, target = graph.find_by_qname(src), graph.find_by_qname(dst)
+            if source is None or target is None or uri not in unchanged_paths:
+                continue
+            confidence = parse_confidence(conf_class, score)
+            restored = edge_properties(properties, confidence, score)
+            matching = [edge for node, edge in graph.out_neighbors(source)
+                        if node == target and edge.kind.value == kind]
+            if not matching:
+                graph.add_edge(source, target, Edge(
+                    EdgeKind(kind), confidence, restored, valid_from=valid_from,
+                ))
+            elif "compiler_evidence" in restored:
+                # Compiler evidence also upgrades edges that extraction finds.
+                for edge in matching:
+                    edge.confidence = confidence
+                    edge.properties.update(restored)
 
     # ── Immutable snapshots ─────────────────────────────────────────
 

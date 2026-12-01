@@ -41,17 +41,17 @@ from ...analysis.diff import graph_diff
 from ...analysis.impact import compute_impact
 from ...analysis.search import hybrid_search
 from ...core.graph import Graph
-from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
 from ...extraction.fingerprint import extraction_fingerprint
 from ...extraction.flows import flow_index
 from ...extraction.jedi import enrich_jedi_calls
 from ...extraction.languages import Language, LanguageRegistry
-from ...extraction.pipeline import DOCUMENT_SUFFIXES, MANIFEST_NAMES, ExtractionPipeline
+from ...extraction.pipeline import ExtractionPipeline
 from ...extraction.rust_analyzer import RustAnalyzerOptions, enrich_with_rust_analyzer
 from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
 from ...persistence.store import GraphStore
 from .git import git_commit_hash, graph_freshness
+from .refresh import full_graph, refresh_graph
 from .response import _minimal_context, _motifs
 from .response.paths import handle_paths
 
@@ -515,53 +515,30 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
             store.close()
             return
 
-        # Check if we can do incremental update (no doc/manifest changes)
-        touched = [Path(p) for p in changed + deleted]
-        can_incremental = not any(
-            path.suffix.lower() in DOCUMENT_SUFFIXES
-            or path.name.lower() in MANIFEST_NAMES
-            for path in touched
-        )
-
-        if can_incremental:
-            print(f"Incremental update: {len(changed)} changed, {len(deleted)} deleted files", file=sys.stderr)
-            registry = _registry_from_args(args)
-            pipeline = ExtractionPipeline(registry, strict=True, processes=True)
-            existing = store.load_graph()
-            previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
-            if previous_revision and existing_status["node_count"]:
-                store.create_snapshot(previous_revision, existing)
-            graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
-            evidence_path = root / ".graphician" / "compiler-evidence.json"
-            if evidence_path.exists():
-                evidence = load_compiler_evidence(evidence_path)
-                report = apply_compiler_evidence(graph, evidence)
-                logger.info(
-                    "Compiler enrichment (%s): added=%d upgraded=%d unresolved=%d",
-                    evidence.provider,
-                    report.added,
-                    report.upgraded,
-                    report.unresolved,
-                )
-            commit = git_commit_hash(root)
-            if commit is not None:
-                _stamp_valid_from(graph, commit)
-            store.save_graph_incremental(graph, pipeline._file_hashes or current_hashes)
-            store.set_metadata("repository_root", str(root))
-            if commit is not None:
-                store.set_metadata("indexed_commit", commit)
-            print(f"Updated: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
-        else:
-            print(f"Full rebuild needed: {len(changed)} changed (includes docs/manifests)", file=sys.stderr)
-            # Fall through to full build below
-            store.close()
-            cmd_build_full(args)
-            return
+        print(f"Incremental update: {len(changed)} changed, {len(deleted)} deleted files", file=sys.stderr)
+        _refresh_stored_graph(store, pipeline, root)
+        store.close()
     else:
         # No existing graph — do full build
         store.close()
         cmd_build_full(args)
         return
+
+def _refresh_stored_graph(store: GraphStore, pipeline: ExtractionPipeline, root: Path) -> None:
+    """Snapshot the stored graph, then replace it with the current one."""
+    previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
+    if previous_revision and store.status()["node_count"]:
+        store.create_snapshot(previous_revision)
+    graph = refresh_graph(store, pipeline, root)
+    commit = git_commit_hash(root)
+    if commit is not None:
+        _stamp_valid_from(graph, commit)
+    store.save_graph_incremental(graph, pipeline._file_hashes)
+    store.set_metadata("repository_root", str(root))
+    if commit is not None:
+        store.set_metadata("indexed_commit", commit)
+    print(f"Updated: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
+
 
 def cmd_build_full(args: argparse.Namespace) -> None:
     """Full graph build from a project root."""
@@ -571,19 +548,7 @@ def cmd_build_full(args: argparse.Namespace) -> None:
         pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
         print(f"Building graph from {root}...", file=sys.stderr)
-        graph = pipeline.build(root)
-
-        evidence_path = root / ".graphician" / "compiler-evidence.json"
-        if evidence_path.exists():
-            evidence = load_compiler_evidence(evidence_path)
-            report = apply_compiler_evidence(graph, evidence)
-            logger.info(
-                "Compiler enrichment (%s): added=%d upgraded=%d unresolved=%d",
-                evidence.provider,
-                report.added,
-                report.upgraded,
-                report.unresolved,
-            )
+        graph = full_graph(store, pipeline, root)
 
         commit = git_commit_hash(root)
         if commit is not None:
@@ -636,22 +601,7 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
         store.close()
         return
 
-    existing = store.load_graph()
-    previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
-    if previous_revision and existing.node_count():
-        store.create_snapshot(previous_revision, existing)
-
-    graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
-    evidence_path = root / ".graphician" / "compiler-evidence.json"
-    if evidence_path.exists():
-        apply_compiler_evidence(graph, load_compiler_evidence(evidence_path))
-    commit = git_commit_hash(root)
-    if commit is not None:
-        _stamp_valid_from(graph, commit)
-    store.save_graph_incremental(graph, pipeline._file_hashes or current_hashes)
-    store.set_metadata("repository_root", str(root))
-    if commit is not None:
-        store.set_metadata("indexed_commit", commit)
+    _refresh_stored_graph(store, pipeline, root)
     store.close()
 
 
@@ -724,9 +674,8 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
             print("No changes detected.", file=sys.stderr)
             return
 
-        existing = store.load_graph()
-        graph = pipeline.update(root, existing, changed, deleted, file_hashes=current_hashes)
-        store.save_graph(graph, pipeline._file_hashes or current_hashes)
+        graph = refresh_graph(store, pipeline, root)
+        store.save_graph(graph, pipeline._file_hashes)
 
         # Stamp git HEAD for provenance.
         from .rebuild import get_git_head

@@ -15,6 +15,7 @@ import logging
 import os
 import re
 from collections import defaultdict, deque
+from collections.abc import Iterator
 from concurrent.futures import BrokenExecutor, ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -32,6 +33,7 @@ from .call_resolution import _module_matches_source, resolve_call_placeholders
 from .data_flow import extract_data_flow as _python_extract_data_flow
 from .documents import extract_html, extract_markdown, resolve_mentions
 from .documents.svg import extract_svg
+from .fragments import FragmentCache, encode_fragment
 from .languages import Language, LanguageRegistry
 from .languages.tsconfig_resolver import resolve_ts_path_aliases
 from .library_stubs import resolve_library_stubs_batch
@@ -285,6 +287,7 @@ class ExtractionPipeline:
         self._requested_workers = workers
         self.graph = Graph()
         self._file_hashes: dict[str, str] = {}  # path → sha256
+        self._cache: FragmentCache | None = None
 
     # ── File discovery ───────────────────────────────────────────────
 
@@ -350,8 +353,13 @@ class ExtractionPipeline:
     # ── Main extraction ──────────────────────────────────────────────
 
     @gc_paused()
-    def build(self, root: Path) -> Graph:
+    def build(self, root: Path, fragments: FragmentCache | None = None) -> Graph:
         """Full graph build from a project root.
+
+        With ``fragments``, files whose content has not changed are replayed
+        from it instead of parsed, and newly parsed files are added to it.
+        Every repository-wide pass still runs, so the graph matches a build
+        without it.
 
         1. Discover files
         2. Parse each file with tree-sitter
@@ -363,10 +371,12 @@ class ExtractionPipeline:
         root = root.resolve()
         self.graph = Graph()
         self._file_hashes = {}
+        self._cache = fragments
         files = self.discover_files(root)
         logger.info("Discovered %d source files in %s", len(files), root)
 
         self._process_files(files, root)
+        self._cache = None
 
         # Post-extraction: resolve calls, resolve types, detect patterns, build flows
         self._resolve_calls()
@@ -388,53 +398,75 @@ class ExtractionPipeline:
         return self.graph
 
     def _process_files(self, files: list[Path], root: Path) -> None:
-        """Extract independent file fragments and merge them deterministically."""
-        if self.processes and len(files) >= MIN_FILES:
-            files = self._process_files_in_workers(files, root)
+        """Merge each file's fragment in discovery order, reusing saved ones.
+
+        The order keeps node IDs and serialized output deterministic, however
+        the fragments were obtained. Merging drops repeated edges.
+        """
+        cache = self._cache
+        saved: dict[Path, tuple[str, str]] = {}
+        if cache is not None:
+            for path in files:
+                name = path.relative_to(root).as_posix()
+                try:
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                except OSError:
+                    continue
+                if cache.has(name, digest):
+                    saved[path] = (name, digest)
+        fresh = self._extract_all([path for path in files if path not in saved], root)
+        for path in files:
+            if path in saved:
+                name, digest = saved[path]
+                fragment = cache.get(name, digest) if cache is not None else None
+                assert fragment is not None
+                self._file_hashes[name] = digest
+            else:
+                fragment, file_hashes = next(fresh)
+                self._file_hashes.update(file_hashes)
+                # An empty fragment may be a failed extraction; try it again later.
+                if cache is not None and fragment.node_count():
+                    payload = encode_fragment(fragment)
+                    for name, digest in file_hashes.items():
+                        cache.put(name, digest, payload)
+            self.graph.merge(fragment)
+
+    def _extract_all(
+        self, files: list[Path], root: Path,
+    ) -> Iterator[tuple[Graph, dict[str, str]]]:
+        """Yield one fragment and its file hash per file, in order."""
+        workers = self._requested_workers or worker_count()
+        if self.processes and workers > 1 and len(files) >= MIN_FILES:
+            done = 0
+            try:
+                for result in extract_in_processes(
+                    files, root, self.registry.languages, strict=self.strict, workers=workers,
+                ):
+                    yield result
+                    done += 1
+                return
+            except (BrokenExecutor, OSError, PicklingError) as exc:
+                logger.warning("Worker processes failed (%s); extracting in this process", exc)
+                files = files[done:]
         if self.workers == 1 or len(files) < 2:
             for file_path in files:
-                self._process_file_into_fragment(file_path, root)
+                yield self._extract_here(file_path, root)
             return
 
         extract = partial(self._extract_fragment, root=root)
         with ThreadPoolExecutor(max_workers=min(self.workers, len(files))) as executor:
-            # executor.map preserves discovery order, keeping node IDs and
-            # serialized output deterministic while parsing happens in parallel.
-            for fragment, file_hashes in executor.map(extract, files):
-                self._merge_fragment(fragment, file_hashes)
+            yield from executor.map(extract, files)
 
-    def _process_files_in_workers(self, files: list[Path], root: Path) -> list[Path]:
-        """Extract in worker processes; return any files still to be processed."""
-        workers = self._requested_workers or worker_count()
-        if workers < 2:
-            return files
-        merged = 0
-        try:
-            for fragment, file_hashes in extract_in_processes(
-                files, root, self.registry.languages, strict=self.strict, workers=workers,
-            ):
-                self._merge_fragment(fragment, file_hashes)
-                merged += 1
-        except (BrokenExecutor, OSError, PicklingError) as exc:
-            logger.warning("Worker processes failed (%s); extracting in this process", exc)
-        return files[merged:]
-
-    def _process_file_into_fragment(self, file_path: Path, root: Path) -> None:
-        """Extract one file here, then merge it as parallel extraction would.
-
-        Merging drops repeated edges, so the graph must not depend on how many
-        files or workers there are.
-        """
+    def _extract_here(self, file_path: Path, root: Path) -> tuple[Graph, dict[str, str]]:
+        """Extract one file with this pipeline into a separate fragment."""
         graph, self.graph = self.graph, Graph()
+        hashes, self._file_hashes = self._file_hashes, {}
         try:
             self._process_file(file_path, root)
         finally:
             fragment, self.graph = self.graph, graph
-        self.graph.merge(fragment)
-
-    def _merge_fragment(self, fragment: Graph, file_hashes: dict[str, str]) -> None:
-        self.graph.merge(fragment)
-        self._file_hashes.update(file_hashes)
+            file_hashes, self._file_hashes = self._file_hashes, hashes
+        return fragment, file_hashes
 
     def _extract_fragment(self, file_path: Path, *, root: Path) -> tuple[Graph, dict[str, str]]:
         fragment = ExtractionPipeline(self.registry, strict=self.strict, workers=1)
@@ -476,6 +508,7 @@ class ExtractionPipeline:
         """
         root = root.resolve()
         self.graph = existing
+        self._cache = None
         if not changed and not deleted:
             if file_hashes is not None:
                 self._file_hashes = dict(file_hashes)

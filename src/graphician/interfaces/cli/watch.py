@@ -20,7 +20,6 @@ import sys
 import time
 from pathlib import Path
 
-from ...extraction.compiler import apply_compiler_evidence, load_compiler_evidence
 from ...extraction.fingerprint import extraction_fingerprint
 from ...extraction.languages import LanguageRegistry
 from ...extraction.pipeline import ExtractionPipeline
@@ -34,6 +33,7 @@ from .rebuild import (
     rebuild_lock,
     write_build_config,
 )
+from .refresh import full_graph, refresh_graph
 
 logger = logging.getLogger(__name__)
 
@@ -146,10 +146,7 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
     fingerprint = extraction_fingerprint()
     if store.get_metadata("extraction_fingerprint") != fingerprint:
         apply_resource_limits()
-        graph = pipeline.build(root)
-        evidence_path = root / ".graphician" / "compiler-evidence.json"
-        if evidence_path.exists():
-            apply_compiler_evidence(graph, load_compiler_evidence(evidence_path))
+        graph = full_graph(store, pipeline, root)
         store.save_graph(graph, pipeline._file_hashes)
         store.set_metadata("extraction_fingerprint", fingerprint)
         store.set_metadata("repository_root", str(root))
@@ -158,7 +155,6 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
         return True
 
     # 3. Collect changed/deleted files.
-    existing = store.load_graph()
     files = pipeline.discover_files(root)
     current_hashes: dict[str, str] = {}
     for f in files:
@@ -191,8 +187,8 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
 
     # 4. Run the update.
     apply_resource_limits()
-    graph = pipeline.update(root, existing, all_changed, deleted)
-    store.save_graph(graph, pipeline._file_hashes or current_hashes)
+    graph = refresh_graph(store, pipeline, root)
+    store.save_graph(graph, pipeline._file_hashes)
 
     # Stamp new HEAD.
     _stamp_git_head(store, root)

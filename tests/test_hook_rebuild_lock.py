@@ -72,7 +72,7 @@ def test_failed_hook_update_requeues_drained_paths(project, monkeypatch, upgrade
     def fail(*_args, **_kwargs):
         raise RuntimeError("update failed")
 
-    monkeypatch.setattr(ExtractionPipeline, "build" if upgrade else "update", fail)
+    monkeypatch.setattr(ExtractionPipeline, "build", fail)
     with pytest.raises(RuntimeError, match="update failed"):
         main()
     assert drain_pending_changes(out) == [source]
@@ -88,7 +88,7 @@ def test_busy_hook_queues_work_without_starting_another_update(project, monkeypa
     def unexpected(*_args, **_kwargs):
         raise AssertionError("busy hook must not run extraction")
 
-    monkeypatch.setattr(ExtractionPipeline, "update", unexpected)
+    monkeypatch.setattr(ExtractionPipeline, "build", unexpected)
     with rebuild_lock(out) as acquired:
         assert acquired
         main()

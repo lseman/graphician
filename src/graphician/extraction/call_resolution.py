@@ -243,9 +243,11 @@ _RE_LET_ANNOT = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*:\s*([A-Z]\w+)")
 _RE_LET_CTOR = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*=\s*([A-Z]\w+)::")
 _RE_LET_STRUCT = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*=\s*([A-Z]\w+)\s*\{")
 # Python-style: var = ClassName(...) or var = ClassName(...)
-_RE_PY_VAR_ANNOT = re.compile(r"(\w+)\s*:\s*([A-Z]\w+)\s*=")
+# Anchored at word starts: retrying inside every identifier finds nothing new
+# and dominated the scan.
+_RE_PY_VAR_ANNOT = re.compile(r"\b(\w+)\s*:\s*([A-Z]\w+)\s*=")
 _RE_PY_VAR_ASSIGN = re.compile(
-    r"(\w+)\s*=\s*([A-Z]\w+)(?:\.\w+)*\s*[\(\{]"
+    r"\b(\w+)\s*=\s*([A-Z]\w+)(?:\.\w+)*\s*[\(\{]"
 )
 _RE_IMPL_HEADER = re.compile(r"\bimpl(?:\s*<[^{}>]*>)?\s+([^{}]+?)\s*\{")
 # Compiled annotation-lookup patterns, cached per variable name.
@@ -306,13 +308,10 @@ def _build_let_binding_map(source: str) -> dict[str, str]:
     mirroring the short-circuit order of ``_infer_type_from_let_bindings``.
     """
     binding_map: dict[str, str] = {}
-    for pattern in (
-        _RE_LET_ANNOT,
-        _RE_LET_CTOR,
-        _RE_LET_STRUCT,
-        _RE_PY_VAR_ANNOT,
-        _RE_PY_VAR_ASSIGN,
-    ):
+    patterns: tuple[re.Pattern[str], ...] = (_RE_PY_VAR_ANNOT, _RE_PY_VAR_ASSIGN)
+    if "let" in source:
+        patterns = (_RE_LET_ANNOT, _RE_LET_CTOR, _RE_LET_STRUCT, *patterns)
+    for pattern in patterns:
         for match in pattern.finditer(source):
             binding_map.setdefault(match.group(1), match.group(2))
     return binding_map
@@ -343,9 +342,14 @@ def _infer_type_from_annotations(source: str, var_name: str) -> str | None:
     """Infer a receiver type from a parameter or closure annotation."""
     pattern = _ANNOTATION_PATTERNS.get(var_name)
     if pattern is None:
-        pattern = re.compile(rf"(?<!\w){re.escape(var_name)}(?!\w)\s*:\s*")
+        # Starting with the literal name lets the engine jump between its
+        # occurrences; the preceding character is checked below.
+        pattern = re.compile(rf"{re.escape(var_name)}(?!\w)\s*:\s*")
         _ANNOTATION_PATTERNS[var_name] = pattern
     for match in pattern.finditer(source):
+        start = match.start()
+        if start and (source[start - 1].isalnum() or source[start - 1] == "_"):
+            continue
         inferred = _leading_type_name(source[match.end():])
         if inferred is not None:
             return inferred

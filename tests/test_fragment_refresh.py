@@ -178,3 +178,16 @@ def test_compiler_upgrades_to_extracted_calls_survive_an_update(project):
     calls = [edge for node, edge in graph.out_neighbors(source)
              if node == target and edge.kind is EdgeKind.CALLS]
     assert calls and all(edge.properties["provider"] == "test-compiler" for edge in calls)
+
+
+def test_snapshot_from_rows_matches_snapshot_of_the_loaded_graph(project):
+    _, args = project
+    with GraphStore(args.db) as store:
+        graph = store.load_graph()
+        store.create_snapshot("rows")
+        store.create_snapshot("loaded", graph)
+
+        assert graph_to_payload(store.load_snapshot("rows")) == graph_to_payload(
+            store.load_snapshot("loaded")
+        )
+        assert any(edge.properties.get("score") for _, _, _, edge in graph.edges())

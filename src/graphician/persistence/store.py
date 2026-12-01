@@ -1047,20 +1047,52 @@ class GraphStore:
     def create_snapshot(self, label: str, graph: Graph | None = None) -> None:
         """Persist the current active graph under a stable label.
 
-        Pass ``graph`` when the stored graph is already loaded, to avoid reading
-        it twice. The payload is stored as zlib-compressed JSON.
+        Without ``graph``, the stored rows are copied directly, which avoids
+        building a graph in memory. The payload is stored as compressed JSON.
         """
         if not label.strip():
             raise ValueError("snapshot label must not be empty")
-        if graph is None:
-            graph = self.load_graph()
-        encoded = json.dumps(graph_to_payload(graph), separators=(",", ":")).encode()
+        content = self._stored_payload() if graph is None else graph_to_payload(graph)
+        encoded = json.dumps(content, separators=(",", ":")).encode()
         payload = zlib.compress(encoded, level=1)
         with self._conn:
             self._conn.execute(
                 "INSERT OR REPLACE INTO graph_snapshots(label, created_at, payload) VALUES (?, ?, ?)",
                 (label, now_iso(), payload),
             )
+
+    def _stored_payload(self) -> dict[str, Any]:
+        """The stored graph in ``graph_to_payload`` form, read from its rows."""
+        nodes = []
+        names: dict[int, str] = {}
+        for row in self._conn.execute(
+            "SELECT id, kind, name, qualified_name, source_uri, line_start, line_end, "
+            "properties, source_text, valid_from, valid_to FROM nodes ORDER BY id"
+        ):
+            node = dict(row)
+            names[node.pop("id")] = node["qualified_name"]
+            node["properties"] = json.loads(node["properties"]) if node["properties"] else {}
+            nodes.append(node)
+        edges = []
+        for source, target, kind, score, conf_class, properties, valid_from, valid_to in (
+            self._conn.execute(
+                "SELECT src_id, dst_id, kind, confidence, conf_class, properties, "
+                "valid_from, valid_to FROM edges ORDER BY id"
+            )
+        ):
+            if source not in names or target not in names:
+                continue
+            confidence = parse_confidence(conf_class, score)
+            edges.append({
+                "source": names[source],
+                "target": names[target],
+                "kind": kind,
+                "confidence": confidence.value,
+                "properties": edge_properties(properties, confidence, score),
+                "valid_from": valid_from,
+                "valid_to": valid_to,
+            })
+        return {"nodes": nodes, "edges": edges}
 
     def list_snapshots(self) -> list[dict[str, Any]]:
         rows = self._conn.execute(

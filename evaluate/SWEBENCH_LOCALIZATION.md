@@ -28,6 +28,146 @@ Dataset: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Lite
 
 Benchmark description: https://www.swebench.com/lite.html
 
+## BM25 and context-budget follow-up (2026-11-10)
+
+Retrieval evaluation now reports an independent file-level BM25 baseline in
+addition to hybrid search and literal matching. It indexes relative paths plus
+complete source from the same corpus as the other methods. Tokenization splits
+Unicode words, snake_case, camelCase, and acronym boundaries, with casefolding,
+no stemming or stopwords, and binary query term frequency. Parameters are fixed
+at `k1=1.2`, `b=0.75`; positive IDF is
+`log(1 + (N - df + 0.5) / (df + 0.5))`. These parameter defaults match the
+[Lucene BM25 documentation](https://lucene.apache.org/core/10_5_2/core/org/apache/lucene/search/similarities/BM25Similarity.html),
+but this Python reference baseline does not claim Lucene analyzer/index parity.
+Reports include baseline parameters, build time, retrieval time, ranking metrics,
+and the existing corpus/extraction provenance.
+
+All three methods additionally report recall after packing a ranked prefix of
+whole source files into estimated 2K, 8K, and 16K-token contexts. Packing stops
+at the first file that does not fit: it never skips, truncates, or uses labels
+to select files. Costs include JSON path/source records and list separators,
+using the existing UTF-8 bytes / 4 estimator, not a model tokenizer. An oversized
+first file therefore gives zero recall even if it is relevant. This measures
+whole-file retrieval, not the quality of Graphician's bounded context tools.
+
+Fresh indexes at the commits already frozen in the four checked-in development
+configs produced the following results. No queries, labels, or search ranking
+rules were changed for this comparison. Each report verified source hashes and
+indexed commits; all 34 queries were labeled, with none skipped.
+
+| Repository | Queries | Graph MRR | Literal MRR | BM25 MRR | Graph recall @ estimated 8K | BM25 recall @ estimated 8K |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Requests | 12 | 0.958333 | 0.659722 | 0.861111 | 0.166667 | 0.083333 |
+| Click | 8 | 0.937500 | 0.472917 | 0.729167 | 0.125000 | 0.000000 |
+| Express | 8 | 0.916667 | 0.791667 | 0.791667 | 0.875000 | 0.625000 |
+| Ky | 6 | 1.000000 | 0.125926 | 0.750000 | 1.000000 | 0.833333 |
+
+The complete existing Flask SWE-bench Lite selection was also run, using original
+issue text and a fresh index at each base commit. All three tasks were labeled;
+all corpus hashes and indexed commits matched. The snapshot's SHA-256 was
+`80fdcc94abe734f38c3d19a78e8f730de3e1d6f7a7731347492c456fa68d7262`.
+
+| Instance | Graph reciprocal rank | Literal reciprocal rank | BM25 reciprocal rank | Graph recall @ estimated 8K | BM25 recall @ estimated 8K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pallets__flask-4045 | 1.000000 | 0.142857 | 0.250000 | 1.000000 | 0.000000 |
+| pallets__flask-4992 | 1.000000 | 0.111111 | 1.000000 | 1.000000 | 1.000000 |
+| pallets__flask-5063 | 1.000000 | 0.200000 | 0.500000 | 0.000000 | 0.000000 |
+
+Flask MRR was 1.000000 for Graphician, 0.151323 for literal matching, and
+0.583333 for BM25. These are three public development cases, not held-out SOTA
+evidence. In particular, the first-ranked relevant file for instance 5063 does
+not fit the estimated 8K whole-file budget. The next retrieval experiment should
+measure bounded source excerpts against independently labeled relevant spans;
+file recall alone must not count an arbitrary excerpt as useful context.
+
+To reproduce a development comparison, clone the repository named by its
+`evaluate/configs/<name>.toml`, check out its exact configured commit, then run:
+
+```sh
+uv run --no-sync graphician --db /path/to/requests/graphician.db build /path/to/requests --force
+uv run --no-sync graphician eval --repos requests --benchmarks retrieval_quality \
+  --repo-path /path/to/requests --output-dir evaluate/results/bm25-reference
+```
+
+Repeat with `click`, `express`, and `ky`. The Flask pilot uses the existing
+dataset snapshot format described above:
+
+```sh
+uv run --no-sync python evaluate/benchmark_swebench_localization.py \
+  /path/to/swebench-lite-rows.json /tmp/graphician-bm25-flask-issues \
+  evaluate/results/bm25-reference/swebench-lite-flask.json --repo pallets/flask
+```
+
+Detailed reports and checkout databases are ignored local artifacts. The tables
+above preserve the measured summary without depending on those files surviving.
+
+## Source-excerpt development comparison (2026-11-10)
+
+Query-based `context_pack` now reaches the source-pack builder through both the
+JSON tool and MCP routes. The previous JSON/MCP tool route accepted a `query` in
+its schema but passed it to a target-only handler, returning an empty file list.
+The existing target-based interface is preserved. The source builder now passes
+the store to hybrid search, admits all search seeds before bounded neighborhood
+expansion, uses only non-ambiguous call/test edges as relationship evidence,
+scores descriptive query terms, and recalculates diversity during selection.
+
+Selection prefers complete fitting definitions, otherwise choosing whole-line
+query windows. It continues after an item does not fit, avoids overlapping
+returned ranges, reports actual excerpt line offsets and truncation, and drops
+known character-cap fragments rather than reporting them as complete lines.
+Each returned record, including metadata and its own token count, is charged at
+ASCII JSON bytes / 4 rounded up. The response envelope remains outside the budget.
+
+Two frozen manifests, `requests-source-context-development.json` and
+`click-source-context-development.json` in `evaluate/configs/`, locate the
+previously source-verified `relevant_symbols` with Python's stdlib AST, without
+using Graphician's extraction or retrieved spans. Labels cover complete
+definition spans and include source hashes. The new benchmark verifies the
+commit, extractor, indexed hashes, label hashes, and actual returned source lines.
+It permits only the extractor's known first-line indentation omission. Incorrect
+offsets, partial lines, and source-free placeholders receive no line credit.
+Over-budget packs receive zero budget-valid recall.
+
+The original analysis builder from `e13f00b` was compared with the updated builder
+on the same fresh Requests and Click indexes and frozen queries. This measures
+the analysis builder, rather than comparing against the formerly empty tool
+route. Store-backed search is included in the updated implementation. All twenty
+queries were scored at each budget; none were selected or dropped based on results.
+
+| Repository | Estimated record budget | Previous relevant-line recall | Updated relevant-line recall | Previous complete-span recall | Updated complete-span recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Requests | 1K | 0.416667 | 0.557602 | 0.416667 | 0.500000 |
+| Requests | 2K | 0.416667 | 0.582377 | 0.416667 | 0.500000 |
+| Requests | 8K | 0.416667 | 0.903153 | 0.416667 | 0.833333 |
+| Click | 1K | 0.500000 | 0.544886 | 0.500000 | 0.500000 |
+| Click | 2K | 0.625000 | 1.000000 | 0.625000 | 1.000000 |
+| Click | 8K | 0.625000 | 1.000000 | 0.625000 | 1.000000 |
+
+These are means of per-query coverage of independently labeled lines, not file
+presence scores. The updated builder had no budget violations or invalid source
+records across the sixty query/budget cases. The original builder exceeded the
+measured 8K record budget on one query in each repository; its declared budget
+counted source content only. These remain small public development sets. An
+initial half-budget reservation policy regressed Click at 1K and was removed;
+the final policy prefers complete definitions when they fit. This policy was
+developed on these results, so they are not held-out generalization evidence.
+
+Reproduce the updated comparison on the pinned checkouts used above:
+
+```sh
+uv run --no-sync python evaluate/benchmark_source_context.py /path/to/requests \
+  evaluate/configs/requests-source-context-development.json \
+  --budgets 1000 2000 8000 --output evaluate/results/source-context-development/requests-after.json
+```
+
+Repeat for Click using its manifest. The Python `benchmark` function accepts an
+optional `builder` for comparisons with the historical analysis implementation.
+Reports record the implementation and excerpt-selector hashes; detailed reports
+under `evaluate/results/` remain ignored local artifacts. Coverage measures do
+not establish answer sufficiency, agent success, or SOTA performance.
+
+## Earlier Requests and Pylint development evidence
+
 The initial run on 2026-11-10 completed all six tasks. File mean reciprocal rank
 was 0.4944445 for hybrid retrieval and 0.2685185 for literal matching. Hybrid
 ranks in instance-ID order were 1, 1, 15, 5, 5, and 2; literal ranks were 2, 4,

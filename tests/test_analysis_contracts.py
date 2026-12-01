@@ -124,13 +124,19 @@ def test_context_pack_helpers_rank_diversity_and_respect_budget() -> None:
     )
     assert _compute_relevance(relevant, "handle") > _compute_relevance(other, "handle")
     assert _compute_diversity_penalty(relevant, {"app.py"}, {"function"}) == 0.4
+    from graphician.analysis.source_excerpts import fit_excerpt
+
+    charged = fit_excerpt(relevant.record(), "handle", 1000)
+    assert charged is not None
     selected = _select_diverse(
         {relevant.qualified_name: relevant, other.qualified_name: other},
         "handle",
-        relevant.token_count,
+        charged["token_count"],
         5,
     )
-    assert selected == [relevant]
+    assert [item.qualified_name for item in selected] == [relevant.qualified_name]
+    assert selected[0].content == relevant.content
+    assert selected[0].token_count == charged["token_count"]
 
 
 class _Vector:

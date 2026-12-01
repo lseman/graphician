@@ -381,6 +381,7 @@ class GraphicianMCP:
                     intent=params.get("intent", "implementation"),
                     token_budget=params.get("token_budget", 2400),
                     max_items=params.get("max_items", 20),
+                    store=self.store,
                 )
             case "token_savings" | "token-savings":
                 return self._op_token_savings(graph)
@@ -734,6 +735,7 @@ class GraphicianMCP:
             query="review changes",
             intent="review",
             token_budget=params.get("token_budget", 1600),
+            store=self.store,
         )
 
     def _op_graph_diff(self, graph: Graph, params: dict[str, Any]) -> dict[str, Any]:

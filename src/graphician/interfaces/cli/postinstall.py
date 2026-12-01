@@ -63,8 +63,9 @@ def print_setup_instructions() -> None:
     print("    - Add to your AGENTS.md: 'Use graphician for codebase navigation'")
     print("    - Or use the MCP server: python -m graphician mcp-server")
     print("\n  Claude Code integration:")
-    print("    - Install via .claude-plugin/plugin.json (included)")
     print("    - Set GRAPHICIAN_DB_PATH env var to point to your database")
+    print("    - Register the MCP server:")
+    print('      claude mcp add graphician -- python -m graphician --db "$GRAPHICIAN_DB_PATH" mcp-server')
     print("=" * 60 + "\n")
 
 

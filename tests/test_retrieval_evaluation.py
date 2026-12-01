@@ -40,14 +40,22 @@ def test_real_queries_report_recall_baseline_cost_and_latency(tmp_path):
     assert row["label_status"] == "labeled"
     assert row["graph_files"][0] == "save.py"
     assert row["lexical_files"][0] == "save.py"
+    assert row["bm25_files"][0] == "save.py"
     assert row["graph_recall_at_1"] == row["lexical_recall_at_1"] == 1
     assert row["graph_context_tokens_estimate"] > 0
     assert row["lexical_context_tokens_estimate"] > 0
     assert row["graph_warm_retrieval_ms"] >= 0
     assert row["lexical_retrieval_ms"] >= 0
+    assert row["bm25_recall_at_1"] == 1
+    assert row["bm25_retrieval_ms"] >= 0
+    assert row["bm25_budgeted_context"][1]["recall"] == 1
     assert aggregate["evaluated_query_count"] == 1
     assert aggregate["evaluation_kind"] == "file_retrieval"
     assert aggregate["baseline"] in {"rg_literal_match_count", "python_literal_match_count"}
+    assert aggregate["bm25_baseline"] == "file_bm25"
+    assert aggregate["bm25_build_ms"] >= 0
+    assert aggregate["mean_bm25_reciprocal_rank"] == 1
+    assert aggregate["mean_bm25_recall_at_8000_tokens_estimate"] == 1
 
 
 def test_legacy_labels_do_not_accept_similar_names_or_ambiguous_symbols(tmp_path):
@@ -66,6 +74,8 @@ def test_legacy_labels_do_not_accept_similar_names_or_ambiguous_symbols(tmp_path
     assert rows[-1]["evaluated_query_count"] == 0
     assert rows[-1]["skipped_query_count"] == 3
     assert rows[-1]["mrr"] is None
+    assert rows[-1]["mean_bm25_reciprocal_rank"] is None
+    assert rows[-1]["mean_bm25_recall_at_8000_tokens_estimate"] is None
 
 
 @pytest.mark.parametrize("runner", [_search_quality, _agent_baseline, _token_efficiency])

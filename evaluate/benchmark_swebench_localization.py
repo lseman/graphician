@@ -102,6 +102,9 @@ def run(dataset: Path, workspace: Path, output: Path, repo: str = "psf/requests"
             "mean_lexical_reciprocal_rank": (
                 sum(row["lexical_reciprocal_rank"] for row in scored) / len(scored)
                 if scored else None),
+            "mean_bm25_reciprocal_rank": (
+                sum(row["bm25_reciprocal_rank"] for row in scored) / len(scored)
+                if scored else None),
         }
         output.write_text(json.dumps(report, indent=2) + "\n")
         print(task["instance_id"], "finished", flush=True)

@@ -1,0 +1,95 @@
+{
+  "repository": "click",
+  "commit": "8abb77a8432e03ed14a95f972b44f905279415a7",
+  "label_provenance": "Full definition spans located with Python stdlib AST from the previously source-verified relevant_symbols; independent of Graphician extraction and retrieval. Development labels, not held-out.",
+  "queries": [
+    {
+      "query": "how are command names normalized before looking up subcommands",
+      "relevant_spans": [
+        {
+          "path": "src/click/core.py",
+          "line_start": 2113,
+          "line_end": 2137,
+          "source_sha256": "2f875ed5e331828e48df459732de8551376cd48e706164b285d3afe9e5626287"
+        }
+      ]
+    },
+    {
+      "query": "where are parameter values converted and validated for multiple arguments",
+      "relevant_spans": [
+        {
+          "path": "src/click/core.py",
+          "line_start": 2718,
+          "line_end": 2772,
+          "source_sha256": "2f875ed5e331828e48df459732de8551376cd48e706164b285d3afe9e5626287"
+        }
+      ]
+    },
+    {
+      "query": "how do boolean options prompt for confirmation when a value is missing",
+      "relevant_spans": [
+        {
+          "path": "src/click/core.py",
+          "line_start": 3684,
+          "line_end": 3731,
+          "source_sha256": "2f875ed5e331828e48df459732de8551376cd48e706164b285d3afe9e5626287"
+        }
+      ]
+    },
+    {
+      "query": "how are unicode messages printed and ANSI colors removed outside a terminal",
+      "relevant_spans": [
+        {
+          "path": "src/click/utils.py",
+          "line_start": 240,
+          "line_end": 334,
+          "source_sha256": "4720e22c292047ff1a747546b1ba80e96d1d8e8158e2e21ff01cdddb6498db17"
+        }
+      ]
+    },
+    {
+      "query": "where are yes no answers prompted and negative answers aborted",
+      "relevant_spans": [
+        {
+          "path": "src/click/termui.py",
+          "line_start": 289,
+          "line_end": 345,
+          "source_sha256": "16f6546b36d647d191788fc912e32d93e8b64289517f004e6d9604f4896ad1ca"
+        }
+      ]
+    },
+    {
+      "query": "where are file types lazily opened and registered for closing on context exit",
+      "relevant_spans": [
+        {
+          "path": "src/click/types.py",
+          "line_start": 984,
+          "line_end": 1027,
+          "source_sha256": "30a39185da37bbd98ef47153f7bfd310b04eac44bd9b9b2fe15998406337757e"
+        }
+      ]
+    },
+    {
+      "query": "how are file paths checked for existence and read write permissions",
+      "relevant_spans": [
+        {
+          "path": "src/click/types.py",
+          "line_start": 1161,
+          "line_end": 1233,
+          "source_sha256": "30a39185da37bbd98ef47153f7bfd310b04eac44bd9b9b2fe15998406337757e"
+        }
+      ]
+    },
+    {
+      "query": "how are boolean strings stripped of whitespace and normalized to lowercase",
+      "relevant_spans": [
+        {
+          "path": "src/click/types.py",
+          "line_start": 856,
+          "line_end": 868,
+          "source_sha256": "30a39185da37bbd98ef47153f7bfd310b04eac44bd9b9b2fe15998406337757e"
+        }
+      ]
+    }
+  ]
+}

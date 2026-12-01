@@ -34,7 +34,7 @@ def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
             "total": len(result["results"])}
 
 
-def handle_context_pack(graph, params: dict[str, Any]) -> dict[str, Any]:
+def handle_context_pack(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
     """Build a context pack around a target symbol.
 
     Args:
@@ -44,6 +44,14 @@ def handle_context_pack(graph, params: dict[str, Any]) -> dict[str, Any]:
     Returns:
         Context pack with related nodes and source snippets.
     """
+    if "query" in params:
+        from ....analysis.context_pack import build_context_pack
+
+        return {"operation": "context_pack", **build_context_pack(
+            graph, params["query"], intent=params.get("intent", "implementation"),
+            token_budget=int(params.get("token_budget", 2400)),
+            max_items=int(params.get("max_items", 20)), store=store,
+        )}
     target = params.get("target", "")
     max_files = int(params.get("max_files", 10))
     token_budget = int(params.get("token_budget", 4000))

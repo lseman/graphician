@@ -15,9 +15,11 @@ from typing import Any
 from .analysis.search import hybrid_search
 from .analysis.search.vocabulary import _extract_query_identifiers
 from .core.graph import Graph
+from .evaluation_bm25 import BM25Baseline
 from .persistence.store import GraphStore
 
 _CUTOFFS = (1, 5, 10, 20)
+_CONTEXT_BUDGETS = (2000, 8000, 16000)
 
 
 def ranking_metrics(ranked: list[str], relevant: set[str]) -> dict[str, float]:
@@ -137,6 +139,37 @@ def _context(root: Path, paths: list[str]) -> tuple[int, float]:
     return tokens if payload else 0, (time.perf_counter() - start) * 1000
 
 
+def _budgeted_context(
+    root: Path, paths: list[str], relevant: set[str],
+    budgets: tuple[int, ...] = _CONTEXT_BUDGETS,
+) -> list[dict[str, Any]]:
+    """Pack a ranked prefix of whole files, stopping at the first overflow.
+
+    Use the same serialized UTF-8 byte estimator as _context, including list
+    separators. Never skip large files or consult relevance to decide packing.
+    """
+    sizes = [len(json.dumps({
+        "path": path, "source": (root / path).read_text(encoding="utf-8", errors="replace"),
+    }, ensure_ascii=False).encode("utf-8")) for path in paths]
+    results = []
+    for budget in budgets:
+        packed: list[str] = []
+        used_bytes = 2  # JSON list brackets
+        for path, size in zip(paths, sizes, strict=True):
+            candidate_bytes = used_bytes + size + (2 if packed else 0)
+            if math.ceil(candidate_bytes / 4) > budget:
+                break
+            used_bytes = candidate_bytes
+            packed.append(path)
+        results.append({
+            "budget_tokens_estimate": budget, "files": packed,
+            "context_tokens_estimate": math.ceil(used_bytes / 4) if packed else 0,
+            "recall": len(set(packed) & relevant) / len(relevant) if relevant else 0.0,
+            "reciprocal_rank": ranking_metrics(packed, relevant)["reciprocal_rank"],
+        })
+    return results
+
+
 def _corpus_provenance(
     root: Path, corpus: dict[str, Path], store: GraphStore,
 ) -> dict[str, Any]:
@@ -190,9 +223,9 @@ def _definition_provenance(graph: Graph, root: Path) -> dict[str, Any]:
 def evaluate_retrieval(
     repo: Path, store: GraphStore, config: dict[str, Any], source_files: list[Path],
 ) -> list[dict[str, Any]]:
-    """Evaluate exact labels against hybrid search and a literal rg baseline.
+    """Evaluate exact labels against hybrid search, literal matching and BM25.
 
-    Both methods return at most 20 distinct files and read their complete source.
+    All methods return at most 20 distinct files and read their complete source.
     Latencies measure in-process retrieval and source reading separately. The
     initial graph load is reported separately; warm retrieval repeats each query.
     This is a retrieval benchmark, not an agent-success evaluation.
@@ -212,6 +245,9 @@ def evaluate_retrieval(
     corpus = {_relative(root, str(path.resolve())): path.resolve() for path in source_files}
     provenance = _corpus_provenance(root, corpus, store)
     baseline = _LexicalBaseline(root, list(corpus.values()))
+    start = time.perf_counter()
+    bm25 = BM25Baseline(root, list(corpus.values()))
+    bm25_build_ms = (time.perf_counter() - start) * 1000
     rows: list[dict[str, Any]] = []
     for query in config.get("search_queries", []):
         text = query.get("query")
@@ -239,13 +275,18 @@ def evaluate_retrieval(
         start = time.perf_counter()
         lexical_files = baseline.search(text, 20)
         row["lexical_retrieval_ms"] = (time.perf_counter() - start) * 1000
-        for method, files in (("graph", graph_files), ("lexical", lexical_files)):
+        start = time.perf_counter()
+        bm25_files = bm25.search(text, 20)
+        row["bm25_retrieval_ms"] = (time.perf_counter() - start) * 1000
+        for method, files in (("graph", graph_files), ("lexical", lexical_files),
+                              ("bm25", bm25_files)):
             row[f"{method}_files"] = files
             metrics = ranking_metrics(files, relevant)
             row.update({f"{method}_{key}": round(value, 6) for key, value in metrics.items()})
             tokens, read_ms = _context(root, files)
             row[f"{method}_context_tokens_estimate"] = tokens
             row[f"{method}_context_read_ms"] = read_ms
+            row[f"{method}_budgeted_context"] = _budgeted_context(root, files, relevant)
             row[f"{method}_relevant_files_per_1000_tokens"] = (
                 round(len(set(files) & relevant) * 1000 / tokens, 6) if tokens else None
             )
@@ -272,17 +313,32 @@ def evaluate_retrieval(
         "evaluation_note": config.get("evaluation_note"),
         "evaluated_query_count": len(labeled), "skipped_query_count": len(rows) - len(labeled),
         "corpus_file_count": len(corpus), "baseline": baseline.name,
+        "bm25_baseline": bm25.name, "bm25_build_ms": round(bm25_build_ms, 3),
+        "bm25_parameters": {"k1": bm25.k1, "b": bm25.b,
+                            "query_term_frequency": "binary",
+                            "tokenizer": bm25.tokenizer,
+                            "document": "relative path plus complete source",
+                            "idf": "log(1 + (N - df + 0.5) / (df + 0.5))"},
         "graph_load_ms": round(graph_load_ms, 3), "file_limit": 20,
         "graph_symbol_candidate_limit": 100, "context_unit": "complete_source_files",
         "token_estimator": "UTF-8 JSON bytes / 4; not model-tokenized",
+        "context_budgets_tokens_estimate": list(_CONTEXT_BUDGETS),
+        "context_packing": "ranked prefix of complete files; stop at first overflow; no truncation",
         "latency_scope": "in-process search; first graph load and context reads reported separately",
         **provenance,
         **_definition_provenance(graph, root),
     }
-    for method in ("graph", "lexical"):
+    for method in ("graph", "lexical", "bm25"):
         for key in ranking_metrics([], {"gold"}):
             values = [row[f"{method}_{key}"] for row in labeled]
             aggregate[f"mean_{method}_{key}"] = round(sum(values) / len(values), 6) if values else None
+        for budget in _CONTEXT_BUDGETS:
+            values = [packed["recall"] for row in labeled
+                      for packed in row[f"{method}_budgeted_context"]
+                      if packed["budget_tokens_estimate"] == budget]
+            aggregate[f"mean_{method}_recall_at_{budget}_tokens_estimate"] = (
+                round(sum(values) / len(values), 6) if values else None
+            )
     symbol_values = [row["symbol_reciprocal_rank"] for row in labeled
                      if "symbol_reciprocal_rank" in row]
     aggregate["symbol_evaluated_query_count"] = len(symbol_values)
@@ -292,8 +348,9 @@ def evaluate_retrieval(
     aggregate["mean_symbol_reciprocal_rank"] = (
         round(sum(symbol_values) / len(symbol_values), 6) if symbol_values else None
     )
-    for field in ("graph_warm_retrieval_ms", "lexical_retrieval_ms",
-                  "graph_context_tokens_estimate", "lexical_context_tokens_estimate"):
+    for field in ("graph_warm_retrieval_ms", "lexical_retrieval_ms", "bm25_retrieval_ms",
+                  "graph_context_tokens_estimate", "lexical_context_tokens_estimate",
+                  "bm25_context_tokens_estimate"):
         values = sorted(row[field] for row in labeled)
         aggregate[f"mean_{field}"] = round(sum(values) / len(values), 3) if values else None
         if field.endswith("_ms"):

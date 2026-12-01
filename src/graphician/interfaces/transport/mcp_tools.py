@@ -622,14 +622,15 @@ TOOL_DEFS = [
     _tool(
         "context_pack",
         "Build a token-budgeted context pack for a specific task. Selects the most "
-        "relevant symbols within a token limit.",
+        "relevant source excerpts with exact line ranges and explicit truncation. "
+        "Budget counts serialized excerpt records; the response envelope is excluded.",
         {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Task description"},
                 "intent": {"type": "string", "enum": ["implementation", "review", "debug"], "default": "implementation"},
-                "token_budget": {"type": "integer", "default": 2400},
-                "max_items": {"type": "integer", "default": 20},
+                "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 2400},
+                "max_items": {"type": "integer", "minimum": 0, "maximum": 100, "default": 20},
             },
             "required": ["query"],
         },

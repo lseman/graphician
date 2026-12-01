@@ -1,0 +1,145 @@
+{
+  "repository": "requests",
+  "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+  "label_provenance": "Full definition spans located with Python stdlib AST from the previously source-verified relevant_symbols; independent of Graphician extraction and retrieval. Development labels, not held-out.",
+  "queries": [
+    {
+      "query": "how are authorization headers removed when redirecting to another host",
+      "relevant_spans": [
+        {
+          "path": "src/requests/sessions.py",
+          "line_start": 309,
+          "line_end": 332,
+          "source_sha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d"
+        }
+      ]
+    },
+    {
+      "query": "where is the maximum number of redirects enforced",
+      "relevant_spans": [
+        {
+          "path": "src/requests/sessions.py",
+          "line_start": 186,
+          "line_end": 307,
+          "source_sha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d"
+        }
+      ]
+    },
+    {
+      "query": "how are environment proxies and certificate bundle settings merged",
+      "relevant_spans": [
+        {
+          "path": "src/requests/sessions.py",
+          "line_start": 831,
+          "line_end": 868,
+          "source_sha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d"
+        }
+      ]
+    },
+    {
+      "query": "how is the connection adapter selected by URL prefix",
+      "relevant_spans": [
+        {
+          "path": "src/requests/sessions.py",
+          "line_start": 870,
+          "line_end": 881,
+          "source_sha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d"
+        }
+      ]
+    },
+    {
+      "query": "where are HTTP error status codes converted to exceptions",
+      "relevant_spans": [
+        {
+          "path": "src/requests/models.py",
+          "line_start": 1144,
+          "line_end": 1171,
+          "source_sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+        }
+      ]
+    },
+    {
+      "query": "how is response content streamed in chunks",
+      "relevant_spans": [
+        {
+          "path": "src/requests/models.py",
+          "line_start": 907,
+          "line_end": 909,
+          "source_sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+        }
+      ]
+    },
+    {
+      "query": "where is JSON response encoding detected before decoding",
+      "relevant_spans": [
+        {
+          "path": "src/requests/models.py",
+          "line_start": 1091,
+          "line_end": 1124,
+          "source_sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+        }
+      ]
+    },
+    {
+      "query": "how is a multipart request body encoded for file uploads",
+      "relevant_spans": [
+        {
+          "path": "src/requests/models.py",
+          "line_start": 183,
+          "line_end": 251,
+          "source_sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+        },
+        {
+          "path": "src/requests/models.py",
+          "line_start": 576,
+          "line_end": 652,
+          "source_sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+        }
+      ]
+    },
+    {
+      "query": "where are TLS certificates verified and client certificate paths checked",
+      "relevant_spans": [
+        {
+          "path": "src/requests/adapters.py",
+          "line_start": 307,
+          "line_end": 363,
+          "source_sha256": "cc9b1b02694fee0353481fbad84fe3ddbedec4441dba54df7914c63f2aa85937"
+        }
+      ]
+    },
+    {
+      "query": "how are proxy connections cached and SOCKS proxies handled",
+      "relevant_spans": [
+        {
+          "path": "src/requests/adapters.py",
+          "line_start": 269,
+          "line_end": 305,
+          "source_sha256": "cc9b1b02694fee0353481fbad84fe3ddbedec4441dba54df7914c63f2aa85937"
+        }
+      ]
+    },
+    {
+      "query": "how are no_proxy host exclusions and IP address ranges checked",
+      "relevant_spans": [
+        {
+          "path": "src/requests/utils.py",
+          "line_start": 810,
+          "line_end": 870,
+          "source_sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+        }
+      ]
+    },
+    {
+      "query": "how are streamed response bytes incrementally decoded into unicode",
+      "relevant_spans": [
+        {
+          "path": "src/requests/utils.py",
+          "line_start": 594,
+          "line_end": 610,
+          "source_sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+        }
+      ]
+    }
+  ]
+}

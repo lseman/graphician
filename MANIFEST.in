@@ -1,6 +1,4 @@
-# Include provider plugin directories
-recursive-include .claude-plugin *
-recursive-include .codex-plugin *
+# Include agent skills
 recursive-include skills *
 
 # Include documentation

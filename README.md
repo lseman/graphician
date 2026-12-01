@@ -55,14 +55,13 @@ pipx install "graphician[embeddings,jedi]"
 
 ### Provider Integrations
 
-Graphician includes pre-configured plugin directories for major AI coding assistants:
+Graphician works with major AI coding assistants:
 
-| Provider | Plugin Directory | Setup |
-|----------|-----------------|-------|
-| **Claude Code** | `.claude-plugin/` | Auto-discovers when installed globally |
-| **Codex CLI** | `.codex-plugin/` | Configure via `.codex/mcp.json` |
-| **Pi (Agent)** | `skills/` | Add to your AGENTS.md |
-| **Cursor / VS Code** | Via `graphician install --mcp` | Auto-generates MCP configs |
+| Provider | Setup |
+|----------|-------|
+| **Claude Code** | Register the MCP server with `claude mcp add` (see below) |
+| **Pi (Agent)** | Use `skills/` and add to your AGENTS.md |
+| **Codex CLI / Cursor / VS Code** | `graphician install --mcp` generates MCP configs |
 
 #### Quick Setup
 
@@ -94,7 +93,7 @@ Add this to your `AGENTS.md`:
 
 1. Install graphician globally: `pip install graphician`
 2. Set the database path: `export GRAPHICIAN_DB_PATH=~/graphician/default.db`
-3. Claude Code will auto-discover the `.claude-plugin/plugin.json` configuration
+3. Register the MCP server: `claude mcp add graphician -- python -m graphician --db "$GRAPHICIAN_DB_PATH" mcp-server`
 
 ## Quick Start
 
@@ -132,6 +131,25 @@ graphician paths "main" "process_payment"
 # Extraction, call-resolution, connectivity, and test-link coverage
 graphician coverage
 ```
+
+### Source excerpts for a task
+
+```bash
+graphician tool context_pack --params '{"query":"how are authorization headers removed on redirects","token_budget":2000,"max_items":10}'
+```
+
+Query-based context packs return indexed source excerpts with `line_start`,
+`line_end`, relationship evidence, and `source_truncated`. Complete definitions
+are preferred when they fit; oversized items use query-relevant whole-line
+windows. Selection skips items that cannot fit and avoids overlapping ranges.
+Indexed fragments that end mid-line before the declared symbol end are omitted.
+
+The budget counts each excerpt's serialized ASCII JSON record, including
+metadata, using bytes / 4 rounded up. The response envelope is excluded; this is
+an estimate rather than a model tokenizer. Source is the indexed snapshot, so
+rebuild after editing files. Extractors may omit indentation on a definition's
+first line. The existing `context_pack` interface with `target` continues to
+return its legacy neighborhood file list.
 
 ### Entity data-flow queries
 

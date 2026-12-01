@@ -1,20 +1,24 @@
 """Context pack: token-budgeted diverse source bundle.
 
-Combines ranked search seeds with one-hop callers, callees, tests,
-interfaces, and documentation. Selection penalizes repeated files
-and node kinds, includes relationship evidence, truncates items
-when necessary, and never exceeds the token budget.
+Combines ranked search seeds with non-ambiguous one-hop calls and test edges.
+Selection penalizes repeated files and kinds, avoids overlapping source ranges,
+and fits whole-line excerpts to a serialized-record budget. Response envelope
+fields are excluded from that budget.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
-from ..core.edge import EdgeKind
+from ..core.edge import Confidence, EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import NodeKind
+from .source_excerpts import fit_excerpt
+
+if TYPE_CHECKING:
+    from ..persistence.store import GraphStore
 
 
 @dataclass
@@ -27,6 +31,17 @@ class ContextItem:
     content: str
     evidence: list[str] = field(default_factory=list)
     token_count: int = 0
+    line_start: int | None = None
+    line_end: int | None = None
+    source_truncated: bool = False
+    priority: float = 0.0
+
+    def record(self) -> dict[str, Any]:
+        """The exact record charged against the context budget."""
+        return {key: getattr(self, key) for key in (
+            "qualified_name", "kind", "name", "source_uri", "content", "evidence",
+            "token_count", "line_start", "line_end", "source_truncated",
+        )}
 
 
 def build_context_pack(
@@ -35,118 +50,94 @@ def build_context_pack(
     intent: str = "implementation",
     token_budget: int = 2400,
     max_items: int = 20,
+    *,
+    store: GraphStore | None = None,
 ) -> dict[str, Any]:
-    """Build a token-budgeted context pack.
+    """Retrieve line-addressed source excerpts under a serialized-record budget.
 
-    1. Search for relevant symbols
-    2. Expand with callers, callees, tests, interfaces
-    3. Select diverse items within token budget
+    All search seeds are admitted before bounded one-hop expansion. Only
+    non-ambiguous calls and explicit test edges contribute relationship evidence.
+    Source comes from the indexed snapshot; no arbitrary filesystem reads occur.
     """
-    # Phase 1: Find relevant symbols via search
     from .search import hybrid_search
-    search_results = hybrid_search(graph, query, intent=intent, limit=10)
 
-    if not search_results.get("results"):
-        return {"context_pack": [], "total_tokens": 0, "note": "No relevant symbols found"}
-
-    # Phase 2: Expand with neighborhood
-    seeds = search_results["results"]
+    if token_budget < 0 or max_items < 0:
+        raise ValueError("token_budget and max_items must be non-negative")
+    if token_budget > 32000 or max_items > 100:
+        raise ValueError("token_budget must be <= 32000 and max_items <= 100")
     expanded: dict[str, ContextItem] = {}
 
-    for seed in seeds[:5]:
-        qn = seed["qualified_name"]
-        nid = graph.find_by_qname(qn)
+    def add(nid: NodeId, evidence: str, priority: float) -> None:
+        node = graph.node(nid)
+        if (node is None or not node.source_text or not node.source_uri
+                or node.source_uri == "." or node.properties.get("is_stub")
+                or node.properties.get("_stub") or node.kind is NodeKind.VARIABLE):
+            return
+        existing = expanded.get(node.qualified_name)
+        if existing:
+            if evidence not in existing.evidence:
+                existing.evidence.append(evidence)
+            existing.priority = max(existing.priority, priority)
+            return
+        start = node.line_start if node.line_start and node.line_start > 0 else None
+        content = node.source_text
+        lines = content.splitlines(keepends=True)
+        end = start + len(lines) - 1 if start is not None and lines else None
+        truncated = bool(node.line_end and end is not None and end < node.line_end)
+        # Indexed source can end at an extractor character cap, mid-line.
+        # Do not label that fragment as a complete source line.
+        if truncated and lines and not lines[-1].endswith(("\n", "\r")):
+            lines.pop()
+            content = "".join(lines)
+            end = start + len(lines) - 1 if start is not None and lines else None
+        if not content:
+            return
+        expanded[node.qualified_name] = ContextItem(
+            qualified_name=node.qualified_name, kind=node.kind.value, name=node.name,
+            source_uri=node.source_uri, content=content, evidence=[evidence],
+            line_start=start, line_end=end,
+            source_truncated=truncated,
+            priority=priority,
+        )
+
+    seeds = hybrid_search(graph, query, intent=intent, limit=20, store=store)["results"]
+    for rank, seed in enumerate(seeds, 1):
+        nid = graph.find_by_qname(seed["qualified_name"])
+        if nid is not None:
+            add(nid, "search_match", 100.0 / rank)
+    # Search candidates cannot be displaced by the first seed's neighborhood.
+    for rank, seed in enumerate(seeds[:5], 1):
+        nid = graph.find_by_qname(seed["qualified_name"])
         if nid is None:
             continue
+        for direction, neighbors in (("in", graph.in_neighbors(nid)),
+                                     ("out", graph.out_neighbors(nid))):
+            accepted = 0
+            for other, edge in neighbors:
+                if edge.confidence == Confidence.AMBIGUOUS:
+                    continue
+                if edge.kind not in (EdgeKind.CALLS, EdgeKind.TESTED_BY):
+                    continue
+                relation = f"{direction}:{edge.kind.value}:{seed['qualified_name']}"
+                add(other, relation, 1.0 / rank)
+                accepted += 1
+                if accepted >= 20:
+                    break
 
-        node = graph.node(nid)
-        if node is None:
-            continue
-
-        # Add the seed itself
-        content = _get_node_content(graph, nid)
-        item = ContextItem(
-            qualified_name=qn,
-            kind=node.kind.value,
-            name=node.name,
-            source_uri=node.source_uri,
-            content=content,
-            evidence=[f"search_match:{query}"],
-        )
-        item.token_count = _count_tokens(content)
-        expanded[qn] = item
-
-        # Add callers
-        for caller, _ in graph.in_neighbors(nid):
-            caller_node = graph.node(caller)
-            if caller_node and len(expanded) < max_items:
-                content = _get_node_content(graph, caller)
-                caller_item = ContextItem(
-                    qualified_name=caller_node.qualified_name,
-                    kind=caller_node.kind.value,
-                    name=caller_node.name,
-                    source_uri=caller_node.source_uri,
-                    content=content,
-                    evidence=[f"calls_{node.name}"],
-                )
-                caller_item.token_count = _count_tokens(content)
-                expanded[caller_node.qualified_name] = caller_item
-
-        # Add callees
-        for callee, _ in graph.out_neighbors(nid):
-            callee_node = graph.node(callee)
-            if callee_node and len(expanded) < max_items:
-                content = _get_node_content(graph, callee)
-                callee_item = ContextItem(
-                    qualified_name=callee_node.qualified_name,
-                    kind=callee_node.kind.value,
-                    name=callee_node.name,
-                    source_uri=callee_node.source_uri,
-                    content=content,
-                    evidence=[f"called_by_{node.name}"],
-                )
-                callee_item.token_count = _count_tokens(content)
-                expanded[callee_node.qualified_name] = callee_item
-
-        # Add tests for functions
-        if node.kind in (NodeKind.FUNCTION, NodeKind.METHOD):
-            for tested_by, _ in graph.out_neighbors(nid):
-                for neighbor, edge in graph.out_neighbors(tested_by):
-                    if edge.kind == EdgeKind.TESTED_BY:
-                        test_node = graph.node(neighbor)
-                        if test_node and len(expanded) < max_items:
-                            content = _get_node_content(graph, neighbor)
-                            test_item = ContextItem(
-                                qualified_name=test_node.qualified_name,
-                                kind=test_node.kind.value,
-                                name=test_node.name,
-                                source_uri=test_node.source_uri,
-                                content=content,
-                                evidence=[f"test_for_{node.name}"],
-                            )
-                            test_item.token_count = _count_tokens(content)
-                            expanded[test_node.qualified_name] = test_item
-
-    # Phase 3: Select diverse items within budget
     selected = _select_diverse(expanded, query, token_budget, max_items)
-
-    return {
-        "context_pack": [
-            {
-                "qualified_name": item.qualified_name,
-                "kind": item.kind,
-                "name": item.name,
-                "source_uri": item.source_uri,
-                "content": item.content,
-                "evidence": item.evidence,
-                "token_count": item.token_count,
-            }
-            for item in selected
-        ],
+    result: dict[str, Any] = {
+        "context_pack": [item.record() for item in selected],
         "total_tokens": sum(item.token_count for item in selected),
-        "total_items": len(selected),
-        "budget": token_budget,
+        "total_items": len(selected), "budget": token_budget,
+        "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+        "token_budget_scope": "context_pack records, including metadata and token_count",
+        "source_scope": "indexed snapshot; line ranges identify returned content",
     }
+    if not seeds:
+        result["note"] = "No relevant symbols found"
+    elif not selected:
+        result["note"] = "No source excerpts fit the budget"
+    return result
 
 
 def _get_node_content(graph: Graph, nid: NodeId) -> str:
@@ -172,40 +163,36 @@ def _select_diverse(
     token_budget: int,
     max_items: int,
 ) -> list[ContextItem]:
-    """Select diverse items within token budget.
-
-    Penalizes repeated files and node kinds.
-    """
+    """Select source excerpts, charging metadata and avoiding overlapping ranges."""
     selected: list[ContextItem] = []
-    total_tokens = 0
+    remaining = dict(items)
     used_files: set[str] = set()
     used_kinds: set[str] = set()
-
-    # Score items by relevance to query
-    scored = []
-    for item in items.values():
-        relevance = _compute_relevance(item, query)
-        diversity = _compute_diversity_penalty(item, used_files, used_kinds)
-        scored.append((relevance * diversity, item))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-
-    for _, item in scored:
-        if len(selected) >= max_items:
-            break
-        if total_tokens + item.token_count > token_budget:
-            break
-
-        # Check diversity
-        file_key = item.source_uri or item.qualified_name.rsplit("::", 1)[0]
-        if file_key in used_files and len(used_files) > 2:
-            continue  # Skip if we already have 2+ items from this file
-
-        selected.append(item)
-        total_tokens += item.token_count
-        used_files.add(file_key)
-        used_kinds.add(item.kind)
-
+    used_tokens = 0
+    relevance = {name: item.priority + _compute_relevance(item, query)
+                 for name, item in remaining.items()}
+    while remaining and len(selected) < max_items:
+        item = max(remaining.values(), key=lambda candidate:
+            relevance[candidate.qualified_name]
+            * _compute_diversity_penalty(candidate, used_files, used_kinds))
+        del remaining[item.qualified_name]
+        available = token_budget - used_tokens
+        record = fit_excerpt(item.record(), query, available)
+        if record is None:
+            continue
+        if any(record["source_uri"] == previous.source_uri
+               and record["line_start"] is not None and previous.line_start is not None
+               and previous.line_end is not None
+               and record["line_start"] <= previous.line_end
+               and previous.line_start <= record["line_end"] for previous in selected):
+            continue
+        fitted = replace(item, **{key: record[key] for key in (
+            "content", "line_start", "line_end", "source_truncated", "token_count",
+        )})
+        selected.append(fitted)
+        used_tokens += fitted.token_count
+        used_files.add(fitted.source_uri or fitted.qualified_name)
+        used_kinds.add(fitted.kind)
     return selected
 
 
@@ -220,6 +207,14 @@ def _compute_relevance(item: ContextItem, query: str) -> float:
         score += 2.0
     if query_lower in item.content.lower():
         score += 1.0
+
+    from .search.vocabulary import _extract_query_identifiers, _normalize_identifier
+
+    terms = set(_extract_query_identifiers(_normalize_identifier(query)))
+    if len(terms) > 1:
+        for weight, text in ((3, item.name), (2, item.qualified_name), (1, item.content)):
+            words = set(_extract_query_identifiers(_normalize_identifier(text)))
+            score += weight * len(terms & words) / len(terms)
 
     return score
 

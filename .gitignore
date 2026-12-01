@@ -1,5 +1,8 @@
 # =============================================================================
 # Graphician .gitignore
+#
+# A leading slash anchors a pattern to the repository root, so that a source or
+# fixture directory with the same name deeper in the tree is still tracked.
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -14,16 +17,19 @@ __pycache__/
 .eggs/
 
 # ---------------------------------------------------------------------------
-# 2. Virtual environments
+# 2. Virtual environments and local secrets
 # ---------------------------------------------------------------------------
 .venv/
-venv/
-env/
+/venv/
+/env/
+.env
+.env.*
+!.env.example
 
 # ---------------------------------------------------------------------------
 # 3. Rust (graphician-native)
 # ---------------------------------------------------------------------------
-graphician-native/target/
+/graphician-native/target/
 
 # ---------------------------------------------------------------------------
 # 4. Testing & coverage
@@ -33,8 +39,8 @@ graphician-native/target/
 .hypothesis/
 htmlcov/
 .coverage
+.coverage.*
 coverage.xml
-*.coverage
 
 # ---------------------------------------------------------------------------
 # 5. Type checking
@@ -44,13 +50,21 @@ coverage.xml
 # ---------------------------------------------------------------------------
 # 6. Build artifacts
 # ---------------------------------------------------------------------------
-dist/
-build/
+/dist/
+/build/
 
 # ---------------------------------------------------------------------------
-# 7. AI / scratch
+# 7. AI assistants: scratch data and machine-local configuration
+#    `graphician install --mcp` writes absolute paths into the MCP configs.
 # ---------------------------------------------------------------------------
 .logician/
+.claude/settings.local.json
+.claude-plugin/
+.codex-plugin/
+.codex/
+.cursor/
+.codegraph/
+graphify-out/
 
 # ---------------------------------------------------------------------------
 # 8. IDE / editor
@@ -71,8 +85,10 @@ Thumbs.db
 # 10. Large / project-specific
 # ---------------------------------------------------------------------------
 .graphician/
-graphician.db
-repos/
+# SQLite graph databases, including the -wal, -shm and -journal sidecar files
+graphician.db*
+ariadne.db*
+/repos/
 
 # Generated retrieval benchmark reports
-evaluate/results/
+/evaluate/results/

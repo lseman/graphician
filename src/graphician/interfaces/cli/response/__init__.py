@@ -364,7 +364,7 @@ def _dispatch(
         "freshness": lambda: _freshness(db_path),
         "search": lambda: _compact_for_detail(handle_search(graph, params, store=store), detail),
         "context_pack": lambda: _compact_for_detail(
-            handle_context_pack(graph, params), detail
+            handle_context_pack(graph, params, store=store), detail
         ),
         "impact": lambda: _compact_for_detail(handle_impact(graph, params), detail),
         "detect_changes": lambda: _compact_for_detail(

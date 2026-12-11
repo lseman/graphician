@@ -542,7 +542,8 @@ TOOL_DEFS = [
 
     _tool(
         "minimal_context",
-        "Resolve a target (symbol, file, or concept) and return bounded graph neighborhood. "
+        "Resolve a symbol, file, or natural-language question and return a bounded graph neighborhood. "
+        "Questions use ranked search roots, reported in resolved_seeds. "
         "The preferred first call for any codebase exploration task.",
         {
             "type": "object",
@@ -556,7 +557,9 @@ TOOL_DEFS = [
                 "source_char_limit": {"type": "integer", "minimum": 0, "maximum": 10000,
                                       "default": 2000, "description": "Maximum characters per stored snippet"},
                 "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 4000},
-                "target": {"type": "string", "description": "Symbol, file, or concept to resolve"},
+                "target": {"type": "string", "description": "Symbol, file, or question to explore"},
+                "seed_limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 3,
+                               "description": "Maximum ranked roots when the target is not an exact symbol"},
                 "mode": {"type": "string", "enum": ["review", "debug", "implement"], "default": "review"},
                 "detail_level": {"type": "string", "enum": ["minimal", "standard", "full"], "default": "minimal"},
                 "max_hops": {"type": "integer", "minimum": 1, "maximum": 5, "default": 2},

@@ -476,9 +476,9 @@ def _dispatch(
             detail,
         ),
         "minimal_context": lambda: _compact_for_detail(
-            _minimal_context(graph, params), detail
+            _minimal_context(graph, params, store=store), detail
         ),
-        "context": lambda: _compact_for_detail(_minimal_context(graph, params), detail),
+        "context": lambda: _compact_for_detail(_minimal_context(graph, params, store=store), detail),
         "data_flow_slice": lambda: _data_flow_slice(graph, params),
         "statement_slice": lambda: handle_statement_slice(graph, params),
         "communities": lambda: _compact_for_detail(
@@ -561,7 +561,7 @@ def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
     if owner_hint is None:
         owner_hint = _resolve_node(graph, target)
     local = data_flow_graph(graph, owner_hint) if owner_hint is not None else None
-    if local is not None:
+    if local is not None and owner_hint is not None:
         # Replace a function reference with its exact name in the local graph.
         if data_flow_owner(graph, target) is None:
             owner_node = graph.node(owner_hint)
@@ -624,7 +624,8 @@ def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
 
 def _minimal_context(graph: Graph, params: dict[str, Any], *,
                      node_filter: Callable[[Node], bool] | None = None,
-                     report_hop_truncation: bool = False) -> dict[str, Any]:
+                     report_hop_truncation: bool = False,
+                     store: GraphStore | None = None) -> dict[str, Any]:
     """Return a bounded neighborhood; token_budget covers serialized records.
 
     Tokens are conservatively estimated from UTF-8 JSON bytes / 4. Envelope
@@ -632,8 +633,23 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
     """
     target = _required_str(params, "target")
     start = _resolve_node(graph, target)
+    resolution: dict[str, Any] = {}
+    seeds = [start] if start is not None else []
     if start is None:
-        return {"operation": "minimal_context", "error": f"target not found: {target}"}
+        # Exact IDs and qualified names must not silently become a different
+        # symbol. Questions and ambiguous bare names can have several roots;
+        # expose the retrieval evidence rather than claiming a unique match.
+        if len(target.split()) > 1 or ("::" not in target and not target.lstrip("+-").isdecimal()):
+            from .search import context_seeds
+
+            seeds, hits = context_seeds(graph, target, params, store=store)
+            if seeds:
+                start = seeds[0]
+                resolution = {"query": target, "resolution_method": "ranked_search",
+                              "resolved_seeds": hits,
+                              "resolution_note": "Ranked candidates, not a unique symbol resolution"}
+        if start is None:
+            return {"operation": "minimal_context", "error": f"target not found: {target}"}
 
     direction = params.get("direction", "both")
     if not isinstance(direction, str) or direction not in {"out", "in", "both"}:
@@ -656,8 +672,10 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
     source_omitted_for_budget = 0
     used_tokens = 0
     reasons: set[str] = set()
-    queue = deque([(start, 0)])
-    visited = {start}
+    if len(seeds) > limit:
+        reasons.add("node_limit")
+    queue = deque((seed, 0) for seed in seeds[:limit])
+    visited = set(seeds[:limit])
     selected: set[NodeId] = set()
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
@@ -680,7 +698,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
             "depth": depth,
         }
         placeholder_boundary = None
-        if node_id != start:
+        if node_id not in seeds:
             if node.qualified_name.startswith("call::"):
                 placeholder_boundary = "unresolved_call"
             elif node.qualified_name.startswith("type::"):
@@ -793,6 +811,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         **({"source_scope": "stored_snippets", "source_char_limit": source_char_limit,
             "source_omitted_for_budget": source_omitted_for_budget} if include_source else {}),
         "operation": "minimal_context",
+        **resolution,
         "target": start_node.qualified_name if start_node is not None else target,
         "mode": params.get("mode", "review"),
         **({"direction": direction, "edge_kinds": sorted(kind.value for kind in edge_kinds)

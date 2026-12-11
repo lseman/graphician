@@ -6,7 +6,39 @@ Mirrors the Rust ``search.rs`` module.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from ....core.graph import Graph
+from ....core.id import NodeId
+from ....core.node import NodeKind
+
+if TYPE_CHECKING:
+    from ....persistence.store import GraphStore
+
+
+def context_seeds(
+    graph: Graph, query: str, params: dict[str, Any], *, store: GraphStore | None = None,
+) -> tuple[list[NodeId], list[dict[str, Any]]]:
+    """Resolve a question into a bounded set of source-backed search roots."""
+    from ....analysis.search import hybrid_search
+
+    seed_limit = max(1, min(int(params.get("seed_limit", 3)), 10))
+    results = hybrid_search(graph, query, limit=50, store=store)["results"]
+    seeds: list[NodeId] = []
+    hits: list[dict[str, Any]] = []
+    for hit in results:
+        node_id = graph.find_by_qname(hit["qualified_name"])
+        node = graph.node(node_id) if node_id is not None else None
+        if (node_id is None or node is None or not node.source_uri or node.source_uri == "."
+                or node.kind is NodeKind.VARIABLE or node.properties.get("_stub")
+                or node.properties.get("is_stub")
+                or node.qualified_name.startswith(("call::", "stub::", "type::"))):
+            continue
+        seeds.append(node_id)
+        hits.append(hit)
+        if len(seeds) == seed_limit:
+            break
+    return seeds, hits
 
 
 def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:

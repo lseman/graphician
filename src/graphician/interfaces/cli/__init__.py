@@ -1014,7 +1014,7 @@ def cmd_context(args: argparse.Namespace) -> None:
         "target": args.target,
         "max_hops": args.max_hops,
         "mode": args.mode,
-    })
+    }, store=store)
     print(json.dumps(result, indent=2))
     store.close()
 

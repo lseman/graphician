@@ -125,6 +125,17 @@ graphician build /path/to/project
 Larger builds parse files in up to eight worker processes. Set
 `GRAPHICIAN_WORKERS=1` to extract in a single process.
 
+Discovery includes Python `.py`/`.pyi`, TypeScript `.ts`/`.tsx`/`.mts`/`.cts`,
+and JavaScript `.js`/`.jsx`/`.mjs`/`.cjs`. Companion `.pyi` and TypeScript
+declaration files remain queryable; import resolution prefers their matching
+implementation when both exist.
+
+Root ignore rules preserve their leading-slash scope: `/app` does not hide
+`src/app/`. Trailing-slash rules match directories, and single-star globs stay
+within path components. `.graphicianignore` rules override `.gitignore` rules.
+Ignored directories are pruned when there are no negation rules; with negations,
+discovery keeps traversing so explicitly restored source files can be included.
+
 `graphician update` parses only changed files. When edits leave a file's
 definitions, imports and inheritance as they were, only the rows those files
 affect are rewritten. Other changes, such as new, renamed or deleted symbols and
@@ -515,6 +526,21 @@ include `truncated` and `truncation_reasons`. The token budget estimates seriali
 node and edge records from JSON bytes / 4; response metadata is additional.
 For repeated queries, use `graphician worker` or the MCP server to reuse the
 in-process graph and search indexes.
+
+Targets can also be natural-language questions or ambiguous bare names:
+
+```bash
+graphician tool minimal_context --params '{"target":"how are function calls resolved","seed_limit":3,"include_source":true,"token_budget":3000}'
+```
+
+Exact qualified names, node IDs, and unique names retain their direct-resolution
+behavior. Other targets use hybrid search to select up to `seed_limit` source-backed
+roots (default 3, maximum 10), admitted before their neighbors. Responses expose
+`query`, `resolution_method`, and `resolved_seeds` with scores and search evidence;
+these are ranked candidates rather than a claim of unique symbol resolution.
+All roots share the node, edge, and token limits. Unknown qualified names and node
+IDs still return an error. `include_source` remains opt-in, and snippets come from
+the indexed snapshot. Resolution metadata is outside the node-and-edge budget.
 
 ## Benchmarks
 

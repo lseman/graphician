@@ -251,3 +251,31 @@ def test_encode_query_memoizes_repeated_queries():
     second = encode_query(DEFAULT_EMBEDDING_MODEL, "memoized query")
     assert first == second
     assert _encode_query_cached.cache_info().hits >= 1
+
+
+def test_semantic_search_matrix_cache_invalidated_on_writes(tmp_path):
+    graph = _graph_with("n::one", "n::two")
+    with GraphStore(tmp_path / "graph.db") as store:
+        store.save_graph(graph)
+        store.save_embeddings("m", {"n::one": [1.0, 0.0], "n::two": [0.0, 1.0]})
+        first = store.semantic_search("q", query_vector=[1.0, 0.0], model="m")
+        assert first and first[0][0] == "n::one"
+        # Second call serves from the decoded-matrix cache; results identical.
+        assert store.semantic_search("q", query_vector=[1.0, 0.0], model="m") == first
+        # A write must invalidate: clearing the model empties subsequent searches.
+        store.clear_embeddings("m")
+        assert store.semantic_search("q", query_vector=[1.0, 0.0], model="m") == []
+        # Re-saving repopulates and serves fresh data (no stale cache).
+        store.save_embeddings("m", {"n::two": [0.0, 1.0]})
+        again = store.semantic_search("q", query_vector=[0.0, 1.0], model="m")
+        assert [qname for qname, _ in again] == ["n::two"]
+
+
+def test_semantic_search_cached_dimension_mismatch_raises(tmp_path):
+    graph = _graph_with("n::one")
+    with GraphStore(tmp_path / "graph.db") as store:
+        store.save_graph(graph)
+        store.save_embeddings("m", {"n::one": [1.0, 0.0]})
+        store.semantic_search("q", query_vector=[1.0, 0.0], model="m")  # builds cache
+        with pytest.raises(ValueError, match="dimension"):
+            store.semantic_search("q", query_vector=[1.0, 0.0, 0.0], model="m")

@@ -122,6 +122,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rows: list[dict[str, Any]] = []
+    fused_samples: list[float] = []  # in call order; first pays model load + matrix build
     with GraphStore(args.db) as store:
         graph = store.load_graph()
         models = dict(store.embedding_models())
@@ -132,6 +133,8 @@ def main() -> None:
                 out = hybrid_search(graph, query, limit=LIMIT, store=store,
                                     use_semantic=use_semantic)
                 elapsed_ms = (time.perf_counter() - start) * 1000
+                if use_semantic:
+                    fused_samples.append(elapsed_ms)
                 results = out["results"]
                 rank = _first_rank(results, relevant)
                 row[label] = {
@@ -158,6 +161,15 @@ def main() -> None:
         "top5_moved_count": sum(1 for r in rows if r["top5_moved"]),
         "avg_ms_lexical": round(sum(r["lexical"]["ms"] for r in rows) / len(rows), 1),
         "avg_ms_fused": round(sum(r["fused"]["ms"] for r in rows) / len(rows), 1),
+        # The first fused call pays one-time costs (learned-model load,
+        # decoded-matrix build); warm calls are what a long-lived MCP/watch
+        # process actually serves.
+        "init_ms_first_fused": round(fused_samples[0], 1) if fused_samples else None,
+        "avg_ms_fused_warm": (
+            round(sum(fused_samples[1:]) / len(fused_samples[1:]), 1)
+            if len(fused_samples) > 1
+            else None
+        ),
     }
 
     print(json.dumps(summary, indent=2))

@@ -318,6 +318,7 @@ class GraphStore:
             self._conn.execute("DELETE FROM edges")
             self._conn.execute("DELETE FROM embeddings")
             self._conn.execute("DELETE FROM nodes")
+            self._invalidate_embeddings_cache()
 
             # A full save starts from empty tables, so batch insertion avoids
             # two SQLite statements per node (INSERT followed by UPDATE).
@@ -652,6 +653,7 @@ class GraphStore:
                     "DELETE FROM embeddings WHERE node_id=?",
                     [(node_id,) for node_id in invalidated_ids],
                 )
+                self._invalidate_embeddings_cache()
 
             if removed_node_ids:
                 self._conn.executemany(
@@ -1268,6 +1270,7 @@ class GraphStore:
                     if self._resolve_qname(qname) is not None
                 ],
             )
+        self._invalidate_embeddings_cache()
 
     def load_embeddings(self, model: str) -> dict[str, list[float]]:
         """Load embeddings for a given model, keyed by qualified name."""
@@ -1300,6 +1303,7 @@ class GraphStore:
                 self._conn.execute("DELETE FROM embeddings")
             else:
                 self._conn.execute("DELETE FROM embeddings WHERE model = ?", (model,))
+        self._invalidate_embeddings_cache()
 
     def get_embedding_stats(self) -> tuple[int, str | None] | None:
         """Return (count, model) or None if no embeddings.
@@ -1683,6 +1687,7 @@ class GraphStore:
                     "(SELECT id FROM nodes WHERE source_uri = ?)",
                     (source,),
                 )
+                self._invalidate_embeddings_cache()
                 self._conn.execute(
                     "DELETE FROM nodes WHERE source_uri = ?",
                     (source,),
@@ -1693,6 +1698,24 @@ class GraphStore:
                 )
 
     # ── Semantic search ────────────────────────────────────────────
+
+    def _embedding_cache(self) -> dict[str, tuple[list[str], Any, Any]]:
+        """Per-process decoded embedding matrices keyed by model name.
+
+        Lazy so both construction paths (``__init__`` and ``open_in_memory``)
+        share one code path; writes to the embeddings table invalidate it via
+        :meth:`_invalidate_embeddings_cache`.
+        """
+        cache = getattr(self, "_embedding_matrix_cache", None)
+        if cache is None:
+            cache = {}
+            self._embedding_matrix_cache = cache
+        return cache
+
+    def _invalidate_embeddings_cache(self) -> None:
+        cache = getattr(self, "_embedding_matrix_cache", None)
+        if cache is not None:
+            cache.clear()
 
     def semantic_search(
         self,
@@ -1727,60 +1750,70 @@ class GraphStore:
         if not query_vector or not all(math.isfinite(value) for value in query_vector):
             raise ValueError("query_vector must contain finite values and must not be empty")
 
-        rows = self._conn.execute(
-            "SELECT n.qualified_name, e.vector FROM embeddings e "
-            "JOIN nodes n ON e.node_id = n.id "
-            "WHERE e.model = ? AND n.qualified_name NOT LIKE 'call::%' "
-            "ORDER BY n.qualified_name",
-            (model,),
-        )
-        # Score in bounded numpy chunks instead of per-row Python loops: the
-        # matmul is orders of magnitude faster, chunking keeps memory flat on
-        # large embedding tables, and only top-k scores are retained. Row
-        # validation matches the previous pure-Python path: empty or malformed
-        # blobs are skipped, wrong-dimension blobs are an error, and zero-norm
-        # or non-finite rows score 0.0 (below the threshold).
         import numpy as np
 
         dimension = len(query_vector)
-        expected_bytes = dimension * 8
         query_array = np.asarray(query_vector, dtype=np.float64)
         query_norm = float(np.linalg.norm(query_array))
         if query_norm == 0.0:
             return []
 
-        def candidates():
-            chunk_names: list[str] = []
-            chunk_blobs: list[bytes] = []
-
-            def flush():
-                matrix = np.stack([np.frombuffer(blob, dtype="<f8") for blob in chunk_blobs])
-                norms = np.linalg.norm(matrix, axis=1)
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    scores = (matrix @ query_array) / (norms * query_norm)
-                scores = np.where(np.isfinite(scores), scores, 0.0)
-                for qname, score in zip(chunk_names, map(float, scores.tolist()), strict=True):
-                    if score >= _EMBEDDING_SCORE_THRESHOLD:
-                        yield qname, score
-
+        # Decoded vectors are cached per model for the life of this store
+        # instance: re-fetching and re-decoding ~16k BLOBs on every query
+        # dominated fused-search latency. Any write to the embeddings table
+        # invalidates the cache (see _invalidate_embeddings_cache call sites).
+        cache = self._embedding_cache()
+        entry = cache.get(model)
+        if entry is None:
+            rows = self._conn.execute(
+                "SELECT n.qualified_name, e.vector FROM embeddings e "
+                "JOIN nodes n ON e.node_id = n.id "
+                "WHERE e.model = ? AND n.qualified_name NOT LIKE 'call::%' "
+                "ORDER BY n.qualified_name",
+                (model,),
+            )
+            # Row validation matches the previous pure-Python path: empty or
+            # malformed blobs are skipped, wrong-dimension blobs are an error.
+            expected_bytes = dimension * 8
+            cached_names: list[str] = []
+            blocks: list[Any] = []
             for qname, blob in rows:
                 if not blob or len(blob) % 8 != 0:
                     continue
                 if len(blob) != expected_bytes:
+                    rows.close()
                     raise ValueError("query_vector dimension does not match stored model")
-                chunk_names.append(qname)
-                chunk_blobs.append(bytes(blob))
-                if len(chunk_blobs) >= _EMBEDDING_SCORE_CHUNK:
-                    yield from flush()
-                    chunk_names.clear()
-                    chunk_blobs.clear()
-            if chunk_blobs:
-                yield from flush()
-
-        try:
-            return heapq.nlargest(limit, candidates(), key=lambda item: item[1])
-        finally:
+                cached_names.append(qname)
+                blocks.append(np.frombuffer(bytes(blob), dtype="<f8"))
             rows.close()
+            if blocks:
+                matrix = np.stack(blocks)
+                norms = np.linalg.norm(matrix, axis=1)
+            else:
+                matrix = np.empty((0, dimension), dtype=np.float64)
+                norms = np.empty(0, dtype=np.float64)
+            entry = (cached_names, matrix, norms)
+            cache[model] = entry
+        cached_names, matrix, norms = entry
+        if matrix.shape[1] != dimension:
+            raise ValueError("query_vector dimension does not match stored model")
+
+        def candidates():
+            # Score in bounded chunks; zero-norm or non-finite rows score 0.0
+            # (below the threshold).
+            for start in range(0, len(cached_names), _EMBEDDING_SCORE_CHUNK):
+                stop = start + _EMBEDDING_SCORE_CHUNK
+                block = matrix[start:stop]
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    scores = (block @ query_array) / (norms[start:stop] * query_norm)
+                scores = np.where(np.isfinite(scores), scores, 0.0)
+                for qname, score in zip(
+                    cached_names[start:stop], map(float, scores.tolist()), strict=True
+                ):
+                    if score >= _EMBEDDING_SCORE_THRESHOLD:
+                        yield qname, score
+
+        return heapq.nlargest(limit, candidates(), key=lambda item: item[1])
 
     # ── Embedding rebuild ──────────────────────────────────────────
 
@@ -1828,6 +1861,7 @@ class GraphStore:
                 ],
             )
 
+        self._invalidate_embeddings_cache()
         stats = self.get_embedding_stats()
         return stats[0] if stats else 0
 

@@ -147,12 +147,36 @@ _DEFAULT_BASE_URLS: dict[str, str] = {
 }
 
 
+def embeddable_source_texts(graph: Graph) -> dict[str, str]:
+    """Embedding text per node, mirroring the store's hash-model criteria.
+
+    Covers every node with a qualified name except ``call::`` placeholders —
+    the same set ``GraphStore._fetch_embeddable_nodes`` selects — and builds
+    each text with :func:`embedding_source_text`, the same construction
+    ``rebuild_embeddings`` uses. Learned models embedded this way cover the
+    full embeddable set instead of only nodes that carry source text.
+    """
+    from .local import embedding_source_text
+
+    return {
+        node.qualified_name: embedding_source_text(
+            str(node.kind),
+            node.name,
+            node.qualified_name,
+            node.source_uri,
+            node.source_text,
+        )
+        for _, node in graph.nodes()
+        if node.qualified_name and not node.qualified_name.startswith("call::")
+    }
+
+
 def build_local_embeddings(
     graph: Graph, model: str = "all-MiniLM-L6-v2"
 ) -> dict[str, list[float]]:
     from sentence_transformers import SentenceTransformer
 
-    texts = embeddable_texts(graph)
+    texts = embeddable_source_texts(graph)
     if not texts:
         return {}
     vectors = SentenceTransformer(model).encode(

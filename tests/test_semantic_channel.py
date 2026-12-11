@@ -222,3 +222,32 @@ def test_incremental_update_rebuilds_hash_when_models_coexist(tmp_path):
         rebuilt = store.load_embeddings(DEFAULT_EMBEDDING_MODEL)
         assert "app::first" in rebuilt, "hash embeddings were not rebuilt"
         assert store.load_embeddings("learned-model") == {}
+
+
+def test_embeddable_source_texts_covers_nodes_without_source_text():
+    from graphician.persistence.embeddings import embeddable_source_texts
+    from graphician.persistence.embeddings.local import embedding_source_text
+
+    graph = Graph()
+    with_text = Node.new(NodeKind.FUNCTION, "app::with_text")
+    with_text.source_text = "def with_text(): pass"
+    graph.add_node(with_text)
+    graph.add_node(Node.new(NodeKind.CLASS, "app::no_text"))
+    graph.add_node(Node.new(NodeKind.FUNCTION, "call::placeholder"))
+
+    texts = embeddable_source_texts(graph)
+    assert set(texts) == {"app::with_text", "app::no_text"}
+    assert texts["app::no_text"] == embedding_source_text(
+        "class", "no_text", "app::no_text", None, None
+    )
+    assert texts["app::with_text"].endswith("def with_text(): pass")
+
+
+def test_encode_query_memoizes_repeated_queries():
+    from graphician.analysis.search.semantic_channel import _encode_query_cached
+
+    _encode_query_cached.cache_clear()
+    first = encode_query(DEFAULT_EMBEDDING_MODEL, "memoized query")
+    second = encode_query(DEFAULT_EMBEDDING_MODEL, "memoized query")
+    assert first == second
+    assert _encode_query_cached.cache_info().hits >= 1

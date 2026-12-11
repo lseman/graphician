@@ -18,6 +18,7 @@ present.
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from ...core.graph import Graph
@@ -30,19 +31,28 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def encode_query(model: str, query: str) -> list[float] | None:
-    """Encode ``query`` with the same model that built the stored vectors.
-
-    Returns ``None`` when this process cannot encode with ``model`` (a learned
-    model whose sentence-transformers dependency or model cache is missing),
-    so callers can fall back to another stored model.
-    """
+@lru_cache(maxsize=512)
+def _encode_query_cached(model: str, query: str) -> tuple[float, ...] | None:
+    """Cached :func:`encode_query` body — repeated queries in MCP/watch loops
+    skip re-encoding (and the learned model's batch call entirely)."""
     if model == DEFAULT_EMBEDDING_MODEL:
-        return semantic_embedding(query)
+        return tuple(semantic_embedding(query))
     from ...persistence.embeddings.learned import encode_texts
 
     vectors = encode_texts(model, [query])
-    return vectors[0] if vectors else None
+    return tuple(vectors[0]) if vectors else None
+
+
+def encode_query(model: str, query: str) -> list[float] | None:
+    """Encode ``query`` with the same model that built the stored vectors.
+
+    Results are memoized per ``(model, query)``. Returns ``None`` when this
+    process cannot encode with ``model`` (a learned model whose
+    sentence-transformers dependency or model cache is missing), so callers
+    can fall back to another stored model.
+    """
+    vector = _encode_query_cached(model, query)
+    return list(vector) if vector is not None else None
 
 
 def semantic_ranking(

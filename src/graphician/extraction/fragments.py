@@ -24,8 +24,9 @@ def encode_fragment(graph: Graph) -> bytes:
     return zlib.compress(text.encode(), level=1)
 
 
-def decode_fragment(payload: bytes) -> Graph:
-    return graph_from_payload(json.loads(zlib.decompress(payload)))
+def decode_fragment(payload: bytes, *, search_names: bool = True) -> Graph:
+    """Restore a fragment. Skip ``search_names`` for graphs that are never searched."""
+    return graph_from_payload(json.loads(zlib.decompress(payload)), search_names=search_names)
 
 
 @dataclass

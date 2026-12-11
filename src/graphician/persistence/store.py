@@ -50,6 +50,7 @@ logger = logging.getLogger(__name__)
 # Property text that marks results of explicit enrichment commands (jedi,
 # spring-di, and rust-analyzer or other compiler evidence).
 _ENRICHMENTS = ("jedi_enrichment", "spring_di", "compiler_evidence")
+_UPDATE_MARKER = "update_marker"
 
 DEFAULT_EMBEDDING_MODEL: str = "ariadne-hash-v2"
 DEFAULT_EMBEDDING_DIM: int = 384
@@ -196,6 +197,12 @@ class GraphStore:
                 hash TEXT NOT NULL,
                 payload BLOB NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS file_interfaces (
+                path TEXT PRIMARY KEY,
+                key TEXT NOT NULL,
+                hash TEXT NOT NULL,
+                payload BLOB NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS embeddings (
                 node_id INTEGER PRIMARY KEY REFERENCES nodes(id),
                 model TEXT NOT NULL, vector BLOB NOT NULL
@@ -253,6 +260,7 @@ class GraphStore:
         Clears existing data and re-inserts everything.
         """
         logger.info("Saving graph with %d nodes, %d edges", graph.node_count(), graph.edge_count())
+        self._clear_update_marker()
 
         if self._native_sqlite_available(save_graph_sqlite) and not self._has_embeddings():
             try:
@@ -441,6 +449,7 @@ class GraphStore:
         affected nodes. Embeddings from external providers are invalidated for
         changed nodes because rebuilding them may require network access.
         """
+        self._clear_update_marker()
         if (
             self._native_sqlite_available(save_graph_incremental_sqlite)
             and not self._has_embeddings()
@@ -962,10 +971,71 @@ class GraphStore:
                 "DELETE FROM file_fragments WHERE path = ?",
                 [(path,) for path in stored - current_paths],
             )
+            self._conn.execute("DELETE FROM file_interfaces WHERE key != ?", (key,))
+            self._conn.executemany(
+                "DELETE FROM file_interfaces WHERE path = ?",
+                [(path,) for path in stored - current_paths],
+            )
             self._conn.executemany(
                 "INSERT OR REPLACE INTO file_fragments(path, key, hash, payload) VALUES (?, ?, ?, ?)",
                 [(path, key, digest, payload) for path, (digest, payload) in added.items()],
             )
+
+    def fragment_hashes(self, key: str) -> dict[str, str]:
+        """Content hashes of the fragments saved under ``key``, by file path."""
+        rows = self._conn.execute("SELECT path, hash FROM file_fragments WHERE key = ?", (key,))
+        return {row["path"]: row["hash"] for row in rows}
+
+    def load_fragment(self, path: str) -> bytes:
+        row = self._conn.execute(
+            "SELECT payload FROM file_fragments WHERE path = ?", (path,)
+        ).fetchone()
+        return row["payload"]
+
+    def load_interfaces(self, key: str) -> dict[str, tuple[str, bytes]]:
+        """Return saved interface fragments produced under ``key``, by file path."""
+        rows = self._conn.execute(
+            "SELECT path, hash, payload FROM file_interfaces WHERE key = ?", (key,)
+        ).fetchall()
+        return {row["path"]: (row["hash"], row["payload"]) for row in rows}
+
+    # ── Updating in place ───────────────────────────────────────────
+
+    def _row_extent(self) -> list[int]:
+        return [
+            value or 0
+            for table in ("nodes", "edges", "file_fragments")
+            for value in self._conn.execute(f"SELECT COUNT(*), MAX(rowid) FROM {table}").fetchone()
+        ]
+
+    def set_update_marker(self, inputs: str) -> None:
+        """Record that the stored graph is what extraction made from ``inputs``."""
+        self.set_metadata(_UPDATE_MARKER, json.dumps([inputs, self._row_extent()]))
+
+    def matches_update_marker(self, inputs: str) -> bool:
+        """Whether nothing has rewritten the graph since it was marked."""
+        stored = self.get_metadata(_UPDATE_MARKER)
+        return stored is not None and json.loads(stored) == [inputs, self._row_extent()]
+
+    def _clear_update_marker(self) -> None:
+        with self._conn:
+            self._conn.execute("DELETE FROM meta WHERE key = ?", (_UPDATE_MARKER,))
+
+    def has_enrichments_from(self, paths: list[str]) -> bool:
+        """Whether enrichment edges start in any of ``paths``."""
+        marked = " OR ".join("e.properties LIKE ?" for _ in _ENRICHMENTS)
+        files = ",".join("?" for _ in paths)
+        return self._conn.execute(
+            f"""SELECT 1 FROM nodes s JOIN edges e ON e.src_id = s.id
+                WHERE s.source_uri IN ({files}) AND ({marked}) LIMIT 1""",
+            [*paths, *(f'%"{name}"%' for name in _ENRICHMENTS)],
+        ).fetchone() is not None
+
+    def refresh_embeddings(self, node_ids: set[int]) -> None:
+        """Regenerate local embeddings dropped for changed nodes."""
+        row = self._conn.execute("SELECT model FROM embeddings LIMIT 1").fetchone()
+        if row is not None and row["model"] == DEFAULT_EMBEDDING_MODEL and node_ids:
+            self._rebuild_local_embeddings_for_ids(node_ids)
 
     # ── Carried across updates ──────────────────────────────────────
 

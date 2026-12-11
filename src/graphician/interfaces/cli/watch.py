@@ -33,7 +33,7 @@ from .rebuild import (
     rebuild_lock,
     write_build_config,
 )
-from .refresh import full_graph, refresh_graph
+from .refresh import full_graph, mark_current, refresh_graph, update_in_place
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +148,7 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
         apply_resource_limits()
         graph = full_graph(store, pipeline, root)
         store.save_graph(graph, pipeline._file_hashes)
+        mark_current(store, root, pipeline._file_hashes)
         store.set_metadata("extraction_fingerprint", fingerprint)
         store.set_metadata("repository_root", str(root))
         _stamp_git_head(store, root)
@@ -187,16 +188,19 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
 
     # 4. Run the update.
     apply_resource_limits()
-    graph = refresh_graph(store, pipeline, root)
-    store.save_graph(graph, pipeline._file_hashes)
+    parsed: dict[str, tuple[str, bytes]] = {}
+    if not update_in_place(store, pipeline, root, current_hashes, parsed=parsed):
+        graph = refresh_graph(store, pipeline, root, parsed=parsed)
+        store.save_graph(graph, pipeline._file_hashes)
+        mark_current(store, root, pipeline._file_hashes)
 
     # Stamp new HEAD.
     _stamp_git_head(store, root)
 
     logger.info(
-        "updated: %d nodes, %d edges (changed=%d, deleted=%d)",
-        graph.node_count(),
-        graph.edge_count(),
+        "updated: %s nodes, %s edges (changed=%d, deleted=%d)",
+        store.get_metadata("node_count"),
+        store.get_metadata("edge_count"),
         len(all_changed),
         len(deleted),
     )

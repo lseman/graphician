@@ -395,6 +395,24 @@ class ExtractionPipeline:
         )
         return self.graph
 
+    def resolve_contribution(self, graph: Graph) -> None:
+        """Run the passes whose results an unchanged interface leaves open.
+
+        For comparing two versions of a file against the other files'
+        interfaces: type, path-alias and mention results cannot differ then.
+        """
+        self.graph = graph
+        self._resolve_calls()
+        # Placeholders of the other files, whose calls are left out here.
+        graph.remove_nodes([
+            nid for nid, node in graph.nodes()
+            if node.qualified_name.startswith("call::")
+            and not any(graph.in_neighbors(nid)) and not any(graph.out_neighbors(nid))
+        ])
+        self._derive_tested_by_edges()
+        self._filter_cross_language_phantoms()
+        self._dedup_generic_relations()
+
     def _process_files(self, files: list[Path], root: Path) -> None:
         """Merge each file's fragment in discovery order, reusing saved ones.
 
@@ -448,14 +466,14 @@ class ExtractionPipeline:
                 files = files[done:]
         if self.workers == 1 or len(files) < 2:
             for file_path in files:
-                yield self._extract_here(file_path, root)
+                yield self.extract_file(file_path, root)
             return
 
         extract = partial(self._extract_fragment, root=root)
         with ThreadPoolExecutor(max_workers=min(self.workers, len(files))) as executor:
             yield from executor.map(extract, files)
 
-    def _extract_here(self, file_path: Path, root: Path) -> tuple[Graph, dict[str, str]]:
+    def extract_file(self, file_path: Path, root: Path) -> tuple[Graph, dict[str, str]]:
         """Extract one file with this pipeline into a separate fragment."""
         graph, self.graph = self.graph, Graph()
         hashes, self._file_hashes = self._file_hashes, {}

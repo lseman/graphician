@@ -78,9 +78,9 @@ def graph_to_payload(graph: Graph) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges}
 
 
-def graph_from_payload(payload: dict[str, Any]) -> Graph:
+def graph_from_payload(payload: dict[str, Any], *, search_names: bool = True) -> Graph:
     """Deserialize a JSON-compatible payload dict to a Graph."""
-    graph = Graph()
+    graph = Graph(search_names=search_names)
     for item in payload.get("nodes", []):
         graph.add_node(Node(
             kind=NodeKind(item["kind"]),

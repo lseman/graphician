@@ -149,8 +149,15 @@ def _python_ffi_bindings(source: str) -> set[str]:
     return bindings
 
 
+_JS_SPECIFIER = re.compile(r"""\.[cm]?js["']""")
+
+
 def _typescript_js_modules(source: str, *, tsx: bool = False) -> set[str]:
     """Find runtime static imports/re-exports; ordinary require calls need binding analysis."""
+    # Parsing every node's source dominated this pass, and only a quoted
+    # relative path with a JavaScript suffix can produce a result.
+    if not _JS_SPECIFIER.search(source):
+        return set()
     import tree_sitter as ts
     import tree_sitter_typescript
 

@@ -51,7 +51,7 @@ from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
 from ...persistence.store import GraphStore
 from .git import git_commit_hash, graph_freshness
-from .refresh import full_graph, refresh_graph
+from .refresh import full_graph, mark_current, refresh_graph, update_in_place
 from .response import _minimal_context, _motifs
 from .response.paths import handle_paths
 
@@ -512,7 +512,7 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
         for f in files:
             try:
                 content = f.read_bytes()
-                current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
+                current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
             except OSError:
                 pass
 
@@ -538,22 +538,34 @@ def _wants_snapshot(args: argparse.Namespace) -> bool:
 
 
 def _refresh_stored_graph(
-    store: GraphStore, pipeline: ExtractionPipeline, root: Path, *, snapshot: bool = False,
+    store: GraphStore,
+    pipeline: ExtractionPipeline,
+    root: Path,
+    *,
+    snapshot: bool = False,
+    hashes: dict[str, str] | None = None,
 ) -> None:
-    """Replace the stored graph with the current one, optionally keeping a snapshot."""
+    """Bring the stored graph up to date, optionally keeping a snapshot."""
     if snapshot:
         previous_revision = store.get_metadata("indexed_commit") or store.get_metadata("last_updated")
         if previous_revision and store.status()["node_count"]:
             store.create_snapshot(previous_revision)
-    graph = refresh_graph(store, pipeline, root)
     commit = git_commit_hash(root)
-    if commit is not None:
-        _stamp_valid_from(graph, commit)
-    store.save_graph_incremental(graph, pipeline._file_hashes)
+    parsed: dict[str, tuple[str, bytes]] = {}
+    if not update_in_place(store, pipeline, root, hashes, revision=commit, parsed=parsed):
+        graph = refresh_graph(store, pipeline, root, parsed=parsed)
+        if commit is not None:
+            _stamp_valid_from(graph, commit)
+        store.save_graph_incremental(graph, pipeline._file_hashes)
+        mark_current(store, root, pipeline._file_hashes)
     store.set_metadata("repository_root", str(root))
     if commit is not None:
         store.set_metadata("indexed_commit", commit)
-    print(f"Updated: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
+    print(
+        f"Updated: {store.get_metadata('node_count')} nodes, "
+        f"{store.get_metadata('edge_count')} edges",
+        file=sys.stderr,
+    )
 
 
 def cmd_build_full(args: argparse.Namespace) -> None:
@@ -570,6 +582,7 @@ def cmd_build_full(args: argparse.Namespace) -> None:
         if commit is not None:
             _stamp_valid_from(graph, commit)
         store.save_graph(graph, pipeline._file_hashes)
+        mark_current(store, root, pipeline._file_hashes)
         store.set_metadata("extraction_fingerprint", extraction_fingerprint())
         store.set_metadata("repository_root", str(root))
         if commit is not None:
@@ -605,7 +618,7 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
     for f in files:
         try:
             content = f.read_bytes()
-            current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
+            current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
         except OSError:
             pass
 
@@ -617,7 +630,9 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
         store.close()
         return
 
-    _refresh_stored_graph(store, pipeline, root, snapshot=_wants_snapshot(args))
+    _refresh_stored_graph(
+        store, pipeline, root, snapshot=_wants_snapshot(args), hashes=current_hashes,
+    )
     store.close()
 
 
@@ -667,7 +682,7 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
         for f in files:
             try:
                 content = f.read_bytes()
-                current_hashes[str(f.relative_to(root))] = hashlib.sha256(content).hexdigest()
+                current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
             except OSError:
                 pass
 
@@ -690,8 +705,11 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
             print("No changes detected.", file=sys.stderr)
             return
 
-        graph = refresh_graph(store, pipeline, root)
-        store.save_graph(graph, pipeline._file_hashes)
+        parsed: dict[str, tuple[str, bytes]] = {}
+        if not update_in_place(store, pipeline, root, current_hashes, parsed=parsed):
+            graph = refresh_graph(store, pipeline, root, parsed=parsed)
+            store.save_graph(graph, pipeline._file_hashes)
+            mark_current(store, root, pipeline._file_hashes)
 
         # Stamp git HEAD for provenance.
         from .rebuild import get_git_head
@@ -701,9 +719,9 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
             store.set_metadata("indexed_commit", head)
 
         logger.info(
-            "rebuild: %d nodes, %d edges (changed=%d, deleted=%d)",
-            graph.node_count(),
-            graph.edge_count(),
+            "rebuild: %s nodes, %s edges (changed=%d, deleted=%d)",
+            store.get_metadata("node_count"),
+            store.get_metadata("edge_count"),
             len(changed),
             len(deleted),
         )

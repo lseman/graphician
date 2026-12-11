@@ -125,6 +125,12 @@ graphician build /path/to/project
 Larger builds parse files in up to eight worker processes. Set
 `GRAPHICIAN_WORKERS=1` to extract in a single process.
 
+`graphician update` parses only changed files. When edits leave a file's
+definitions, imports and inheritance as they were, only the rows those files
+affect are rewritten. Other changes, such as new, renamed or deleted symbols and
+files, or edited documents, resolve the whole repository again. Set
+`GRAPHICIAN_INCREMENTAL=0` to always do that.
+
 Updates do not keep the previous graph. To compare revisions with `graph-diff`,
 update with `--snapshot` or set `GRAPHICIAN_SNAPSHOTS=1`.
 

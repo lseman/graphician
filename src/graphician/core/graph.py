@@ -33,7 +33,9 @@ class Graph:
     symbol resolution. Nodes are stored by stable integer ID.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, search_names: bool = True) -> None:
+        # Whether added nodes get the normalized names that search matches on.
+        self.search_names = search_names
         self._nodes: dict[int, Node] = {}
         self._edges: dict[int, tuple[int, int, Edge]] = {}
         self._by_qname: dict[str, int] = {}
@@ -116,7 +118,7 @@ class Graph:
         self._nodes[idx] = node
         self._by_qname[qn] = idx
         # Pre-compute normalized forms if not already set (search optimization)
-        if node.normalized_name is None:
+        if self.search_names and node.normalized_name is None:
             nn = _normalize_identifier(node.name)
             nq = _normalize_identifier(node.qualified_name)
             if nn is not None and nq is not None:

@@ -37,6 +37,8 @@ def _search_tokens(text: str) -> list[str]:
 
 def _strip_diacritics(text: str) -> str:
     """Strip combining diacritical marks via NFKD decomposition."""
+    if text.isascii():
+        return text
     import unicodedata
     nfkd = unicodedata.normalize("NFKD", text)
     return "".join(c for c in nfkd if not unicodedata.combining(c))

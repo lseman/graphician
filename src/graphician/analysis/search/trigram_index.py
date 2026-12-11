@@ -13,6 +13,7 @@ this typically narrows to <100 candidates.
 from __future__ import annotations
 
 import math
+from heapq import nsmallest
 from typing import Any
 
 from ...core.graph import Graph
@@ -94,13 +95,15 @@ def _build_search_text(node: Node, nid: str) -> str:
     return "\x00".join(fields)
 
 
-def _get_trigram_index(graph: Graph) -> dict[str, Any]:
+def _get_trigram_index(graph: Graph, *, scoring_only: bool = False) -> dict[str, Any]:
     """Lazily build and cache a trigram -> node-id postings map on the graph.
 
     Cached on ``graph._trigram_index`` so it auto-invalidates when a fresh graph
     object is constructed (new dict -> no cached index).
     """
-    cache_key = "_trigram_index"
+    # The scorer never reads arbitrary properties. Index just its predicates
+    # on the hot path; retain the wider index for callers searching metadata.
+    cache_key = "_scoring_trigram_index" if scoring_only else "_trigram_index"
     idx = getattr(graph, cache_key, None)
     if idx is not None:
         return idx
@@ -108,16 +111,31 @@ def _get_trigram_index(graph: Graph) -> dict[str, Any]:
     ids = [nid for nid, _ in graph.nodes()]
     n = len(ids)
     if n == 0:
-        idx = {"ids": [], "postings": {}, "set_cache": {}}
+        idx = {"ids": [], "fields": {}, "sort_fields": {}, "postings": {}, "set_cache": {}}
         setattr(graph, cache_key, idx)
         return idx
 
     postings: dict[str, list[int]] = {}
     node_texts: list[str] = []
+    fields: dict[int, tuple[str, ...]] = {}
+    sort_fields: dict[int, tuple[bool, int]] = {}
 
     for i, (_nid, node) in enumerate(graph.nodes()):
-        text = _build_search_text(node, str(_nid.value))
-        node_texts.append(text)
+        if scoring_only:
+            label = node.normalized_name or node.name.lower()
+            row = (label, label.rstrip("()"), " ".join(_search_tokens(node.name)),
+                   (node.source_uri or "").lower(),
+                   node.normalized_qname or _normalize_identifier(node.qualified_name),
+                   str(_nid).lower())
+            fields[_nid.value] = row
+            sort_fields[_nid.value] = (
+                bool(node.source_uri) and node.source_uri != "." and node.kind.value != "variable",
+                len(node.name),
+            )
+            text = "\x00".join(row)
+        else:
+            text = _build_search_text(node, str(_nid.value))
+            node_texts.append(text)
         for g in _trigrams(text):
             bucket = postings.get(g)
             if bucket is None:
@@ -125,7 +143,8 @@ def _get_trigram_index(graph: Graph) -> dict[str, Any]:
                 postings[g] = bucket
             bucket.append(i)
 
-    idx = {"ids": ids, "node_texts": node_texts, "postings": postings, "set_cache": {}}
+    idx = {"ids": ids, "node_texts": node_texts, "fields": fields, "sort_fields": sort_fields,
+           "postings": postings, "set_cache": {}}
     setattr(graph, cache_key, idx)
     return idx
 
@@ -135,6 +154,7 @@ def _trigram_candidates(
     needles: list[str],
     *,
     guard_frac: float = 0.10,
+    scoring_only: bool = False,
 ) -> list[NodeId] | None:
     """Node IDs whose searchable text could contain any needle as a substring.
 
@@ -145,7 +165,7 @@ def _trigram_candidates(
     isn't worth it (needle too short, or rarest trigram still too common).
     The caller falls back to full scan in that case, preserving correctness.
     """
-    idx = _get_trigram_index(graph)
+    idx = _get_trigram_index(graph, scoring_only=scoring_only)
     ids = idx["ids"]
     postings = idx["postings"]
     set_cache = idx["set_cache"]
@@ -220,10 +240,11 @@ def _compute_idf(graph: Graph, terms: list[str]) -> dict[str, float]:
     if missing:
         n = graph.node_count()
         df = dict.fromkeys(missing, 0)
-        for _, node in graph.nodes():
-            label = node.normalized_name or node.name.lower()
-            source = (node.source_uri or "").lower()
-            for term in missing:
+        fields = _get_trigram_index(graph, scoring_only=True)["fields"]
+        for term in missing:
+            candidates = _trigram_candidates(graph, [term], scoring_only=True)
+            rows = (fields[nid.value] for nid in candidates) if candidates is not None else fields.values()
+            for label, _bare, _tokens, source, _qname, _nid in rows:
                 if term in label or term in source:
                     df[term] += 1
         cache.update({term: math.log(1 + n / max(count, 1)) for term, count in df.items()})
@@ -278,28 +299,19 @@ def _score_tiered(
     joined_w = max((idf.get(t, 1.0) for t in norm_terms), default=1.0)
 
     # Trigram prefilter
-    candidate_ids = _trigram_candidates(graph, norm_terms + ([joined] if joined else []))
-    nodes_iter = (
-        ((nid, graph.node(nid)) for nid in candidate_ids)
-        if candidate_ids is not None
-        else graph.nodes()
+    candidate_ids = _trigram_candidates(
+        graph, norm_terms + ([joined] if joined else []), scoring_only=True,
     )
+    index = _get_trigram_index(graph, scoring_only=True)
+    node_fields = index["fields"]
 
     scored: list[tuple[float, NodeId]] = []
 
-    for nid, node in nodes_iter:
-        if node is None:
-            continue
+    for nid in candidate_ids if candidate_ids is not None else index["ids"]:
         score = 0.0
         matched = 0
 
-        # Precompute node fields
-        norm_label = node.normalized_name or node.name.lower()
-        bare_label = norm_label.rstrip("()")
-        label_tokens = " ".join(_search_tokens(node.name))
-        source = (node.source_uri or "").lower()
-        qname = node.normalized_qname or _normalize_identifier(node.qualified_name)
-        nid_lower = str(nid).lower()
+        norm_label, bare_label, label_tokens, source, qname, nid_lower = node_fields[nid.value]
 
         # Full-query tier: multi-word query that equals/prefixes whole label
         if joined:
@@ -319,14 +331,16 @@ def _score_tiered(
 
             # Tier precedence: exact > prefix > substring (take strongest)
             tier_value = 0.0
-            if t in (norm_label, bare_label):
-                tier_value = _EXACT_MATCH_BONUS * w
-                matched += 1
-            elif norm_label.startswith(t) or bare_label.startswith(t):
-                tier_value = _PREFIX_MATCH_BONUS * w
-                matched += 1
-            elif t in norm_label:
-                score += _SUBSTRING_MATCH_BONUS * w
+            # Most nodes do not contain most terms. A single substring test
+            # avoids two prefix calls for each nonmatch; bare_label is always
+            # a prefix of norm_label, so it needs no separate prefix test.
+            if t in norm_label:
+                if t in (norm_label, bare_label):
+                    tier_value = _EXACT_MATCH_BONUS * w
+                elif norm_label.startswith(t):
+                    tier_value = _PREFIX_MATCH_BONUS * w
+                else:
+                    score += _SUBSTRING_MATCH_BONUS * w
                 matched += 1
 
             # Source path match
@@ -349,21 +363,16 @@ def _score_tiered(
     # Optional fuzzy refinement on top candidates
     if fuzzy_on_candidates and scored:
         # Sort by tiered score first, apply fuzzy as tiebreaker to top N
-        scored.sort(key=lambda s: -s[0])
         # Candidate oversampling must not multiply the quadratic fuzzy work.
         top_n = min(limit * 3, 60, len(scored))
-        # Build a lookup: nid -> (score, position)
-        nid_to_idx: dict[str, int] = {str(nid): i for i, (_, nid) in enumerate(scored)}
-        top_ids = [nid for _, nid in scored[:top_n]]
-        for nid in top_ids:
-            nid_str = str(nid)
-            pos = nid_to_idx.get(nid_str)
-            if pos is None:
-                continue
+        positions = (nsmallest(top_n, range(len(scored)), key=lambda pos: -scored[pos][0])
+                     if len(scored) > max(1024, top_n * 8)
+                     else sorted(range(len(scored)), key=lambda pos: -scored[pos][0])[:top_n])
+        for pos in positions:
+            current_score, nid = scored[pos]
             node = graph.node(nid)
             if node is None:
                 continue
-            current_score, _ = scored[pos]
             fuzzy_score_val = _fuzzy_score(qn, node.name)
             if fuzzy_score_val > 0.7:
                 # Apply a small boost (fuzzy confidence adds confidence)
@@ -373,12 +382,12 @@ def _score_tiered(
     # cannot crowd source-backed candidates out of the retrieval pool.
     def sort_key(item: tuple[float, NodeId]) -> tuple[int, float, int, int]:
         score, nid = item
-        node = graph.node(nid)
-        assert node is not None
-        preferred = (prefer_definitions and bool(node.source_uri)
-                     and node.source_uri != "." and node.kind.value != "variable")
-        return (-int(preferred), -score, len(node.name), nid.value)
+        preferred, name_length = index["sort_fields"][nid.value]
+        return (-int(prefer_definitions and preferred), -score, name_length, nid.value)
 
-    scored.sort(key=sort_key)
-
-    return scored[:limit]
+    # Python's sort is faster for small pools; a bounded heap avoids sorting
+    # tens of thousands of candidates for broad path/name queries.
+    if len(scored) <= max(1024, limit * 8):
+        scored.sort(key=sort_key)
+        return scored[:limit]
+    return nsmallest(limit, scored, key=sort_key)

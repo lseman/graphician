@@ -54,6 +54,7 @@ class Graph:
     def _invalidate_native_snapshot(self) -> None:
         """Invalidate the optional native analysis snapshot."""
         self.__dict__.pop("_trigram_index", None)
+        self.__dict__.pop("_scoring_trigram_index", None)
         self.__dict__.pop("_idf_cache", None)
         self.__dict__.pop("_architecture_projection", None)
         self.__dict__.pop("_content_search_index", None)

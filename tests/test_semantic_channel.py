@@ -193,15 +193,21 @@ def test_legacy_embeddings_schema_migrates_to_composite_key(tmp_path):
         assert store.embedding_models() == [(DEFAULT_EMBEDDING_MODEL, 1), ("legacy-model", 1)]
 
 
-def test_full_save_clears_stale_embeddings(tmp_path):
+def test_full_save_preserves_embeddings_for_surviving_symbols(tmp_path):
     graph = _graph_with("app::first")
     with GraphStore(tmp_path / "g.db") as store:
         store.save_graph(graph)
         store.save_embeddings(DEFAULT_EMBEDDING_MODEL, {"app::first": semantic_embedding("alpha")})
         store.save_embeddings("learned-model", {"app::first": [1.0, 0.0]})
-        # A full save used to crash here with FOREIGN KEY constraint failed.
+        # A full save used to crash here with FOREIGN KEY constraint failed,
+        # then wiped every learned index; now it re-keys embeddings by
+        # qualified name so surviving symbols keep their vectors.
         store.save_graph(graph)
-        assert store.embedding_models() == []
+        assert dict(store.embedding_models()) == {
+            DEFAULT_EMBEDDING_MODEL: 1,
+            "learned-model": 1,
+        }
+        assert "app::first" in store.load_embeddings("learned-model")
 
 
 def test_incremental_update_rebuilds_hash_when_models_coexist(tmp_path):

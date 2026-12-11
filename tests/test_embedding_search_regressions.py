@@ -59,6 +59,30 @@ def test_mixed_models_require_selection_and_never_cross_spaces(tmp_path):
         ]
 
 
+def test_full_save_preserves_embeddings_for_surviving_symbols(tmp_path):
+    """A full save re-keys embeddings by qualified name, not by stale node id."""
+    with store_with_nodes(tmp_path) as store:
+        store.save_embeddings("model-a", {
+            "app::first": [1.0, 0.0],
+            "app::second": [0.0, 1.0],
+            "app::third": [1.0, 1.0],
+        })
+        assert store.embedding_models() == [("model-a", 3)]
+
+        # Rebuild the graph without "second" and with a new symbol.
+        graph = Graph()
+        for name in ("first", "third", "fourth"):
+            graph.add_node(Node.new(NodeKind.FUNCTION, f"app::{name}"))
+        store.save_graph(graph)
+
+        rows = store._conn.execute(
+            "SELECT n.qualified_name FROM embeddings e JOIN nodes n ON n.id = e.node_id"
+        ).fetchall()
+        assert {row["qualified_name"] for row in rows} == {"app::first", "app::third"}
+        # Vectors must point at the NEW node ids and survive intact.
+        assert store.semantic_search("query", query_vector=[1.0, 0.0], model="model-a")
+
+
 def test_motif_cli_uses_builtin_dispatch(tmp_path):
     with store_with_nodes(tmp_path) as store:
         db_path = str(store.db_path)

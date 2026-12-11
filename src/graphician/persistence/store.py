@@ -309,12 +309,20 @@ class GraphStore:
                 logger.warning("Native graph save failed; using Python fallback", exc_info=True)
 
         with self._conn:
-            # Clear existing data. A full save re-inserts every node, so
-            # stored embedding rows can no longer be trusted to point at the
-            # right nodes; clearing them here also satisfies the
+            # Clear existing data. A full save re-inserts every node with
+            # fresh ids, so embedding rows are snapshotted by qualified name
+            # into a temp table and re-keyed onto the new nodes after
+            # insertion: learned indexes survive rebuilds for symbols that
+            # still exist, and vectors of removed symbols are dropped. The
+            # snapshot also clears embeddings before nodes, satisfying the
             # embeddings -> nodes foreign key (a full save over an embedded
             # database used to fail with FOREIGN KEY constraint failed).
-            # Re-run ``graphician embed`` to restore learned indexes.
+            self._conn.execute("DROP TABLE IF EXISTS _preserved_embeddings")
+            self._conn.execute(
+                """CREATE TEMP TABLE _preserved_embeddings AS
+                   SELECT e.model, n.qualified_name AS qname, e.vector
+                   FROM embeddings e JOIN nodes n ON n.id = e.node_id"""
+            )
             self._conn.execute("DELETE FROM edges")
             self._conn.execute("DELETE FROM embeddings")
             self._conn.execute("DELETE FROM nodes")
@@ -384,6 +392,17 @@ class GraphStore:
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 edge_rows,
             )
+
+            # Re-key preserved embeddings onto the fresh node ids. Symbols
+            # that no longer exist find no match and their vectors drop; a
+            # duplicate qname keeps the first row (PK is node_id+model).
+            self._conn.execute(
+                """INSERT OR IGNORE INTO embeddings (node_id, model, vector)
+                   SELECT n.id, p.model, p.vector
+                   FROM _preserved_embeddings p
+                   JOIN nodes n ON n.qualified_name = p.qname"""
+            )
+            self._conn.execute("DROP TABLE _preserved_embeddings")
 
             # Sync FTS5 index from nodes table
             self._conn.execute("DELETE FROM nodes_fts")

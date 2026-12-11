@@ -99,6 +99,32 @@ QUERIES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "file::src/graphician/interfaces/cli/__init__.py::cmd_callers",
         ),
     ),
+    (
+        "what happens to the index when a file is deleted",
+        ("file::src/graphician/persistence/store.py::GraphStore::delete_sources",),
+    ),
+    (
+        "where do we persist vectors to disk",
+        (
+            "file::src/graphician/persistence/store.py::GraphStore::save_embeddings",
+            "file::src/graphician/persistence/embeddings/local.py::encode_embedding",
+        ),
+    ),
+    (
+        "how does the tool know what changed between runs",
+        (
+            "file::src/graphician/interfaces/cli/refresh.py::_source_hashes",
+            "file::src/graphician/persistence/store.py::GraphStore::get_file_state",
+        ),
+    ),
+    (
+        "which parts of the graph are disconnected or missing links",
+        ("file::src/graphician/analysis/communities/gaps.py::knowledge_gaps",),
+    ),
+    (
+        "how are calls between functions matched to definitions",
+        ("file::src/graphician/extraction/call_resolution.py::resolve_call_placeholders",),
+    ),
 )
 
 LIMIT = 10

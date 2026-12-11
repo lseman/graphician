@@ -49,15 +49,54 @@ logger = logging.getLogger(__name__)
 _GLOB_CHARS = frozenset("*?[")
 
 
+def _path_glob(pattern: str) -> re.Pattern[str]:
+    """Compile slash-aware ignore globs; only a whole ** crosses directories."""
+    parts = pattern.split("/")
+    translated = []
+    for position, part in enumerate(parts):
+        last = position == len(parts) - 1
+        if part == "**":
+            translated.append(".*" if last else "(?:[^/]+/)*")
+            continue
+        index = 0
+        while index < len(part):
+            char = part[index]
+            if char == "*":
+                translated.append("[^/]*")
+            elif char == "?":
+                translated.append("[^/]")
+            elif char == "[":
+                end = index + 1
+                if end < len(part) and part[end] in "!^":
+                    end += 1
+                if end < len(part) and part[end] == "]":
+                    end += 1
+                end = part.find("]", end)
+                if end == -1:
+                    translated.append(r"\[")
+                else:
+                    # Let fnmatch handle ranges, negation and malformed classes.
+                    translated.append(fnmatch.translate(part[index:end + 1])[4:-3])
+                    index = end
+            elif char == "\\" and index + 1 < len(part):
+                index += 1
+                translated.append(re.escape(part[index]))
+            else:
+                translated.append(re.escape(char))
+            index += 1
+        if not last:
+            translated.append("/")
+    return re.compile("(?s:" + "".join(translated) + r")\Z")
+
+
 class _IgnoreRule:
     """A precompiled gitignore-style pattern.
 
-    Literal patterns compare strings directly; glob patterns are compiled
-    with fnmatch.translate so matching is semantically identical to the
-    old per-file fnmatch.fnmatch calls (including os.path.normcase).
+    Literal patterns compare strings directly; compiled glob patterns preserve
+    directory boundaries and distinguish root-anchored and basename rules.
     """
 
-    __slots__ = ("full_re", "literal", "negated", "part_re", "under_re")
+    __slots__ = ("anchored", "directory_only", "full_re", "literal", "negated", "part_re", "under_re")
 
     def __init__(
         self,
@@ -66,14 +105,22 @@ class _IgnoreRule:
         full_re: re.Pattern[str] | None,
         under_re: re.Pattern[str] | None,
         part_re: re.Pattern[str] | None,
+        *,
+        anchored: bool = False,
+        directory_only: bool = False,
     ) -> None:
         self.negated = negated
         self.literal = literal
         self.full_re = full_re
         self.under_re = under_re
         self.part_re = part_re
+        self.anchored = anchored
+        self.directory_only = directory_only
 
-    def matches(self, value: str, parts: tuple[str, ...]) -> bool:
+    def matches(self, value: str, parts: tuple[str, ...], *, is_dir: bool = False) -> bool:
+        if self.directory_only and not is_dir:
+            parts = parts[:-1]
+            value = "/".join(parts)
         full_re = self.full_re
         if full_re is None:
             literal = self.literal
@@ -81,7 +128,7 @@ class _IgnoreRule:
                 return False
             if value == literal or value.startswith(literal + "/"):
                 return True
-            return any(part == literal for part in parts)
+            return not self.anchored and literal in parts
         under_re = self.under_re
         if under_re is not None and (full_re.match(value) or under_re.match(value)):
             return True
@@ -96,23 +143,29 @@ def _compile_ignore_patterns(patterns: list[str]) -> list[_IgnoreRule]:
     rules: list[_IgnoreRule] = []
     for raw in patterns:
         negated = raw.startswith("!")
-        pattern = (raw[1:] if negated else raw).lstrip("/").rstrip("/")
+        pattern = raw[1:] if negated else raw
+        anchored = pattern.startswith("/")
+        directory_only = pattern.endswith("/")
+        pattern = pattern.lstrip("/").rstrip("/")
         if not pattern:
             continue
         pattern = os.path.normcase(pattern)
         if not any(c in _GLOB_CHARS for c in pattern):
-            rules.append(_IgnoreRule(negated, pattern, None, None, None))
+            rules.append(_IgnoreRule(negated, pattern, None, None, None,
+                                     anchored=anchored, directory_only=directory_only))
             continue
         part_re = None
-        if "/" not in pattern:
-            part_re = re.compile(fnmatch.translate(pattern))
+        if not anchored and "/" not in pattern:
+            part_re = _path_glob(pattern)
         rules.append(
             _IgnoreRule(
                 negated,
                 None,
-                re.compile(fnmatch.translate(pattern)),
-                re.compile(fnmatch.translate(f"{pattern}/**")),
+                _path_glob(pattern),
+                _path_glob(f"{pattern}/**"),
                 part_re,
+                anchored=anchored,
+                directory_only=directory_only,
             )
         )
     return rules
@@ -130,13 +183,13 @@ def _split_exclude_patterns(patterns: set[str]) -> tuple[frozenset[str], tuple[r
     return frozenset(literals), tuple(globs)
 
 
-def _is_ignored(path: Path, rules: list[_IgnoreRule]) -> bool:
+def _is_ignored(path: Path | str, rules: list[_IgnoreRule], *, is_dir: bool = False) -> bool:
     """Apply compiled gitignore-style patterns, including later negation."""
-    value = os.path.normcase(path.as_posix())
-    parts = tuple(os.path.normcase(part) for part in path.parts)
+    value = os.path.normcase(path.as_posix() if isinstance(path, Path) else path)
+    parts = tuple(value.split("/"))
     ignored = False
     for rule in rules:
-        if rule.matches(value, parts):
+        if rule.matches(value, parts, is_dir=is_dir):
             ignored = not rule.negated
     return ignored
 
@@ -304,17 +357,11 @@ class ExtractionPipeline:
         files: list[Path] = []
         ignore_patterns: list[str] = []
 
-        # Load .graphicianignore
-        graphicianignore = root / ".graphicianignore"
-        if graphicianignore.exists():
-            for line in graphicianignore.read_text().splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    ignore_patterns.append(line)
-
-        gitignore = root / ".gitignore"
-        if gitignore.exists():
-            for line in gitignore.read_text(errors="replace").splitlines():
+        # Graphician-specific rules override the repository's Git defaults.
+        for ignore_file in (root / ".gitignore", root / ".graphicianignore"):
+            if not ignore_file.exists():
+                continue
+            for line in ignore_file.read_text(errors="replace").splitlines():
                 line = line.strip()
                 if line and not line.startswith("#"):
                     ignore_patterns.append(line)
@@ -325,21 +372,26 @@ class ExtractionPipeline:
         # of their files are retained.
         exclude_literals, exclude_globs = _split_exclude_patterns(exclude)
         rules = _compile_ignore_patterns(ignore_patterns)
+        can_prune_ignored = not any(rule.negated for rule in rules)
+        supported_extensions = self.registry.supported_extensions() | DOCUMENT_SUFFIXES
         for directory, dirnames, filenames in os.walk(root, topdown=True):
+            relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
+            prefix = "" if relative_dir == "." else relative_dir + "/"
             dirnames[:] = [
                 name
                 for name in dirnames
                 if os.path.normcase(name) not in exclude_literals
                 and not any(glob.match(os.path.normcase(name)) for glob in exclude_globs)
+                and not (can_prune_ignored and _is_ignored(prefix + name, rules, is_dir=True))
             ]
             directory_path = Path(directory)
             for filename in filenames:
-                path = directory_path / filename
-                relative = path.relative_to(root)
-                if _is_ignored(relative, rules):
+                if (os.path.splitext(filename)[1].lower() not in supported_extensions
+                        and filename.lower() not in MANIFEST_NAMES):
                     continue
-                if self.is_supported(path):
-                    files.append(path)
+                if _is_ignored(prefix + filename, rules):
+                    continue
+                files.append(directory_path / filename)
 
         return sorted(files)
 

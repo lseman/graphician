@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..core import EdgeKind, Graph, Node, NodeId, NodeKind
-from .module_paths import ModulePathIndex
+from .module_paths import JS_SUFFIXES, ModulePathIndex
 
 
 class ModuleResolver:
@@ -69,7 +69,7 @@ class ModuleResolver:
                 self.module_files[module_key] = [file for uri in self.path_index.candidates(reference, source)
                                                 for file in self.files_by_uri[uri]
                                                 if self.matches(reference, source, uri)]
-            python = Path(source).suffix == ".py"
+            python = Path(source).suffix in {".py", ".pyi"}
             head, _, member = name.partition(".")
             if python and member and not self.module_files[module_key]:
                 pending.append((source, reference.rstrip(".") + "." + head, member))
@@ -77,7 +77,7 @@ class ModuleResolver:
                 uri = file.source_uri
                 if uri is None:
                     continue
-                javascript = Path(uri).suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+                javascript = Path(uri).suffix in JS_SUFFIXES
                 direct = []
                 namespace_id = self.graph.find_by_qname(file.qualified_name + "::" + head)
                 namespace = self.graph.node(namespace_id) if namespace_id is not None else None

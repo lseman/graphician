@@ -67,7 +67,7 @@ class LanguageRegistry:
         specs = [
             LanguageSpec(
                 name=Language.PYTHON,
-                extensions=[".py"],
+                extensions=[".py", ".pyi"],
                 parser_factory=lambda: self._make_parser(tspython.language()),
                 extract_file=True,
                 extract_functions=True,
@@ -78,7 +78,7 @@ class LanguageRegistry:
             ),
             LanguageSpec(
                 name=Language.TYPESCRIPT,
-                extensions=[".ts", ".tsx"],
+                extensions=[".ts", ".tsx", ".mts", ".cts"],
                 parser_factory=lambda: self._make_parser(tstypescript.language_typescript()),
                 extract_file=True,
                 extract_functions=True,
@@ -89,7 +89,7 @@ class LanguageRegistry:
             ),
             LanguageSpec(
                 name=Language.JAVASCRIPT,
-                extensions=[".js", ".mjs", ".cjs"],
+                extensions=[".js", ".mjs", ".cjs", ".jsx"],
                 parser_factory=lambda: self._make_parser(tsjavascript.language()),
                 extract_file=True,
                 extract_functions=True,

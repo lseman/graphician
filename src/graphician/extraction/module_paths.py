@@ -5,13 +5,15 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
+JS_DECLARATION_SUFFIXES = (".d.ts", ".d.mts", ".d.cts")
 
 
 def _javascript_key(uri: str) -> str:
     normalized = posixpath.normpath(uri.replace("\\", "/"))
-    if normalized.endswith(".d.ts"):
-        return normalized[:-5]
+    for declaration_suffix in JS_DECLARATION_SUFFIXES:
+        if normalized.endswith(declaration_suffix):
+            return normalized[:-len(declaration_suffix)]
     suffix = Path(normalized).suffix.lower()
     return normalized[:-len(suffix)] if suffix in JS_SUFFIXES else normalized
 
@@ -20,7 +22,7 @@ def module_matches_source(
     module_path: str, caller_uri: str, candidate_uri: str, *, exact: bool = False,
 ) -> bool:
     """Match module paths using the caller's language and source location."""
-    if Path(caller_uri).suffix.lower() in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}:
+    if Path(caller_uri).suffix.lower() in JS_SUFFIXES:
         if not module_path.startswith(("./", "../")):
             return False
         expected_js = _javascript_key(posixpath.join(posixpath.dirname(caller_uri.replace("\\", "/")), module_path))
@@ -86,13 +88,20 @@ class ModulePathIndex:
     def _js_key(uri: str) -> str:
         return _javascript_key(uri)
 
+    @staticmethod
+    def _python_candidates(matches: list[str]) -> list[str]:
+        # A companion .pyi describes the same module as its implementation.
+        # Keep standalone declarations, and preserve ambiguity across roots.
+        implementations = {uri[:-3] for uri in matches if uri.endswith(".py")}
+        return [uri for uri in matches if not (uri.endswith(".pyi") and uri[:-4] in implementations)]
+
     def candidates(self, module: str, caller: str) -> list[str]:
         if Path(caller).suffix.lower() in JS_SUFFIXES:
             if not module.startswith(("./", "../")):
                 return []
             expected = self._js_key(posixpath.join(posixpath.dirname(caller.replace("\\", "/")), module))
             matches = self.javascript.get(expected, []) + self.javascript.get(expected + "/index", [])
-            implementations = [uri for uri in matches if not uri.endswith(".d.ts")]
+            implementations = [uri for uri in matches if not uri.endswith(JS_DECLARATION_SUFFIXES)]
             # Declaration files describe an unavailable implementation; avoid
             # making a real implementation ambiguous with its companion types.
             return sorted(implementations or matches, key=self.order.__getitem__)
@@ -102,5 +111,5 @@ class ModulePathIndex:
             expected_path = Path(caller).parent
             for _ in range(dots - 1):
                 expected_path = expected_path.parent
-            return self.python_exact.get(expected_path.joinpath(*parts).parts, [])
-        return self.python_suffix.get(parts, []) if parts else []
+            return self._python_candidates(self.python_exact.get(expected_path.joinpath(*parts).parts, []))
+        return self._python_candidates(self.python_suffix.get(parts, [])) if parts else []

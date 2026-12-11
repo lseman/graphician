@@ -22,7 +22,7 @@ from ...core.node import NodeKind
 
 # Extensions probed when resolving an alias target
 PROBE_EXTENSIONS: list[str] = [
-    ".ts", ".tsx", ".js", ".jsx", ".vue", ".mjs", ".cjs",
+    ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".vue", ".mjs", ".cjs",
 ]
 
 # Tsconfig filenames to look for when walking up the directory tree

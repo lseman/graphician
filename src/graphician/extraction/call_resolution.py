@@ -47,6 +47,7 @@ from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
 from .import_resolution import ModuleResolver
+from .module_paths import JS_SUFFIXES
 from .module_paths import module_matches_source as _module_matches_source
 
 logger = logging.getLogger(__name__)
@@ -543,7 +544,7 @@ def _visible_imports(
     if caller is None:
         return [], None
     scope = caller.qualified_name
-    python = Path(caller.source_uri or "").suffix == ".py"
+    python = Path(caller.source_uri or "").suffix in {".py", ".pyi"}
     while scope:
         scope_id = graph.find_by_qname(scope)
         owner = graph.node(scope_id) if scope_id is not None else None
@@ -608,7 +609,7 @@ def _import_candidates(
     if caller is None or not caller.source_uri:
         return []
     allowed = []
-    javascript = Path(caller.source_uri).suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+    javascript = Path(caller.source_uri).suffix in JS_SUFFIXES
     alternatives = []
     for module, original in bindings:
         public = "default" if original == "*" and javascript else original
@@ -658,7 +659,7 @@ def _receiver_candidates(
         return []
     bindings, shadowed = _visible_imports(graph, source, root, imported_symbols)
     root_types = {receiver_type} if receiver_type is not None and not bindings else set()
-    javascript = Path(caller.source_uri or "").suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+    javascript = Path(caller.source_uri or "").suffix in JS_SUFFIXES
     if javascript and shadowed is not None:
         root_id = graph.find_by_qname(shadowed + "::" + root)
         namespace = graph.node(root_id) if root_id is not None else None

@@ -15,6 +15,7 @@ from ...core.graph import Graph
 from ...core.node import NodeKind
 from .content import content_search
 from .fusion import _apply_noise_penalty, reciprocal_rank_fusion
+from .semantic_channel import semantic_ranking
 from .trigram_index import _score_tiered
 from .types import SearchHit, SearchIntent
 from .vocabulary import _extract_query_identifiers, _normalize_identifier, _tokenize
@@ -190,12 +191,18 @@ def hybrid_search(
     limit: int = 20,
     *,
     store: GraphStore | None = None,
+    use_semantic: bool = True,
 ) -> dict[str, Any]:
     """Compatibility search API used by the CLI, MCP, and context packs.
 
     The typed search functions return ``SearchHit`` objects.  This public
     boundary intentionally returns JSON-ready data because all of its callers
     expose or further compose a structured response.
+
+    When ``store`` is given, FTS5 candidates are fused in via reciprocal-rank
+    fusion, and — unless ``use_semantic`` is False — the store's durable
+    embeddings contribute a dense-retrieval channel (see semantic_channel).
+    A missing or unusable embedding model simply contributes no votes.
     """
     if isinstance(intent, str):
         try:
@@ -215,7 +222,12 @@ def hybrid_search(
                 continue
             fts_hits.append(SearchHit(id=nid, node=node, score=0.0, rank=rank,
                                       reasons=["bm25_match"]))
-        hits = reciprocal_rank_fusion([hits, fts_hits])
+        rankings: list[list[SearchHit]] = [hits, fts_hits]
+        if use_semantic:
+            semantic_hits = semantic_ranking(graph, store, query, candidate_limit)
+            if semantic_hits:
+                rankings.append(semantic_hits)
+        hits = reciprocal_rank_fusion(rankings)
         hits.sort(key=lambda hit: (
             hit.node.qualified_name == query,
             bool(hit.node.source_uri) and hit.node.source_uri != "."

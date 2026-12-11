@@ -30,7 +30,7 @@ from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import Node, NodeKind
 from .embeddings.local import (
-    cosine_similarity,
+    DEFAULT_EMBEDDING_MODEL,
     embedding_source_text,
     encode_embedding,
     semantic_embedding,
@@ -52,8 +52,12 @@ logger = logging.getLogger(__name__)
 _ENRICHMENTS = ("jedi_enrichment", "spring_di", "compiler_evidence")
 _UPDATE_MARKER = "update_marker"
 
-DEFAULT_EMBEDDING_MODEL: str = "ariadne-hash-v2"
 DEFAULT_EMBEDDING_DIM: int = 384
+
+# Semantic-search scoring: cosine threshold for a stored vector to be a
+# candidate, and the row-chunk size for the numpy fast path (bounds memory).
+_EMBEDDING_SCORE_THRESHOLD: float = 0.20
+_EMBEDDING_SCORE_CHUNK: int = 4096
 
 
 class IncompatibleDatabaseError(RuntimeError):
@@ -115,6 +119,7 @@ class GraphStore:
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._init_schema()
+        self._migrate_embeddings_composite_key()
         if reset:
             self._set_metadata("requires_rebuild", "1")
             self._conn.commit()
@@ -204,9 +209,11 @@ class GraphStore:
                 payload BLOB NOT NULL
             );
             CREATE TABLE IF NOT EXISTS embeddings (
-                node_id INTEGER PRIMARY KEY REFERENCES nodes(id),
-                model TEXT NOT NULL, vector BLOB NOT NULL
+                node_id INTEGER NOT NULL REFERENCES nodes(id),
+                model TEXT NOT NULL, vector BLOB NOT NULL,
+                PRIMARY KEY (node_id, model)
             );
+            CREATE INDEX IF NOT EXISTS idx_embeddings_model ON embeddings(model);
             CREATE TABLE IF NOT EXISTS node_versions (
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL,
                 qualified_name TEXT NOT NULL, source_uri TEXT,
@@ -251,6 +258,38 @@ class GraphStore:
             );
         """)
 
+    def _migrate_embeddings_composite_key(self) -> None:
+        """Widen a legacy embeddings table to one row per (node, model).
+
+        The original layout keyed ``embeddings`` by ``node_id`` alone, so a
+        learned model could never coexist with the hash model on the same
+        node. Detects that shape and rebuilds the table in place; existing
+        rows are preserved unchanged. Idempotent: databases already using
+        the composite key return immediately.
+        """
+        info = self._conn.execute("PRAGMA table_info('embeddings')").fetchall()
+        if not info:
+            return
+        key_columns = sorted(row["name"] for row in info if row["pk"])
+        if key_columns == ["model", "node_id"]:
+            return
+        logger.info("Migrating embeddings table to composite (node_id, model) key")
+        self._conn.executescript("""
+            BEGIN;
+            CREATE TABLE embeddings_composite (
+                node_id INTEGER NOT NULL REFERENCES nodes(id),
+                model TEXT NOT NULL, vector BLOB NOT NULL,
+                PRIMARY KEY (node_id, model)
+            );
+            INSERT OR IGNORE INTO embeddings_composite (node_id, model, vector)
+                SELECT e.node_id, e.model, e.vector
+                FROM embeddings e JOIN nodes n ON n.id = e.node_id;
+            DROP TABLE embeddings;
+            ALTER TABLE embeddings_composite RENAME TO embeddings;
+            CREATE INDEX IF NOT EXISTS idx_embeddings_model ON embeddings(model);
+            COMMIT;
+        """)
+
     # ── Save graph ───────────────────────────────────────────────────
 
     @gc_paused()
@@ -270,8 +309,14 @@ class GraphStore:
                 logger.warning("Native graph save failed; using Python fallback", exc_info=True)
 
         with self._conn:
-            # Clear existing data
+            # Clear existing data. A full save re-inserts every node, so
+            # stored embedding rows can no longer be trusted to point at the
+            # right nodes; clearing them here also satisfies the
+            # embeddings -> nodes foreign key (a full save over an embedded
+            # database used to fail with FOREIGN KEY constraint failed).
+            # Re-run ``graphician embed`` to restore learned indexes.
             self._conn.execute("DELETE FROM edges")
+            self._conn.execute("DELETE FROM embeddings")
             self._conn.execute("DELETE FROM nodes")
 
             # A full save starts from empty tables, so batch insertion avoids
@@ -445,9 +490,11 @@ class GraphStore:
         """Synchronize the active graph while preserving unchanged rows.
 
         Stable node and edge IDs are retained, FTS rows are refreshed only
-        for changed nodes, and local embeddings are regenerated only for the
-        affected nodes. Embeddings from external providers are invalidated for
-        changed nodes because rebuilding them may require network access.
+        for changed nodes, and hash-model embeddings are regenerated only for
+        the affected nodes. Embeddings from learned or external models are
+        invalidated for changed nodes because rebuilding them may require a
+        model load or network access; re-run ``graphician embed`` to restore
+        them.
         """
         self._clear_update_marker()
         if (
@@ -463,6 +510,13 @@ class GraphStore:
                     exc_info=True,
                 )
 
+        # Capture hash-model presence BEFORE invalidation deletes rows: when
+        # every row of a model is invalidated, reading the embeddings table
+        # afterwards would wrongly conclude the model never existed.
+        had_hash_embeddings = self._conn.execute(
+            "SELECT 1 FROM embeddings WHERE model = ? LIMIT 1", (DEFAULT_EMBEDDING_MODEL,)
+        ).fetchone() is not None
+
         existing_nodes = {
             row["qualified_name"]: row
             for row in self._conn.execute("SELECT * FROM nodes").fetchall()
@@ -473,10 +527,6 @@ class GraphStore:
             for qname, row in existing_nodes.items()
             if qname not in target_qnames
         }
-        embedding_model_row = self._conn.execute(
-            "SELECT model FROM embeddings LIMIT 1"
-        ).fetchone()
-        embedding_model = embedding_model_row["model"] if embedding_model_row else None
         changed_node_ids: set[int] = set()
         qname_to_db_id: dict[str, int] = {}
 
@@ -631,7 +681,11 @@ class GraphStore:
             self._set_metadata("edge_count", str(graph.edge_count()))
             self._set_metadata("last_updated", now_iso())
 
-        if embedding_model == DEFAULT_EMBEDDING_MODEL and changed_node_ids:
+        if changed_node_ids and had_hash_embeddings:
+            # Rebuild the hash model's rows for changed nodes; presence was
+            # captured before invalidation deleted rows. Learned-model rows
+            # for changed nodes stay invalidated (see docstring); re-run
+            # ``graphician embed`` to restore them.
             self._rebuild_local_embeddings_for_ids(changed_node_ids)
 
     def _save_graph_incremental_native(
@@ -1033,8 +1087,10 @@ class GraphStore:
 
     def refresh_embeddings(self, node_ids: set[int]) -> None:
         """Regenerate local embeddings dropped for changed nodes."""
-        row = self._conn.execute("SELECT model FROM embeddings LIMIT 1").fetchone()
-        if row is not None and row["model"] == DEFAULT_EMBEDDING_MODEL and node_ids:
+        if not node_ids:
+            return
+        stored_models = {name for name, _count in self.embedding_models()}
+        if DEFAULT_EMBEDDING_MODEL in stored_models:
             self._rebuild_local_embeddings_for_ids(node_ids)
 
     # ── Carried across updates ──────────────────────────────────────
@@ -1246,17 +1302,39 @@ class GraphStore:
                 self._conn.execute("DELETE FROM embeddings WHERE model = ?", (model,))
 
     def get_embedding_stats(self) -> tuple[int, str | None] | None:
-        """Return (count, model) or None if no embeddings."""
-        row = self._conn.execute(
-            "SELECT COUNT(*) as cnt, model FROM embeddings LIMIT 1"
-        ).fetchone()
-        if row is None or row["cnt"] == 0:
+        """Return (count, model) or None if no embeddings.
+
+        With several models stored, reports the default hash model when it
+        is present; otherwise the single stored model; otherwise the total
+        count with ``None`` as an ambiguous model label.
+        """
+        rows = self._conn.execute(
+            "SELECT model, COUNT(*) AS cnt FROM embeddings GROUP BY model ORDER BY model"
+        ).fetchall()
+        if not rows:
             return None
-        return (row["cnt"], row["model"])
+        for row in rows:
+            if row["model"] == DEFAULT_EMBEDDING_MODEL:
+                return (row["cnt"], row["model"])
+        if len(rows) == 1:
+            return (rows[0]["cnt"], rows[0]["model"])
+        return (sum(row["cnt"] for row in rows), None)
 
     def embedding_stats(self) -> tuple[int, str | None]:
         """Rust-compatible embedding statistics alias."""
         return self.get_embedding_stats() or (0, None)
+
+    def embedding_models(self) -> list[tuple[str, int]]:
+        """Return ``(model, row_count)`` for every model stored in embeddings.
+
+        Ordered by model name. More than one model can coexist (for example a
+        learned index beside the built-in hash index); callers that search must
+        pick a model whose encoder produced both the query and the vectors.
+        """
+        rows = self._conn.execute(
+            "SELECT model, COUNT(*) AS cnt FROM embeddings GROUP BY model ORDER BY model"
+        ).fetchall()
+        return [(str(row["model"]), int(row["cnt"])) for row in rows]
 
     # ── Status ───────────────────────────────────────────────────────
 
@@ -1633,8 +1711,6 @@ class GraphStore:
         if not query or not query.strip() or limit <= 0:
             return []
 
-        from .embeddings.local import decode_embedding
-
         if model is None:
             models = [row[0] for row in self._conn.execute(
                 "SELECT DISTINCT model FROM embeddings ORDER BY model"
@@ -1658,18 +1734,48 @@ class GraphStore:
             "ORDER BY n.qualified_name",
             (model,),
         )
-        # Stream rows and retain only top-k rather than materializing and
-        # sorting every stored vector and every similarity score.
+        # Score in bounded numpy chunks instead of per-row Python loops: the
+        # matmul is orders of magnitude faster, chunking keeps memory flat on
+        # large embedding tables, and only top-k scores are retained. Row
+        # validation matches the previous pure-Python path: empty or malformed
+        # blobs are skipped, wrong-dimension blobs are an error, and zero-norm
+        # or non-finite rows score 0.0 (below the threshold).
+        import numpy as np
+
+        dimension = len(query_vector)
+        expected_bytes = dimension * 8
+        query_array = np.asarray(query_vector, dtype=np.float64)
+        query_norm = float(np.linalg.norm(query_array))
+        if query_norm == 0.0:
+            return []
+
         def candidates():
+            chunk_names: list[str] = []
+            chunk_blobs: list[bytes] = []
+
+            def flush():
+                matrix = np.stack([np.frombuffer(blob, dtype="<f8") for blob in chunk_blobs])
+                norms = np.linalg.norm(matrix, axis=1)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    scores = (matrix @ query_array) / (norms * query_norm)
+                scores = np.where(np.isfinite(scores), scores, 0.0)
+                for qname, score in zip(chunk_names, map(float, scores.tolist()), strict=True):
+                    if score >= _EMBEDDING_SCORE_THRESHOLD:
+                        yield qname, score
+
             for qname, blob in rows:
-                vector = decode_embedding(blob)
-                if vector is None or not vector or not all(math.isfinite(v) for v in vector):
+                if not blob or len(blob) % 8 != 0:
                     continue
-                if len(vector) != len(query_vector):
+                if len(blob) != expected_bytes:
                     raise ValueError("query_vector dimension does not match stored model")
-                score = cosine_similarity(query_vector, vector)
-                if score >= 0.20:
-                    yield qname, score
+                chunk_names.append(qname)
+                chunk_blobs.append(bytes(blob))
+                if len(chunk_blobs) >= _EMBEDDING_SCORE_CHUNK:
+                    yield from flush()
+                    chunk_names.clear()
+                    chunk_blobs.clear()
+            if chunk_blobs:
+                yield from flush()
 
         try:
             return heapq.nlargest(limit, candidates(), key=lambda item: item[1])
@@ -1681,8 +1787,10 @@ class GraphStore:
     def rebuild_embeddings(self) -> int:
         """Rebuild all embeddings from node data using the local model.
 
-        Deletes existing embeddings, then regenerates them for every
-        non-placeholder node. Returns the number of embeddings stored.
+        Deletes the hash model's existing embeddings, then regenerates them
+        for every non-placeholder node. Embeddings from other models
+        (learned or external) are left untouched. Returns the number of
+        embeddings stored.
 
         Mirrors the Rust ``rebuild_embeddings``.
         """
@@ -1695,7 +1803,9 @@ class GraphStore:
         nodes_data = self._fetch_embeddable_nodes()
 
         with self._conn:
-            self._conn.execute("DELETE FROM embeddings")
+            self._conn.execute(
+                "DELETE FROM embeddings WHERE model = ?", (DEFAULT_EMBEDDING_MODEL,)
+            )
             self._conn.executemany(
                 "INSERT INTO embeddings (node_id, model, vector) VALUES (?, ?, ?)",
                 [
@@ -1781,13 +1891,12 @@ class GraphStore:
                 continue
             vectors[row["qualified_name"]] = vec
 
-        # Store in a single transaction.
+        # save_embeddings replaces only this model's rows; other models'
+        # embeddings (hash, learned) survive an external rebuild.
         with self._conn:
-            self._conn.execute("DELETE FROM embeddings")
             self.save_embeddings(storage_model, vectors)
 
-        stats = self.get_embedding_stats()
-        return stats[0] if stats else 0
+        return len(vectors)
 
     def _fetch_embeddable_nodes(self) -> list[sqlite3.Row]:
         """Fetch node data for embedding generation.

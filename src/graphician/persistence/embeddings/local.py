@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import struct
 
+DEFAULT_EMBEDDING_MODEL: str = "ariadne-hash-v2"
 DEFAULT_EMBEDDING_DIM: int = 384
 
 

@@ -9,26 +9,38 @@ from __future__ import annotations
 def _levenshtein(a: str, b: str) -> int:
     """Compute Levenshtein distance between two strings.
 
-    Plain O(n*m) DP, equivalent to rust's ``levenshtein`` (fuzzy.rs:173-193)
-    minus the Myers bit-vector fast path, which is a perf-only optimization.
+    Myers bit vectors encode a whole DP column in Python integers. Arbitrary
+    precision preserves exact Unicode code-point distances past word boundaries.
     """
     if len(a) == 0:
         return len(b)
     if len(b) == 0:
         return len(a)
 
-    prev_row = list(range(len(b) + 1))
-    curr_row = [0] * (len(b) + 1)
-    for i, ca in enumerate(a):
-        curr_row[0] = i + 1
-        for j, cb in enumerate(b):
-            insertions = prev_row[j + 1] + 1
-            deletions = curr_row[j] + 1
-            substitutions = prev_row[j] + (ca != cb)
-            curr_row[j + 1] = min(insertions, deletions, substitutions)
-        prev_row, curr_row = curr_row, prev_row
+    if a == b:
+        return 0
+    if len(a) > len(b):
+        a, b = b, a
+    matches: dict[str, int] = {}
+    for position, character in enumerate(a):
+        matches[character] = matches.get(character, 0) | (1 << position)
 
-    return prev_row[-1]
+    positive = (1 << len(a)) - 1
+    negative = 0
+    high_bit = 1 << (len(a) - 1)
+    distance = len(a)
+    for character in b:
+        equal = matches.get(character, 0)
+        vertical = equal | negative
+        horizontal = (((equal & positive) + positive) ^ positive) | equal
+        positive_horizontal = negative | ~(horizontal | positive)
+        negative_horizontal = positive & horizontal
+        distance += bool(positive_horizontal & high_bit) - bool(negative_horizontal & high_bit)
+        positive_horizontal = (positive_horizontal << 1) | 1
+        negative_horizontal <<= 1
+        positive = negative_horizontal | ~(vertical | positive_horizontal)
+        negative = positive_horizontal & vertical
+    return distance
 
 
 def _compact(s: str) -> str:

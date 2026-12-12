@@ -1,0 +1,329 @@
+{
+  "packages": {
+    "before": "/tmp/graphician-edge-filter-baseline",
+    "after": "/home/seman/logician/ecosystem/graphician/src"
+  },
+  "builds": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "build",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6182.066653011134,
+      "peak_rss_kib": 202644,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/build-before.stdout",
+      "variant": "before",
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "build",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6069.537281990051,
+      "peak_rss_kib": 203548,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/build-after.stdout",
+      "variant": "after",
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66"
+    }
+  ],
+  "updates": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1624.5335359999444,
+      "peak_rss_kib": 161796,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-0-before.stdout",
+      "variant": "before",
+      "iteration": 0,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1583.208113006549,
+      "peak_rss_kib": 160620,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-0-after.stdout",
+      "variant": "after",
+      "iteration": 0,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1009.5664550026413,
+      "peak_rss_kib": 152348,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-1-after.stdout",
+      "variant": "after",
+      "iteration": 1,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1068.831680022413,
+      "peak_rss_kib": 151564,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-1-before.stdout",
+      "variant": "before",
+      "iteration": 1,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1075.1836230047047,
+      "peak_rss_kib": 152132,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-2-before.stdout",
+      "variant": "before",
+      "iteration": 2,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1021.8637899961323,
+      "peak_rss_kib": 152028,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-2-after.stdout",
+      "variant": "after",
+      "iteration": 2,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1074.1590539983008,
+      "peak_rss_kib": 151884,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-3-after.stdout",
+      "variant": "after",
+      "iteration": 3,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1073.6453800054733,
+      "peak_rss_kib": 151276,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-3-before.stdout",
+      "variant": "before",
+      "iteration": 3,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1074.3912819889374,
+      "peak_rss_kib": 152100,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-4-before.stdout",
+      "variant": "before",
+      "iteration": 4,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1017.7068379998673,
+      "peak_rss_kib": 153140,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-4-after.stdout",
+      "variant": "after",
+      "iteration": 4,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1006.9562449934892,
+      "peak_rss_kib": 154484,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-5-after.stdout",
+      "variant": "after",
+      "iteration": 5,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1066.3111959875096,
+      "peak_rss_kib": 152032,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-5-before.stdout",
+      "variant": "before",
+      "iteration": 5,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/before.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1071.7114270082675,
+      "peak_rss_kib": 151200,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-6-before.stdout",
+      "variant": "before",
+      "iteration": 6,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-edge-filter-check/after.db",
+        "update",
+        "/tmp/graphician-edge-filter-check/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1025.4680890066084,
+      "peak_rss_kib": 152920,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-edge-filter-check/update-6-after.stdout",
+      "variant": "after",
+      "iteration": 6,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    }
+  ],
+  "all_graphs_equal": true
+}

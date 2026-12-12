@@ -1,0 +1,59 @@
+{
+  "method": "Inventory application/dependency bytes separately from language runtimes.\n\nLogical regular-file sizes; symlink targets outside each root are excluded.\nProduction installs exclude development extras. No model weights were downloaded.\n",
+  "tools": {
+    "graphician": {
+      "paths": [
+        {
+          "path": "/tmp/graphician-tool-bench/graphician-runtime/lib/python3.12/site-packages",
+          "bytes": 108035767
+        }
+      ],
+      "total_mib": 103.0309362411499
+    },
+    "codegraph": {
+      "paths": [
+        {
+          "path": "/tmp/graphician-tool-bench/codegraph-runtime/node_modules",
+          "bytes": 146671867
+        }
+      ],
+      "total_mib": 139.87719249725342
+    },
+    "graphify": {
+      "paths": [
+        {
+          "path": "/tmp/graphify-checkout-env/lib/python3.12/site-packages",
+          "bytes": 161074097
+        },
+        {
+          "path": "/home/seman/logician/ecosystem/graphician/repos/graphify/graphify",
+          "bytes": 11928395
+        }
+      ],
+      "total_mib": 164.98803329467773
+    },
+    "cbm": {
+      "paths": [
+        {
+          "path": "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+          "bytes": 352478816
+        }
+      ],
+      "total_mib": 336.1499938964844
+    },
+    "gitnexus": {
+      "paths": [
+        {
+          "path": "/tmp/graphician-tool-bench/install/node_modules",
+          "bytes": 1387175945
+        }
+      ],
+      "total_mib": 1322.9140710830688
+    }
+  },
+  "node_runtime": {
+    "path": "/home/seman/.codegraph/versions/v1.6.2/node",
+    "mib": 117.72021484375
+  },
+  "gitnexus_installed_packages": 255
+}

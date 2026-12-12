@@ -1,0 +1,17 @@
+
+  GitNexus Analyzer (1.6.12)
+
+  GitNexus Analyzer (1.6.12)
+  Warning: no .git directory found — commit-tracking and incremental updates disabled.
+
+{"level":40,"time":1797081619676,"name":"gitnexus","msg":"GitNexus: FTS extension unavailable; continuing without FTS features. extension install for fts failed with exit code 1: Error: IO exception: HTTP Returns: 404, Failed to download extension: \"fts\" from https://extension.ladybugdb.com/v0.18.1/linux_amd64/fts/libfts.lbug_extension.; LOAD fts had failed: Binder exception: Extension: fts is an official extension and has not been installed. You can install it by: install fts."}
+
+  Analysis failed: Cannot repair FTS indexes: the LadybugDB FTS extension failed to load — extension install for fts failed with exit code 1: Error: IO exception: HTTP Returns: 404, Failed to download extension: "fts" from https://extension.ladybugdb.com/v0.18.1/linux_amd64/fts/libfts.lbug_extension.; LOAD fts had failed: Binder exception: Extension: fts is an official extension and has not been installed. You can install it by: install fts. Retry with network access and GITNEXUS_LBUG_EXTENSION_INSTALL=auto to install it, or pre-install the extension file; run `gitnexus doctor` for live FTS status.
+Error: Cannot repair FTS indexes: the LadybugDB FTS extension failed to load — extension install for fts failed with exit code 1: Error: IO exception: HTTP Returns: 404, Failed to download extension: "fts" from https://extension.ladybugdb.com/v0.18.1/linux_amd64/fts/libfts.lbug_extension.; LOAD fts had failed: Binder exception: Extension: fts is an official extension and has not been installed. You can install it by: install fts. Retry with network access and GITNEXUS_LBUG_EXTENSION_INSTALL=auto to install it, or pre-install the extension file; run `gitnexus doctor` for live FTS status.
+    at runFullAnalysisInner (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/core/run-analyze.js:811:23)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async runFullAnalysis (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/core/run-analyze.js:654:16)
+    at async analyzeCommandImpl (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/analyze.js:1155:24)
+    at async analyzeCommand (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/analyze.js:585:9)
+    at async analyzeOrWatchCommandWithRunnerIdentity (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/analyze.js:610:5)
+    at async Command.<anonymous> (file:///tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/lazy-action.js:60:9)

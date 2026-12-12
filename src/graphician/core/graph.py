@@ -287,6 +287,17 @@ class Graph:
         for eid, (src, dst, edge) in self._edges.items():
             yield EdgeId(eid), NodeId(src), NodeId(dst), edge
 
+    def edges_of_kind(self, *kinds: EdgeKind) -> Iterator[tuple[EdgeId, NodeId, NodeId, Edge]]:
+        """Iterate selected edge kinds in graph order, retaining their IDs.
+
+        Filter before allocating typed handles: resolution passes often need
+        just imports or calls from a graph dominated by definition edges.
+        """
+        selected = frozenset(kinds)
+        for eid, (src, dst, edge) in self._edges.items():
+            if edge.kind in selected:
+                yield EdgeId(eid), NodeId(src), NodeId(dst), edge
+
     def out_neighbors(self, id: NodeId) -> Iterator[tuple[NodeId, Edge]]:
         for dst, eid in self._out.get(id.value, []):
             yield NodeId(dst), self._edges[eid][2]

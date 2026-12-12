@@ -1,0 +1,536 @@
+{
+  "matrix": "/tmp/graphician-five-tool-run",
+  "memory_build": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-tool-lifecycle/graphician/output/graphician.db",
+        "build",
+        "/tmp/graphician-five-tool-lifecycle/graphician/source"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 201.22265625,
+      "peak_sum_pss_mib": 192.58203125,
+      "max_processes": 1,
+      "samples": 570,
+      "discovered_processes": 1,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphician/memory-build.stdout",
+      "tool": "graphician"
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/codegraph",
+        "init",
+        "--yes",
+        "/tmp/graphician-five-tool-lifecycle/codegraph/source"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 1225.5859375,
+      "peak_sum_pss_mib": 1034.255859375,
+      "max_processes": 4,
+      "samples": 233,
+      "discovered_processes": 5,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/codegraph/memory-build.stdout",
+      "tool": "codegraph"
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/graphify",
+        "extract",
+        "/tmp/graphician-five-tool-lifecycle/graphify/source",
+        "--code-only",
+        "--no-cluster",
+        "--out",
+        "/tmp/graphician-five-tool-lifecycle/graphify/output",
+        "--max-workers",
+        "1"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 154.203125,
+      "peak_sum_pss_mib": 145.775390625,
+      "max_processes": 1,
+      "samples": 1287,
+      "discovered_processes": 1,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphify/memory-build.stdout",
+      "tool": "graphify"
+    },
+    {
+      "command": [
+        "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+        "cli",
+        "index_repository",
+        "--repo-path",
+        "/tmp/graphician-five-tool-lifecycle/cbm/source",
+        "--name",
+        "bench"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 693.3828125,
+      "peak_sum_pss_mib": 670.0576171875,
+      "max_processes": 3,
+      "samples": 154,
+      "discovered_processes": 3,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/cbm/memory-build.stdout",
+      "tool": "cbm"
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/index.js",
+        "analyze",
+        "/tmp/graphician-five-tool-lifecycle/gitnexus/source",
+        "--index-only",
+        "--workers",
+        "1",
+        "--name",
+        "lifecycle-gitnexus"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 2667.52734375,
+      "peak_sum_pss_mib": 2459.841796875,
+      "max_processes": 3,
+      "samples": 1329,
+      "discovered_processes": 11,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/gitnexus/memory-build.stdout",
+      "tool": "gitnexus"
+    }
+  ],
+  "memory_query": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-tool-lifecycle/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 91.08203125,
+      "peak_sum_pss_mib": 83.3671875,
+      "max_processes": 1,
+      "samples": 24,
+      "discovered_processes": 1,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphician/memory-query.stdout",
+      "tool": "graphician"
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/codegraph",
+        "query",
+        "create_task",
+        "--path",
+        "/tmp/graphician-five-tool-lifecycle/codegraph/source",
+        "--json",
+        "--limit",
+        "10"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 180.5625,
+      "peak_sum_pss_mib": 53.56640625,
+      "max_processes": 2,
+      "samples": 7,
+      "discovered_processes": 2,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/codegraph/memory-query.stdout",
+      "tool": "codegraph"
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/graphify",
+        "query",
+        "create_task",
+        "--graph",
+        "/tmp/graphician-five-tool-lifecycle/graphify/output/graphify-out/graph.json",
+        "--budget",
+        "2000"
+      ],
+      "returncode": 3,
+      "peak_sum_rss_mib": 105.3125,
+      "peak_sum_pss_mib": 96.87890625,
+      "max_processes": 1,
+      "samples": 52,
+      "discovered_processes": 1,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphify/memory-query.stdout",
+      "tool": "graphify"
+    },
+    {
+      "command": [
+        "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+        "cli",
+        "search_graph",
+        "--project",
+        "bench",
+        "--query",
+        "create_task",
+        "--limit",
+        "10",
+        "--format",
+        "json"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 56.2734375,
+      "peak_sum_pss_mib": 42.5556640625,
+      "max_processes": 2,
+      "samples": 78,
+      "discovered_processes": 2,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/cbm/memory-query.stdout",
+      "tool": "cbm"
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/index.js",
+        "query",
+        "create_task",
+        "-r",
+        "lifecycle-gitnexus",
+        "--limit",
+        "10"
+      ],
+      "returncode": 0,
+      "peak_sum_rss_mib": 408.45703125,
+      "peak_sum_pss_mib": 345.5400390625,
+      "max_processes": 2,
+      "samples": 18,
+      "discovered_processes": 2,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/gitnexus/memory-query.stdout",
+      "tool": "gitnexus"
+    }
+  ],
+  "refreshes": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-tool-lifecycle/graphician/output/graphician.db",
+        "update",
+        "/tmp/graphician-five-tool-lifecycle/graphician/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4330.163459992036,
+      "peak_rss_kib": 242352,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphician/refresh-0.stdout",
+      "tool": "graphician",
+      "iteration": 0,
+      "added_symbol": "graphician_benchmark_added_0",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-tool-lifecycle/graphician/output/graphician.db",
+        "update",
+        "/tmp/graphician-five-tool-lifecycle/graphician/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4261.221217020648,
+      "peak_rss_kib": 242052,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphician/refresh-1.stdout",
+      "tool": "graphician",
+      "iteration": 1,
+      "added_symbol": "graphician_benchmark_added_1",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-tool-lifecycle/graphician/output/graphician.db",
+        "update",
+        "/tmp/graphician-five-tool-lifecycle/graphician/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4345.634775003418,
+      "peak_rss_kib": 241168,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphician/refresh-2.stdout",
+      "tool": "graphician",
+      "iteration": 2,
+      "added_symbol": "graphician_benchmark_added_2",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/codegraph",
+        "sync",
+        "/tmp/graphician-five-tool-lifecycle/codegraph/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 677.3858990054578,
+      "peak_rss_kib": 269752,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/codegraph/refresh-0.stdout",
+      "tool": "codegraph",
+      "iteration": 0,
+      "added_symbol": "graphician_benchmark_added_0",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/codegraph",
+        "sync",
+        "/tmp/graphician-five-tool-lifecycle/codegraph/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 703.5138420178555,
+      "peak_rss_kib": 265440,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/codegraph/refresh-1.stdout",
+      "tool": "codegraph",
+      "iteration": 1,
+      "added_symbol": "graphician_benchmark_added_1",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/codegraph",
+        "sync",
+        "/tmp/graphician-five-tool-lifecycle/codegraph/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 679.5139430032577,
+      "peak_rss_kib": 265796,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/codegraph/refresh-2.stdout",
+      "tool": "codegraph",
+      "iteration": 2,
+      "added_symbol": "graphician_benchmark_added_2",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/graphify",
+        "extract",
+        "/tmp/graphician-five-tool-lifecycle/graphify/source",
+        "--code-only",
+        "--no-cluster",
+        "--out",
+        "/tmp/graphician-five-tool-lifecycle/graphify/output",
+        "--max-workers",
+        "1"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4027.7103670232464,
+      "peak_rss_kib": 133280,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphify/refresh-0.stdout",
+      "tool": "graphify",
+      "iteration": 0,
+      "added_symbol": "graphician_benchmark_added_0",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/graphify",
+        "extract",
+        "/tmp/graphician-five-tool-lifecycle/graphify/source",
+        "--code-only",
+        "--no-cluster",
+        "--out",
+        "/tmp/graphician-five-tool-lifecycle/graphify/output",
+        "--max-workers",
+        "1"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4059.4404290022794,
+      "peak_rss_kib": 128752,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphify/refresh-1.stdout",
+      "tool": "graphify",
+      "iteration": 1,
+      "added_symbol": "graphician_benchmark_added_1",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-competitor-checkout-bin/graphify",
+        "extract",
+        "/tmp/graphician-five-tool-lifecycle/graphify/source",
+        "--code-only",
+        "--no-cluster",
+        "--out",
+        "/tmp/graphician-five-tool-lifecycle/graphify/output",
+        "--max-workers",
+        "1"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 4036.0351809940767,
+      "peak_rss_kib": 134296,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/graphify/refresh-2.stdout",
+      "tool": "graphify",
+      "iteration": 2,
+      "added_symbol": "graphician_benchmark_added_2",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+        "cli",
+        "index_repository",
+        "--repo-path",
+        "/tmp/graphician-five-tool-lifecycle/cbm/source",
+        "--name",
+        "bench"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1419.5562280074228,
+      "peak_rss_kib": 17392,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/cbm/refresh-0.stdout",
+      "tool": "cbm",
+      "iteration": 0,
+      "added_symbol": "graphician_benchmark_added_0",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+        "cli",
+        "index_repository",
+        "--repo-path",
+        "/tmp/graphician-five-tool-lifecycle/cbm/source",
+        "--name",
+        "bench"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1670.6631489796564,
+      "peak_rss_kib": 17092,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/cbm/refresh-1.stdout",
+      "tool": "cbm",
+      "iteration": 1,
+      "added_symbol": "graphician_benchmark_added_1",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/tmp/graphician-tool-bench/cbm/codebase-memory-mcp",
+        "cli",
+        "index_repository",
+        "--repo-path",
+        "/tmp/graphician-five-tool-lifecycle/cbm/source",
+        "--name",
+        "bench"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1422.0035560138058,
+      "peak_rss_kib": 17600,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/cbm/refresh-2.stdout",
+      "tool": "cbm",
+      "iteration": 2,
+      "added_symbol": "graphician_benchmark_added_2",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/index.js",
+        "analyze",
+        "/tmp/graphician-five-tool-lifecycle/gitnexus/source",
+        "--index-only",
+        "--workers",
+        "1",
+        "--name",
+        "lifecycle-gitnexus"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6165.838315006113,
+      "peak_rss_kib": 2015028,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/gitnexus/refresh-0.stdout",
+      "tool": "gitnexus",
+      "iteration": 0,
+      "added_symbol": "graphician_benchmark_added_0",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/index.js",
+        "analyze",
+        "/tmp/graphician-five-tool-lifecycle/gitnexus/source",
+        "--index-only",
+        "--workers",
+        "1",
+        "--name",
+        "lifecycle-gitnexus"
+      ],
+      "cwd": null,
+      "status": "failed",
+      "wall_ms": 4945.522850990528,
+      "peak_rss_kib": 1961356,
+      "returncode": 1,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/gitnexus/refresh-1.stdout",
+      "tool": "gitnexus",
+      "iteration": 1,
+      "added_symbol": "graphician_benchmark_added_1"
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/tmp/graphician-tool-bench/install/node_modules/gitnexus/dist/cli/index.js",
+        "analyze",
+        "/tmp/graphician-five-tool-lifecycle/gitnexus/source",
+        "--index-only",
+        "--workers",
+        "1",
+        "--name",
+        "lifecycle-gitnexus"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 5601.174347015331,
+      "peak_rss_kib": 2206828,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-tool-lifecycle/gitnexus/refresh-2.stdout",
+      "tool": "gitnexus",
+      "iteration": 2,
+      "added_symbol": "graphician_benchmark_added_2",
+      "new_definition_visible": true,
+      "all_added_definitions_visible": true
+    }
+  ]
+}

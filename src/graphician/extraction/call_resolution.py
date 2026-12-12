@@ -417,9 +417,7 @@ def _infer_type_from_receiver_expression(expression: str) -> str | None:
 def _build_import_tokens(graph: Graph) -> dict[str, set[str]]:
     """Map caller file URI → set of import-path tokens (lowercased)."""
     tokens: dict[str, set[str]] = {}
-    for _, src, dst, edge in graph.edges():
-        if edge.kind != EdgeKind.IMPORTS:
-            continue
+    for _, src, dst, _edge in graph.edges_of_kind(EdgeKind.IMPORTS):
         src_node = graph.node(src)
         dst_node = graph.node(dst)
         if src_node is None or dst_node is None:
@@ -444,9 +442,7 @@ def _build_imported_symbol_modules(
 ) -> dict[tuple[str, str], list[tuple[str, str]]]:
     """Map file/scoped import names to ``(module, original name)`` bindings."""
     imported: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for _, source, _target, edge in graph.edges():
-        if edge.kind != EdgeKind.IMPORTS:
-            continue
+    for _, source, _target, edge in graph.edges_of_kind(EdgeKind.IMPORTS):
         source_node = graph.node(source)
         if source_node is None or source_node.source_uri is None:
             continue
@@ -625,9 +621,7 @@ def _import_candidates(
 
 def _receiver_parents(graph: Graph) -> dict[str, set[str]]:
     parents: dict[str, set[str]] = {}
-    for _, source, target, edge in graph.edges():
-        if edge.kind not in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}:
-            continue
+    for _, source, target, _edge in graph.edges_of_kind(EdgeKind.INHERITS, EdgeKind.IMPLEMENTS):
         child, parent = graph.node(source), graph.node(target)
         if child is not None and parent is not None:
             parents.setdefault(child.name, set()).add(parent.name)
@@ -860,18 +854,15 @@ def _resolve_call_placeholders_python(graph: Graph) -> int:
     # fan-in per target in the same pass (tier 7 uses the aggregate).
     existing_calls: set[tuple[int, int]] = set()
     calls_fanin: dict[int, int] = {}
-    for _, src, dst, edge in graph.edges():
-        if edge.kind == EdgeKind.CALLS:
-            if edge.confidence != Confidence.AMBIGUOUS:
-                existing_calls.add((src.value, dst.value))
-            calls_fanin[dst.value] = calls_fanin.get(dst.value, 0) + 1
+    for _, src, dst, edge in graph.edges_of_kind(EdgeKind.CALLS):
+        if edge.confidence != Confidence.AMBIGUOUS:
+            existing_calls.add((src.value, dst.value))
+        calls_fanin[dst.value] = calls_fanin.get(dst.value, 0) + 1
 
     additions: list[tuple[int, int, str, bool]] = []  # (src, dst, tag, structural)
     stale_edges: list[EdgeId] = []  # edge IDs to remove
 
-    for edge_id, src_id, dst_id, edge in graph.edges():
-        if edge.kind != EdgeKind.CALLS:
-            continue
+    for edge_id, src_id, dst_id, edge in graph.edges_of_kind(EdgeKind.CALLS):
         dst_node = graph.node(dst_id)
         if dst_node is None:
             continue

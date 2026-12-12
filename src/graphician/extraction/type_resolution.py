@@ -37,7 +37,7 @@ def resolve_type_placeholders(graph: Graph) -> int:
         try:
             rewires, orphaned = plan_type_resolution(
                 [
-                    (nid.value, "stub" if node.properties.get("_stub") else node.kind.value, node.name, node.qualified_name)
+                    (nid.value, "stub" if node.properties.get("_stub") or node.properties.get("declaration_variant") else node.kind.value, node.name, node.qualified_name)
                     for nid, node in graph.nodes()
                 ],
                 [
@@ -112,6 +112,7 @@ def _build_real_type_by_name(graph: Graph) -> dict[str, list[NodeId]]:
             node.kind in (NodeKind.CLASS, NodeKind.TRAIT)
             and not node.qualified_name.startswith("type::")
             and not node.properties.get("_stub")
+            and not node.properties.get("declaration_variant")
         ):
             by_name.setdefault(node.name, []).append(nid)
     return by_name

@@ -158,38 +158,36 @@ fn walk_scope(
                     properties: vec![],
                 });
 
-                // Base classes
-                if let Some(base_clause) = child.child_by_field_name("base_clause") {
-                    for c in children(&base_clause) {
-                        if c.kind() == "qualified_identifier" {
-                            let parts: Vec<String> = c
-                                .children(&mut c.walk())
-                                .filter(|n| n.kind() == "identifier")
-                                .map(|n| text(&n, source))
-                                .collect();
-                            if !parts.is_empty() {
-                                let base = parts.join("::");
-                                let base_qn = format!("type::{}", base);
-                                result.nodes.push(ExtractedNode {
-                                    kind: "class".to_string(),
-                                    qualified_name: base_qn.clone(),
-                                    name: base,
-                                    source_uri: None,
-                                    line_start: 0,
-                                    line_end: 0,
-                                    source_text: None,
-                                    properties: vec![("dialect".to_string(), "cpp".to_string())],
-                                });
-                                result.edges.push(ExtractedEdge {
-                                    src_qn: qn.clone(),
-                                    dst_qn: base_qn,
-                                    kind: "inherits".to_string(),
-                                    conf_class: "extracted".to_string(),
-                                    confidence: 1.0,
-                                    properties: vec![],
-                                });
-                            }
+                // The grammar exposes an unnamed base_class_clause whose
+                // named children are types interspersed with access specifiers.
+                for clause in children(&child) {
+                    if clause.kind() != "base_class_clause" {
+                        continue;
+                    }
+                    for base in children(&clause) {
+                        if !matches!(base.kind(), "type_identifier" | "qualified_identifier" | "template_type") {
+                            continue;
                         }
+                        let base_name = text(&base, source);
+                        let base_qn = format!("type::{}", base_name);
+                        result.nodes.push(ExtractedNode {
+                            kind: "class".to_string(),
+                            qualified_name: base_qn.clone(),
+                            name: base_name,
+                            source_uri: None,
+                            line_start: 0,
+                            line_end: 0,
+                            source_text: None,
+                            properties: vec![("dialect".to_string(), "cpp".to_string())],
+                        });
+                        result.edges.push(ExtractedEdge {
+                            src_qn: qn.clone(),
+                            dst_qn: base_qn,
+                            kind: "inherits".to_string(),
+                            conf_class: "extracted".to_string(),
+                            confidence: 1.0,
+                            properties: vec![],
+                        });
                     }
                 }
 

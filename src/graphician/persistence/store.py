@@ -842,6 +842,22 @@ class GraphStore:
     # ── Load graph ───────────────────────────────────────────────────
 
     @gc_paused()
+    def load_search_graph(self) -> Graph:
+        """Load every node, in canonical order, for edge-independent search.
+
+        Source bodies, properties and node IDs match ``load_graph``. This view
+        deliberately has no edges and must not be used for graph traversal.
+        """
+        return self._load_nodes()[0]
+
+    def _load_nodes(self) -> tuple[Graph, dict[int, NodeId]]:
+        graph = Graph()
+        database_to_id: dict[int, NodeId] = {}
+        for row in self._conn.execute("SELECT * FROM nodes ORDER BY id"):
+            database_to_id[int(row["id"])] = graph.add_node(self._row_to_node(row))
+        return graph, database_to_id
+
+    @gc_paused()
     def load_graph(self) -> Graph:
         """Load a graph from the database."""
         if self._native_sqlite_available(load_graph_sqlite):
@@ -850,15 +866,7 @@ class GraphStore:
             except Exception:
                 logger.warning("Native graph load failed; using Python fallback", exc_info=True)
 
-        graph = Graph()
-
-        # Load nodes and map database IDs to in-memory IDs.
-        database_to_id: dict[int, NodeId] = {}
-        rows = self._conn.execute("SELECT * FROM nodes ORDER BY id").fetchall()
-        for row in rows:
-            node = self._row_to_node(row)
-            nid = graph.add_node(node)
-            database_to_id[int(row["id"])] = nid
+        graph, database_to_id = self._load_nodes()
 
         # Load edges using qname mapping
         edge_rows = self._conn.execute("SELECT * FROM edges ORDER BY id").fetchall()

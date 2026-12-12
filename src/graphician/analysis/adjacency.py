@@ -12,13 +12,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from ..core.edge import Confidence, Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
 
 if TYPE_CHECKING:
+    import numpy as np
     from scipy.sparse import csr_array
 
 
@@ -90,6 +89,7 @@ def build_adjacency_matrix(
         Tuple of (row_ptr, col_idx, edge_weight, node_list, node_to_idx)
         in CSR format.
     """
+    import numpy as np
     if config is None:
         config = AdjacencyConfig()
 
@@ -165,6 +165,7 @@ def build_weighted_adjacency_matrix(
     The degree array includes self-loop contribution (2 * self_loop_weight).
     This is the format expected by numba-accelerated Louvain/Leiden.
     """
+    import numpy as np
     row_ptr, col_idx, edge_weight, nodes, node_to_idx = build_adjacency_matrix(graph, config)
 
     # Compute degree (sum of outgoing weights + 2 * self-loops)
@@ -229,6 +230,7 @@ def compute_out_degree_matrix(
     Returns a 1D array of degree values (one per node), ready for
     vectorized PageRank normalization.
     """
+    import numpy as np
     row_ptr, _col_idx, edge_weight, nodes, _node_to_idx = build_adjacency_matrix(graph, config)
     n = len(nodes)
 
@@ -260,6 +262,7 @@ def build_transitions_matrix(
     Returns:
         Tuple of (row_ptr, col_idx, transition_prob, out_degree)
     """
+    import numpy as np
     row_ptr, col_idx, edge_weight, nodes, _node_to_idx = build_adjacency_matrix(graph, config)
     n = len(nodes)
 

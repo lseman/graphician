@@ -15,8 +15,6 @@ import math
 from collections import defaultdict
 from typing import Any
 
-import numpy as np
-
 from ...core.graph import Graph
 from ...core.id import NodeId
 from .core import (
@@ -27,7 +25,6 @@ from .core import (
     enforce_connected,
     relabel,
 )
-from .numba_accel import _random_walk_init_csr, build_csr_from_working, has_numba
 from .utils import _find_cross_community_edges, _modularity, _node_summary, _to_networkx
 
 # ── LCG RNG ─────────────────────────────────────────────────────────
@@ -241,6 +238,9 @@ def _random_walk_init(working: WorkingGraph) -> list[int]:
     most-visited neighbor.
     Uses numba-accelerated CSR loops when available.
     """
+    import numpy as np
+
+    from .numba_accel import _random_walk_init_csr, build_csr_from_working, has_numba
     n = working.len()
     walk_steps = max(n, 10) * 5
     walk_count = max(n, 10)

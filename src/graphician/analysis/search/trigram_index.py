@@ -16,6 +16,7 @@ import math
 from heapq import nsmallest
 from typing import Any
 
+from ...core.gc_pause import gc_paused
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node
@@ -95,6 +96,7 @@ def _build_search_text(node: Node, nid: str) -> str:
     return "\x00".join(fields)
 
 
+@gc_paused()
 def _get_trigram_index(graph: Graph, *, scoring_only: bool = False) -> dict[str, Any]:
     """Lazily build and cache a trigram -> node-id postings map on the graph.
 
@@ -133,10 +135,14 @@ def _get_trigram_index(graph: Graph, *, scoring_only: bool = False) -> dict[str,
                 len(node.name),
             )
             text = "\x00".join(row)
+            node_texts.append(text)
         else:
             text = _build_search_text(node, str(_nid.value))
             node_texts.append(text)
-        for g in _trigrams(text):
+        # Scoring queries usually touch only a few dozen trigrams. Building
+        # every posting upfront costs seconds and millions of Python objects
+        # on medium repositories. Populate those postings on demand instead.
+        for g in () if scoring_only else _trigrams(text):
             bucket = postings.get(g)
             if bucket is None:
                 bucket = []
@@ -178,6 +184,18 @@ def _trigram_candidates(
     needles = [s.lower() for s in needles if s]
     if not needles:
         return None
+
+    if scoring_only:
+        requested = set().union(*(_trigrams(s) for s in needles))
+        if any(len(g) < 3 for g in requested):
+            return None
+        missing = requested - postings.keys()
+        if missing:
+            texts = idx["node_texts"]
+            # Substring membership runs in C and gives precisely the same
+            # postings as enumerating every trigram in each source record.
+            for gram in missing:
+                postings[gram] = [i for i, text in enumerate(texts) if gram in text]
 
     thresh = int(n * guard_frac)
 

@@ -1,0 +1,438 @@
+{
+  "databases": {
+    "stdlib_python": "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db"
+  },
+  "baseline_package": "/tmp/graphician-gap-baseline",
+  "candidate_package": "/home/seman/logician/ecosystem/graphician/src",
+  "runs": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 585.8609170245472,
+      "peak_rss_kib": 179008,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "before",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 248.8121950009372,
+      "peak_rss_kib": 90936,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "after",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 572.8771160065662,
+      "peak_rss_kib": 179024,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "before",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 234.3552990059834,
+      "peak_rss_kib": 90296,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "after",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 594.9951599759515,
+      "peak_rss_kib": 179688,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "before",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 259.7024610149674,
+      "peak_rss_kib": 91336,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "after",
+      "repetition": 0
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 247.05399299273267,
+      "peak_rss_kib": 90160,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "after",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 589.1346439893823,
+      "peak_rss_kib": 179128,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "before",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 234.08731201197952,
+      "peak_rss_kib": 89788,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "after",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 574.252197984606,
+      "peak_rss_kib": 179272,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "before",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 259.34130800305866,
+      "peak_rss_kib": 91004,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "after",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 599.0839759761002,
+      "peak_rss_kib": 179440,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "before",
+      "repetition": 1
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 580.7954409974627,
+      "peak_rss_kib": 179924,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "before",
+      "repetition": 2
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "create_task",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 248.89521099976264,
+      "peak_rss_kib": 90324,
+      "returncode": 0,
+      "stdout_sha256": "9813dbbd1529d800bc7bb16fdf1da84894c7ccfdfa143a906b2e1e563c41db27",
+      "case": "stdlib_python",
+      "query": "create_task",
+      "variant": "after",
+      "repetition": 2
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 708.2900030072778,
+      "peak_rss_kib": 178180,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "before",
+      "repetition": 2
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "urlopen",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 306.7478569864761,
+      "peak_rss_kib": 89664,
+      "returncode": 0,
+      "stdout_sha256": "c252735f96126a33876388824004adb063e3dd728966597b1bbc3a4954817139",
+      "case": "stdlib_python",
+      "query": "urlopen",
+      "variant": "after",
+      "repetition": 2
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 711.5538999787532,
+      "peak_rss_kib": 178708,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "before",
+      "repetition": 2
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "search",
+        "message_from_string",
+        "--limit",
+        "10"
+      ],
+      "status": "ok",
+      "wall_ms": 287.5624269945547,
+      "peak_rss_kib": 91368,
+      "returncode": 0,
+      "stdout_sha256": "a1221cd997c8273091c6b5e277e28378e3b0be4e9f0b2bddf50a2adc655f45bc",
+      "case": "stdlib_python",
+      "query": "message_from_string",
+      "variant": "after",
+      "repetition": 2
+    }
+  ],
+  "summary": {
+    "stdlib_python": {
+      "before": {
+        "wall_ms": {
+          "median": 589.1346439893823,
+          "min": 572.8771160065662,
+          "max": 711.5538999787532,
+          "p95": 711.5538999787532
+        },
+        "peak_rss_mib": {
+          "median": 174.9296875,
+          "min": 174.00390625,
+          "max": 175.70703125,
+          "p95": 175.70703125
+        }
+      },
+      "after": {
+        "wall_ms": {
+          "median": 248.89521099976264,
+          "min": 234.08731201197952,
+          "max": 306.7478569864761,
+          "p95": 306.7478569864761
+        },
+        "peak_rss_mib": {
+          "median": 88.20703125,
+          "min": 87.5625,
+          "max": 89.2265625,
+          "p95": 89.2265625
+        }
+      }
+    }
+  },
+  "all_responses_equal": true
+}

@@ -273,17 +273,11 @@ def _handle_bases(
     for child in _children(node):
         if child.type == "base_class_clause":
             for base in _children(child):
-                if base.type == "base_specifier":
-                    type_node = base.child_by_field_name("type")
-                    if type_node:
-                        base_name = _text(type_node)
-                        base_qn = f"type::{base_name}"
-                        base_id = _add_node(graph, NodeKind.CLASS, base_qn, Path(""), 0, 0)
-                        graph.add_edge(class_id, base_id, Edge.extracted(EdgeKind.INHERITS))
-                    # Handle access specifier (public/protected/private)
-                    for c in _children(base):
-                        if c.type in ("public", "protected", "private"):
-                            pass  # Access specifier — just note it
+                if base.type in {"type_identifier", "qualified_identifier", "template_type"}:
+                    base_name = _text(base)
+                    base_qn = f"type::{base_name}"
+                    base_id = _add_node(graph, NodeKind.CLASS, base_qn, None, 0, 0)
+                    graph.add_edge(class_id, base_id, Edge.extracted(EdgeKind.INHERITS))
 
 
 def _walk_class_body(

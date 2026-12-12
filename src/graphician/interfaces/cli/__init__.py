@@ -66,6 +66,12 @@ _LANG_FLAGS: tuple[tuple[str, Language], ...] = (
     ("java", Language.JAVA),
     ("cpp", Language.CPP),
     ("go", Language.GO),
+    ("ruby", Language.RUBY),
+    ("php", Language.PHP),
+    ("csharp", Language.CSHARP),
+    ("kotlin", Language.KOTLIN),
+    ("swift", Language.SWIFT),
+    ("lua", Language.LUA),
 )
 
 
@@ -783,7 +789,7 @@ def cmd_rust_analyzer_enrich(args: argparse.Namespace) -> None:
 def cmd_search(args: argparse.Namespace) -> None:
     """Run hybrid search."""
     store = _load_store(args)
-    graph = store.load_graph()
+    graph = store.load_search_graph()
 
     result = hybrid_search(
         graph,

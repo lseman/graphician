@@ -7,14 +7,15 @@ subgraph motif matching, and other high-level structural queries.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
-
-import networkx as nx
+from typing import TYPE_CHECKING, Any
 
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import NodeKind
 from .graph_algorithms import _to_nx
+
+if TYPE_CHECKING:
+    import networkx as nx
 
 
 @dataclass
@@ -39,6 +40,7 @@ def find_cycles(
 
     SCCs with more than one node indicate cycles.
     """
+    import networkx as nx
     nx_graph = _to_nx(graph)
     sccs = list(nx.strongly_connected_components(nx_graph))
 
@@ -86,6 +88,7 @@ def find_articulation_points(
     graph: Graph,
 ) -> dict[str, Any]:
     """Find articulation points (cut vertices in undirected view)."""
+    import networkx as nx
     nx_graph = _to_nx(graph)
     ug = nx_graph.to_undirected()
     points = nx.articulation_points(ug)

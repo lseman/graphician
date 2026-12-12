@@ -57,3 +57,13 @@ def test_large_candidate_pool_top_k_matches_complete_ranking(fuzzy):
     bounded = search._score_tiered(graph, "search", limit=40, fuzzy_on_candidates=fuzzy,
                                    prefer_definitions=True)
     assert bounded == full[:40]
+
+
+def test_lazy_postings_invalidate_after_graph_mutation():
+    graph = fixture_graph()
+    assert not search._score_tiered(graph, "UniqueSentinel", fuzzy_on_candidates=False)
+    node = Node.new(NodeKind.FUNCTION, "file::new.py::UniqueSentinel").with_source("new.py", 1, 2)
+    nid = graph.add_node(node)
+    assert search._score_tiered(graph, "UniqueSentinel", fuzzy_on_candidates=False)[0][1] == nid
+    graph.rename_node(nid, "file::new.py::RenamedSentinel", "RenamedSentinel")
+    assert not search._score_tiered(graph, "UniqueSentinel", fuzzy_on_candidates=False)

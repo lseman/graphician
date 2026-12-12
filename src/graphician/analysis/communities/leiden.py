@@ -15,8 +15,6 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-import numpy as np
-
 from ...core.graph import Graph
 from ...core.id import NodeId
 from .core import (
@@ -27,7 +25,6 @@ from .core import (
     enforce_connected,
     relabel,
 )
-from .numba_accel import _local_move_csr, build_csr_from_working, has_numba
 from .utils import _find_cross_community_edges, _modularity, _node_summary, _to_networkx
 
 
@@ -126,6 +123,9 @@ def _local_move(working: WorkingGraph, options: CommunityOptions) -> list[int]:
 
     Mirrors Rust ``local_move`` (leiden.rs:57-120).
     """
+    import numpy as np
+
+    from .numba_accel import _local_move_csr, build_csr_from_working, has_numba
     if has_numba():
         row_ptr, col_idx, edge_weight = build_csr_from_working(working)
         degree = np.array(working.degree, dtype=np.float64)

@@ -245,6 +245,8 @@ def _dedicated_extractors() -> dict[Language, Any]:
     from .languages.parsers.javascript import extract_file as extract_javascript
     from .languages.parsers.python import extract_file as extract_python
     from .languages.parsers.rust import extract_file as extract_rust
+    from .languages.parsers.structural import GRAMMARS
+    from .languages.parsers.structural import extract_file as extract_structural
     from .languages.parsers.typescript import extract_file as extract_typescript
 
     python_extractors = {
@@ -256,6 +258,8 @@ def _dedicated_extractors() -> dict[Language, Any]:
         Language.RUST: extract_rust,
         Language.GO: extract_go,
     }
+
+    python_extractors.update({Language(name): extract_structural for name in GRAMMARS})
 
     if not HAS_RUST or os.environ.get("GRAPHICIAN_NATIVE_EXTRACTORS", "1") == "0":
         return python_extractors
@@ -299,7 +303,7 @@ def _dedicated_extractors() -> dict[Language, Any]:
     return {
         language: (
             python_extractors[language]
-            if language is Language.PYTHON
+            if language not in native_extractors
             else with_fallback(language)
         )
         for language in python_extractors
@@ -352,7 +356,9 @@ class ExtractionPipeline:
 
         Respects .gitignore and .graphicianignore. Skips generated directories.
         """
-        exclude = (exclude or set()) | DEFAULT_EXCLUDES
+        explicit_exclude = exclude or set()
+        explicit_literals, _ = _split_exclude_patterns(explicit_exclude)
+        exclude = explicit_exclude | DEFAULT_EXCLUDES
         root = root.resolve()
         files: list[Path] = []
         ignore_patterns: list[str] = []
@@ -380,7 +386,11 @@ class ExtractionPipeline:
             dirnames[:] = [
                 name
                 for name in dirnames
-                if os.path.normcase(name) not in exclude_literals
+                if (os.path.normcase(name) not in exclude_literals
+                    or (name in {"venv", "env"} and os.path.normcase(name) not in explicit_literals
+                        and os.path.isfile(os.path.join(directory, name, "__init__.py"))
+                        and not os.path.isfile(os.path.join(directory, name, "pyvenv.cfg"))
+                        and not os.path.isdir(os.path.join(directory, name, "conda-meta"))))
                 and not any(glob.match(os.path.normcase(name)) for glob in exclude_globs)
                 and not (can_prune_ignored and _is_ignored(prefix + name, rules, is_dir=True))
             ]

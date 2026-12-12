@@ -194,6 +194,8 @@ def _build_by_name(graph: Graph) -> dict[str, list[NodeId]]:
             node.kind in (NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS, NodeKind.TYPE)
             and not node.qualified_name.startswith(("call::", "stub::", "type::"))
             and not node.properties.get("_stub")
+            and not node.properties.get("overload_signature")
+            and not node.properties.get("declaration_variant")
             and node.properties.get("role") != "macro"
         ):
             by_name.setdefault(node.name, []).append(nid)
@@ -744,7 +746,8 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
     node_records = [
         (
             node_id.value,
-            ("macro" if node.properties.get("role") == "macro" else
+            ("declaration" if node.properties.get("overload_signature") or node.properties.get("declaration_variant") else
+             "macro" if node.properties.get("role") == "macro" else
              "stub" if node.properties.get("_stub") else node.kind.value),
             node.name,
             node.qualified_name,

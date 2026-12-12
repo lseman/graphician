@@ -14,11 +14,17 @@ import sys
 from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
 
-# Prefer the installed copy from virtualenv site-packages (maturin develop)
-_lib_path = None
+# Prefer the extension shipped beside this package. A legacy standalone
+# graphician_native installation may coexist with a newer wheel/editable build.
+_module_dir = Path(__file__).parent
+_lib_path = next(
+    (_module_dir / f"graphician_native{suffix}" for suffix in EXTENSION_SUFFIXES
+     if (_module_dir / f"graphician_native{suffix}").exists()),
+    None,
+)
 
 # Check sys.path for installed site-packages (handles virtualenv)
-for p in sys.path:
+for p in sys.path if _lib_path is None else ():
     candidate = Path(p) / "graphician_native" / "graphician_native.abi3.so"
     if candidate.exists():
         _lib_path = candidate
@@ -35,18 +41,6 @@ if _lib_path is None:
                 break
     except (ImportError, ValueError):
         pass
-
-# Fallback to local .so in this package directory
-if _lib_path is None:
-    _module_dir = Path(__file__).parent
-    _lib_path = next(
-        (
-            _module_dir / f"graphician_native{suffix}"
-            for suffix in EXTENSION_SUFFIXES
-            if (_module_dir / f"graphician_native{suffix}").exists()
-        ),
-        None,
-    )
 
 if _lib_path is not None:
     import importlib.util

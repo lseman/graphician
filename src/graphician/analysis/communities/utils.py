@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-import networkx as nx
+from typing import TYPE_CHECKING, Any
 
 from ...core.graph import Graph
 from ...core.id import NodeId
+
+if TYPE_CHECKING:
+    import networkx as nx
 
 
 def _node_summary(graph: Graph, node_id: int) -> dict[str, Any]:
@@ -37,6 +38,7 @@ def _find_community(node_id: int, communities: dict[int, set[int]]) -> int:
 
 def _to_networkx(graph: Graph) -> nx.DiGraph:
     """Convert the code graph to NetworkX DiGraph."""
+    import networkx as nx
     nx_graph = nx.DiGraph()
 
     for nid, node in graph.nodes():
@@ -57,6 +59,7 @@ def _to_networkx(graph: Graph) -> nx.DiGraph:
 
 def _modularity(graph: nx.DiGraph, communities: dict[int, set[int]]) -> float:
     """Compute modularity of community assignment."""
+    import networkx as nx
     ug = graph.to_undirected()
     try:
         return nx.algorithms.community.modularity(ug, communities.values())

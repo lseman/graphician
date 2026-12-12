@@ -21,8 +21,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
 from ..core.edge import Confidence, EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
@@ -96,6 +94,8 @@ def _weighted_pagerank(
     iterations: int,
     personalization: dict[NodeId, float],
 ) -> dict[NodeId, float]:
+    import numpy as np
+
     from .native import native_graph
 
     snapshot = native_graph(graph)

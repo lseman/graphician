@@ -18,6 +18,24 @@ def write(root, name, text="def run():\n    pass\n"):
     return path
 
 
+@pytest.mark.parametrize("name", ["venv", "env"])
+def test_importable_environment_named_package_is_source(tmp_path, name):
+    package = write(tmp_path, f"{name}/__init__.py", "class Builder: pass\n")
+    pipeline = ExtractionPipeline(LanguageRegistry(), workers=1)
+    assert package in pipeline.discover_files(tmp_path)
+    assert pipeline.build(tmp_path).find_by_qname(f"file::{name}/__init__.py::Builder") is not None
+    assert package not in pipeline.discover_files(tmp_path, exclude={name})
+    write(tmp_path, ".gitignore", name + "/\n")
+    assert package not in pipeline.discover_files(tmp_path)
+
+
+@pytest.mark.parametrize("marker", ["pyvenv.cfg", "conda-meta/history"])
+def test_actual_environment_is_pruned_even_if_it_contains_init(tmp_path, marker):
+    package = write(tmp_path, "venv/__init__.py")
+    write(tmp_path, "venv/" + marker, "")
+    assert package not in ExtractionPipeline(LanguageRegistry()).discover_files(tmp_path)
+
+
 def test_root_binary_ignore_does_not_hide_nested_go_sources(tmp_path):
     write(tmp_path, ".gitignore", "/codebase-memory-mcp\n/pkg/go/codebase-memory-mcp\n")
     wanted = write(tmp_path, "pkg/go/cmd/codebase-memory-mcp/main.go", "package main\nfunc main() {}\n")

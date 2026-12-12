@@ -16,12 +16,18 @@ dependencies = [
     "tree-sitter-cpp>=0.23",
     "tree-sitter-java>=0.23",
     "tree-sitter-go>=0.23",
+    "tree-sitter-ruby>=0.23",
+    "tree-sitter-php>=0.25",
+    "tree-sitter-c-sharp>=0.23",
+    "tree-sitter-kotlin>=1.1",
+    "tree-sitter-swift>=0.7",
+    "tree-sitter-lua>=0.5",
     "networkx>=3.3",
     "numpy>=1.26",
 ]
 
 [project.scripts]
-graphician = "graphician.interfaces.cli:main"
+graphician = "graphician.interfaces.entrypoint:main"
 graphician-postinstall = "graphician.interfaces.cli.postinstall:main"
 
 [project.urls]

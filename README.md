@@ -130,6 +130,20 @@ and JavaScript `.js`/`.jsx`/`.mjs`/`.cjs`. Companion `.pyi` and TypeScript
 declaration files remain queryable; import resolution prefers their matching
 implementation when both exist.
 
+Ruby (`.rb`, `.rake`), PHP (`.php`), C# (`.cs`), Kotlin (`.kt`, `.kts`),
+Swift (`.swift`) and Lua (`.lua`) also have structural tree-sitter extraction:
+definitions, lexical call ownership, static imports and base types where the
+language has them. Select these with `--ruby`, `--php`, `--csharp`, `--kotlin`,
+`--swift` or `--lua`; default builds include all languages. These adapters do not
+provide compiler type inference or complete dynamic dispatch resolution.
+
+Python overload signatures, conditional definitions and property accessors retain
+separate source records. Additional declarations use `@LINE` qualified-name
+suffixes and reference their canonical API through `canonical_qname`; call
+resolution continues to use the canonical callable. Importable source packages
+named `env` or `venv` are included when they contain `__init__.py` and no virtual
+environment markers. Explicit exclusions and repository ignore rules still apply.
+
 Root ignore rules preserve their leading-slash scope: `/app` does not hide
 `src/app/`. Trailing-slash rules match directories, and single-star globs stay
 within path components. `.graphicianignore` rules override `.gitignore` rules.

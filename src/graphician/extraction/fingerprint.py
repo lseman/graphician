@@ -15,6 +15,8 @@ _DEPENDENCIES = (
     "graphician", "tree-sitter", "tree-sitter-language-pack", "tree-sitter-python",
     "tree-sitter-typescript", "tree-sitter-javascript", "tree-sitter-rust",
     "tree-sitter-java", "tree-sitter-cpp", "tree-sitter-go",
+    "tree-sitter-ruby", "tree-sitter-php", "tree-sitter-c-sharp",
+    "tree-sitter-kotlin", "tree-sitter-swift", "tree-sitter-lua",
 )
 
 

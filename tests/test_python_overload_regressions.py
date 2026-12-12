@@ -86,3 +86,63 @@ def test_declaration_in_another_file_does_not_replace_source():
                    .with_property("is_declaration", False))
     assert graph.node(nid).source_uri == "api.pyi"
     assert graph.node(nid).line_start == 2
+
+
+@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("implementation", [False, True])
+def test_every_overload_is_preserved_without_ambiguous_call_targets(tmp_path, engine, implementation):
+    from graphician._extract import HAS_RUST
+    from graphician.extraction import call_resolution
+
+    if engine == "native" and not HAS_RUST:
+        pytest.skip("native extension unavailable")
+    source = ("from typing import overload\n@overload\ndef process(x: int) -> int: ...\n"
+              "@overload\ndef process(x: str) -> str: ...\n")
+    if implementation:
+        source += "def process(x): return x\n"
+    source += "def run(): return process(1)\n"
+    path = tmp_path / "api.py"
+    path.write_text(source)
+    graph = Graph()
+    extract_file(path, graph, file_qn="file::api.py")
+    definitions = [n for _, n in graph.nodes()
+                   if n.name == "process" and n.qualified_name.startswith("file::")]
+    assert len(definitions) == 2 + int(implementation)
+    assert {n.line_start for n in definitions} == ({3, 5, 6} if implementation else {3, 5})
+    canonical = graph.find_by_qname("file::api.py::process")
+    assert graph.node(canonical).line_start == (6 if implementation else 3)
+    getattr(call_resolution, "_resolve_call_placeholders_" + engine)(graph)
+    caller = graph.find_by_qname("file::api.py::run")
+    targets = {dst for dst, edge in graph.out_neighbors(caller) if edge.kind.value == "calls"}
+    assert targets == {canonical}
+    with GraphStore(tmp_path / "overloads.db") as store:
+        store.save_graph(graph)
+        restored = store.load_graph()
+        assert {n.qualified_name for _, n in restored.nodes() if n.name == "process"} == {
+            n.qualified_name for n in definitions
+        }
+
+
+def test_conditional_definitions_and_property_accessors_keep_distinct_locations(tmp_path):
+    path = tmp_path / "alternatives.py"
+    path.write_text('''if enabled:
+    def handler(): return first()
+else:
+    def handler(): return second()
+class Item:
+    @property
+    def value(self): return self._value
+    @value.setter
+    def value(self, new): self._value = new
+''')
+    graph = Graph()
+    extract_file(path, graph, file_qn="file::alternatives.py")
+    definitions = [n for _, n in graph.nodes() if n.qualified_name.startswith("file::")]
+    assert {n.line_start for n in definitions if n.name == "handler"} == {2, 4}
+    assert {n.line_start for n in definitions if n.name == "value"} == {7, 9}
+    assert graph.node(graph.find_by_qname("file::alternatives.py::handler")).line_start == 2
+    assert graph.node(graph.find_by_qname("file::alternatives.py::Item::value")).line_start == 7
+    calls = {(graph.node(src).qualified_name, graph.node(dst).name)
+             for _, src, dst, edge in graph.edges() if edge.kind.value == "calls"}
+    assert ("file::alternatives.py::handler", "first") in calls
+    assert ("file::alternatives.py::handler@4", "second") in calls

@@ -1,0 +1,893 @@
+{
+  "extraction_fingerprint": "db55f71ad8d081099cce691c26df556dedd905e291f2b350213ec94a34fd074b",
+  "runs": [
+    {
+      "tool": "graphician",
+      "case": "stdlib_python",
+      "status": "ok",
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/output/graphician.db",
+        "build",
+        "/tmp/graphician-independent-stdlib-complete/trial-0/stdlib_python/graphician/source"
+      ],
+      "build_wall_seconds": 6.238467432005564,
+      "raw_nodes": 21109,
+      "raw_edges": 60120,
+      "source_sha256": "a58d3eb3f16616d2b89ca897f145c0230506f2c939e5a6e5401cb7c8f34a0275",
+      "symbol_covered": 16973,
+      "symbol_total": 16973,
+      "symbol_recall": 1.0,
+      "logical_symbols_covered": 16841,
+      "logical_symbols_total": 16841,
+      "files_covered": 602,
+      "files_total": 602,
+      "breakdown": {
+        "language": {
+          "python": {
+            "covered": 16973,
+            "total": 16973
+          }
+        },
+        "group": {
+          "real": {
+            "covered": 16973,
+            "total": 16973
+          }
+        }
+      },
+      "calls": null,
+      "inheritance_covered": 0,
+      "inheritance_total": 0,
+      "call_checks": [],
+      "labeled_direct_call_checks": {
+        "positive_total": 0,
+        "recovered_positive": 0,
+        "negative_total": 0,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_symbols": [],
+      "missing_logical_symbols": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": null,
+      "unmatched_node_examples": [
+        {
+          "id": "7",
+          "path": ".",
+          "name": "repr",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::repr"
+        },
+        {
+          "id": "13",
+          "path": ".",
+          "name": "main",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::main"
+        },
+        {
+          "id": "19",
+          "path": ".",
+          "name": "sys",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sys"
+        },
+        {
+          "id": "20",
+          "path": ".",
+          "name": "sysconfig",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sysconfig"
+        },
+        {
+          "id": "22",
+          "path": ".",
+          "name": "read",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::read"
+        },
+        {
+          "id": "23",
+          "path": ".",
+          "name": "open",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::open"
+        },
+        {
+          "id": "24",
+          "path": ".",
+          "name": "getpid",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::getpid"
+        },
+        {
+          "id": "25",
+          "path": ".",
+          "name": "os",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::os"
+        },
+        {
+          "id": "26",
+          "path": ".",
+          "name": "contextlib",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::contextlib"
+        },
+        {
+          "id": "28",
+          "path": ".",
+          "name": "format",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::format"
+        },
+        {
+          "id": "30",
+          "path": ".",
+          "name": "split",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::split"
+        },
+        {
+          "id": "32",
+          "path": ".",
+          "name": "strip",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::strip"
+        },
+        {
+          "id": "33",
+          "path": ".",
+          "name": "decode",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::decode"
+        },
+        {
+          "id": "34",
+          "path": ".",
+          "name": "subprocess",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::subprocess"
+        },
+        {
+          "id": "37",
+          "path": ".",
+          "name": "ValueError",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::ValueError"
+        },
+        {
+          "id": "40",
+          "path": ".",
+          "name": "abc",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::abc"
+        },
+        {
+          "id": "54",
+          "path": ".",
+          "name": "with_traceback",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::with_traceback"
+        },
+        {
+          "id": "55",
+          "path": ".",
+          "name": "typ",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::typ"
+        },
+        {
+          "id": "57",
+          "path": ".",
+          "name": "throw",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::throw"
+        },
+        {
+          "id": "71",
+          "path": ".",
+          "name": "athrow",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::athrow"
+        },
+        {
+          "id": "85",
+          "path": ".",
+          "name": "send",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::send"
+        },
+        {
+          "id": "102",
+          "path": ".",
+          "name": "GenericAlias",
+          "line": 1,
+          "kind": "class",
+          "qualified_name": "type::GenericAlias"
+        },
+        {
+          "id": "104",
+          "path": ".",
+          "name": "__new__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__new__"
+        },
+        {
+          "id": "105",
+          "path": ".",
+          "name": "isinstance",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::isinstance"
+        },
+        {
+          "id": "106",
+          "path": ".",
+          "name": "len",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::len"
+        },
+        {
+          "id": "108",
+          "path": ".",
+          "name": "__repr__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__repr__"
+        },
+        {
+          "id": "110",
+          "path": ".",
+          "name": "list",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::list"
+        },
+        {
+          "id": "112",
+          "path": ".",
+          "name": "tuple",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::tuple"
+        },
+        {
+          "id": "113",
+          "path": ".",
+          "name": "__getitem__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__getitem__"
+        },
+        {
+          "id": "115",
+          "path": ".",
+          "name": "type",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::type"
+        }
+      ]
+    },
+    {
+      "tool": "graphician",
+      "case": "stdlib_python",
+      "status": "ok",
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-1/stdlib_python/graphician/output/graphician.db",
+        "build",
+        "/tmp/graphician-independent-stdlib-complete/trial-1/stdlib_python/graphician/source"
+      ],
+      "build_wall_seconds": 6.167825134994928,
+      "raw_nodes": 21109,
+      "raw_edges": 60120,
+      "source_sha256": "a58d3eb3f16616d2b89ca897f145c0230506f2c939e5a6e5401cb7c8f34a0275",
+      "symbol_covered": 16973,
+      "symbol_total": 16973,
+      "symbol_recall": 1.0,
+      "logical_symbols_covered": 16841,
+      "logical_symbols_total": 16841,
+      "files_covered": 602,
+      "files_total": 602,
+      "breakdown": {
+        "language": {
+          "python": {
+            "covered": 16973,
+            "total": 16973
+          }
+        },
+        "group": {
+          "real": {
+            "covered": 16973,
+            "total": 16973
+          }
+        }
+      },
+      "calls": null,
+      "inheritance_covered": 0,
+      "inheritance_total": 0,
+      "call_checks": [],
+      "labeled_direct_call_checks": {
+        "positive_total": 0,
+        "recovered_positive": 0,
+        "negative_total": 0,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_symbols": [],
+      "missing_logical_symbols": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": null,
+      "unmatched_node_examples": [
+        {
+          "id": "7",
+          "path": ".",
+          "name": "repr",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::repr"
+        },
+        {
+          "id": "13",
+          "path": ".",
+          "name": "main",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::main"
+        },
+        {
+          "id": "19",
+          "path": ".",
+          "name": "sys",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sys"
+        },
+        {
+          "id": "20",
+          "path": ".",
+          "name": "sysconfig",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sysconfig"
+        },
+        {
+          "id": "22",
+          "path": ".",
+          "name": "read",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::read"
+        },
+        {
+          "id": "23",
+          "path": ".",
+          "name": "open",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::open"
+        },
+        {
+          "id": "24",
+          "path": ".",
+          "name": "getpid",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::getpid"
+        },
+        {
+          "id": "25",
+          "path": ".",
+          "name": "os",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::os"
+        },
+        {
+          "id": "26",
+          "path": ".",
+          "name": "contextlib",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::contextlib"
+        },
+        {
+          "id": "28",
+          "path": ".",
+          "name": "format",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::format"
+        },
+        {
+          "id": "30",
+          "path": ".",
+          "name": "split",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::split"
+        },
+        {
+          "id": "32",
+          "path": ".",
+          "name": "strip",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::strip"
+        },
+        {
+          "id": "33",
+          "path": ".",
+          "name": "decode",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::decode"
+        },
+        {
+          "id": "34",
+          "path": ".",
+          "name": "subprocess",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::subprocess"
+        },
+        {
+          "id": "37",
+          "path": ".",
+          "name": "ValueError",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::ValueError"
+        },
+        {
+          "id": "40",
+          "path": ".",
+          "name": "abc",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::abc"
+        },
+        {
+          "id": "54",
+          "path": ".",
+          "name": "with_traceback",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::with_traceback"
+        },
+        {
+          "id": "55",
+          "path": ".",
+          "name": "typ",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::typ"
+        },
+        {
+          "id": "57",
+          "path": ".",
+          "name": "throw",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::throw"
+        },
+        {
+          "id": "71",
+          "path": ".",
+          "name": "athrow",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::athrow"
+        },
+        {
+          "id": "85",
+          "path": ".",
+          "name": "send",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::send"
+        },
+        {
+          "id": "102",
+          "path": ".",
+          "name": "GenericAlias",
+          "line": 1,
+          "kind": "class",
+          "qualified_name": "type::GenericAlias"
+        },
+        {
+          "id": "104",
+          "path": ".",
+          "name": "__new__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__new__"
+        },
+        {
+          "id": "105",
+          "path": ".",
+          "name": "isinstance",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::isinstance"
+        },
+        {
+          "id": "106",
+          "path": ".",
+          "name": "len",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::len"
+        },
+        {
+          "id": "108",
+          "path": ".",
+          "name": "__repr__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__repr__"
+        },
+        {
+          "id": "110",
+          "path": ".",
+          "name": "list",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::list"
+        },
+        {
+          "id": "112",
+          "path": ".",
+          "name": "tuple",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::tuple"
+        },
+        {
+          "id": "113",
+          "path": ".",
+          "name": "__getitem__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__getitem__"
+        },
+        {
+          "id": "115",
+          "path": ".",
+          "name": "type",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::type"
+        }
+      ]
+    },
+    {
+      "tool": "graphician",
+      "case": "stdlib_python",
+      "status": "ok",
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-independent-stdlib-complete/trial-2/stdlib_python/graphician/output/graphician.db",
+        "build",
+        "/tmp/graphician-independent-stdlib-complete/trial-2/stdlib_python/graphician/source"
+      ],
+      "build_wall_seconds": 6.280668211024022,
+      "raw_nodes": 21109,
+      "raw_edges": 60120,
+      "source_sha256": "a58d3eb3f16616d2b89ca897f145c0230506f2c939e5a6e5401cb7c8f34a0275",
+      "symbol_covered": 16973,
+      "symbol_total": 16973,
+      "symbol_recall": 1.0,
+      "logical_symbols_covered": 16841,
+      "logical_symbols_total": 16841,
+      "files_covered": 602,
+      "files_total": 602,
+      "breakdown": {
+        "language": {
+          "python": {
+            "covered": 16973,
+            "total": 16973
+          }
+        },
+        "group": {
+          "real": {
+            "covered": 16973,
+            "total": 16973
+          }
+        }
+      },
+      "calls": null,
+      "inheritance_covered": 0,
+      "inheritance_total": 0,
+      "call_checks": [],
+      "labeled_direct_call_checks": {
+        "positive_total": 0,
+        "recovered_positive": 0,
+        "negative_total": 0,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_symbols": [],
+      "missing_logical_symbols": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": null,
+      "unmatched_node_examples": [
+        {
+          "id": "7",
+          "path": ".",
+          "name": "repr",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::repr"
+        },
+        {
+          "id": "13",
+          "path": ".",
+          "name": "main",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::main"
+        },
+        {
+          "id": "19",
+          "path": ".",
+          "name": "sys",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sys"
+        },
+        {
+          "id": "20",
+          "path": ".",
+          "name": "sysconfig",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::sysconfig"
+        },
+        {
+          "id": "22",
+          "path": ".",
+          "name": "read",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::read"
+        },
+        {
+          "id": "23",
+          "path": ".",
+          "name": "open",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::open"
+        },
+        {
+          "id": "24",
+          "path": ".",
+          "name": "getpid",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::getpid"
+        },
+        {
+          "id": "25",
+          "path": ".",
+          "name": "os",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::os"
+        },
+        {
+          "id": "26",
+          "path": ".",
+          "name": "contextlib",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::contextlib"
+        },
+        {
+          "id": "28",
+          "path": ".",
+          "name": "format",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::format"
+        },
+        {
+          "id": "30",
+          "path": ".",
+          "name": "split",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::split"
+        },
+        {
+          "id": "32",
+          "path": ".",
+          "name": "strip",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::strip"
+        },
+        {
+          "id": "33",
+          "path": ".",
+          "name": "decode",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::decode"
+        },
+        {
+          "id": "34",
+          "path": ".",
+          "name": "subprocess",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::subprocess"
+        },
+        {
+          "id": "37",
+          "path": ".",
+          "name": "ValueError",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::ValueError"
+        },
+        {
+          "id": "40",
+          "path": ".",
+          "name": "abc",
+          "line": 1,
+          "kind": "module",
+          "qualified_name": "module::abc"
+        },
+        {
+          "id": "54",
+          "path": ".",
+          "name": "with_traceback",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::with_traceback"
+        },
+        {
+          "id": "55",
+          "path": ".",
+          "name": "typ",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::typ"
+        },
+        {
+          "id": "57",
+          "path": ".",
+          "name": "throw",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::throw"
+        },
+        {
+          "id": "71",
+          "path": ".",
+          "name": "athrow",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::athrow"
+        },
+        {
+          "id": "85",
+          "path": ".",
+          "name": "send",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::send"
+        },
+        {
+          "id": "102",
+          "path": ".",
+          "name": "GenericAlias",
+          "line": 1,
+          "kind": "class",
+          "qualified_name": "type::GenericAlias"
+        },
+        {
+          "id": "104",
+          "path": ".",
+          "name": "__new__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__new__"
+        },
+        {
+          "id": "105",
+          "path": ".",
+          "name": "isinstance",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::isinstance"
+        },
+        {
+          "id": "106",
+          "path": ".",
+          "name": "len",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::len"
+        },
+        {
+          "id": "108",
+          "path": ".",
+          "name": "__repr__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__repr__"
+        },
+        {
+          "id": "110",
+          "path": ".",
+          "name": "list",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::list"
+        },
+        {
+          "id": "112",
+          "path": ".",
+          "name": "tuple",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::tuple"
+        },
+        {
+          "id": "113",
+          "path": ".",
+          "name": "__getitem__",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::__getitem__"
+        },
+        {
+          "id": "115",
+          "path": ".",
+          "name": "type",
+          "line": 1,
+          "kind": "function",
+          "qualified_name": "call::type"
+        }
+      ]
+    }
+  ]
+}

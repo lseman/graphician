@@ -124,6 +124,18 @@ def _add_node(
     props: dict | None = None,
 ) -> NodeId:
     node = Node.new(kind, qn)
+    existing_id = graph.find_by_qname(qn)
+    existing = graph.node(existing_id) if existing_id is not None else None
+    if (existing is not None and existing.source_uri == str(path)
+            and existing.line_start != line_start + 1
+            and kind in {NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS, NodeKind.TRAIT, NodeKind.TYPE}
+            and not (existing.properties.get("is_declaration") is True
+                     and props and props.get("is_declaration") is False)):
+        # Conditional alternatives, property getters/setters and repeated
+        # nested helpers are distinct physical definitions of the same API.
+        # Retain the canonical binding while keeping every source location.
+        node.qualified_name = f"{qn}@{line_start + 1}"
+        props = {**(props or {}), "declaration_variant": True, "canonical_qname": qn}
     node = node.with_source(str(path), line_start + 1, line_end + 1)
     if source is not None:
         node = node.with_source_text(source)
@@ -131,7 +143,7 @@ def _add_node(
         for k, v in props.items():
             node = node.with_property(k, v)
     graph.add_node(node)
-    result = graph.find_by_qname(qn)
+    result = graph.find_by_qname(node.qualified_name)
     assert result is not None, f"Node not found after add: {qn}"
     return result
 
@@ -372,9 +384,34 @@ def _handle_function(
         # Add dialect property for language identification
         props["dialect"] = "python"
 
-    fn_id = _add_node(graph, kind, qn, path,
-                      node.start_point.row, node.end_point.row,
-                      _text(node, source), props)
+    existing_id = graph.find_by_qname(qn)
+    existing = graph.node(existing_id) if existing_id is not None else None
+    if existing is not None and props["is_declaration"]:
+        # The first signature remains canonical in overload-only stubs. Later
+        # signatures retain distinct identities without replacing that API.
+        declaration = Node(
+            kind=kind, name=name, qualified_name=f"{qn}@{node.start_point.row + 1}",
+            source_uri=str(path), line_start=node.start_point.row + 1,
+            line_end=node.end_point.row + 1, source_text=_text(node, source),
+            properties={**props, "overload_signature": True, "canonical_qname": qn},
+        )
+        fn_id = graph.add_node(declaration)
+    else:
+        if existing is not None and existing.properties.get("is_declaration"):
+            # Upgrading the canonical API to its implementation must preserve
+            # the first physical signature, just as later signatures are kept.
+            declaration = Node(
+                kind=existing.kind, name=existing.name,
+                qualified_name=f"{qn}@{existing.line_start}",
+                source_uri=existing.source_uri, line_start=existing.line_start,
+                line_end=existing.line_end, source_text=existing.source_text,
+                properties={**existing.properties, "overload_signature": True, "canonical_qname": qn},
+            )
+            signature_id = graph.add_node(declaration)
+            graph.add_edge(parent_id, signature_id, Edge.extracted(EdgeKind.DEFINES))
+        fn_id = _add_node(graph, kind, qn, path,
+                          node.start_point.row, node.end_point.row,
+                          _text(node, source), props)
     graph.add_edge(parent_id, fn_id, Edge.extracted(EdgeKind.DEFINES))
 
     # Emit calls in function body

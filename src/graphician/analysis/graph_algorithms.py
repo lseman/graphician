@@ -11,12 +11,13 @@ from __future__ import annotations
 import heapq
 from collections import defaultdict
 from dataclasses import dataclass
-
-import networkx as nx
-import numpy as np
+from typing import TYPE_CHECKING
 
 from ..core.graph import Graph
 from ..core.id import NodeId
+
+if TYPE_CHECKING:
+    import networkx as nx
 
 
 @dataclass
@@ -106,6 +107,8 @@ def core_numbers(graph: Graph) -> dict[NodeId, int]:
 
     Returns a mapping from NodeId to its k-core number.
     """
+    import numpy as np
+
     from .native import native_graph
 
     snapshot = native_graph(graph)
@@ -182,6 +185,7 @@ def approx_betweenness(graph: Graph, max_sources: int = 64) -> dict[NodeId, floa
     Uses the undirected view of the graph for shortest paths.
     Uses numba-accelerated implementation when available.
     """
+    import numpy as np
     # Build undirected adjacency as CSR
     edge_set: set[tuple[int, int]] = set()
     for _, src, dst, _edge in graph.edges():
@@ -264,6 +268,8 @@ def _articulation_points(graph: Graph) -> list[int]:
 
     Uses numba-accelerated iterative algorithm when available.
     """
+    import numpy as np
+
     from .native import native_graph
 
     snapshot = native_graph(graph)
@@ -375,6 +381,7 @@ def _articulation_points(graph: Graph) -> list[int]:
 
 def _to_nx(graph: Graph) -> nx.DiGraph:
     """Convert the code graph to NetworkX DiGraph."""
+    import networkx as nx
     nx_graph = nx.DiGraph()
     for nid, node in graph.nodes():
         nx_graph.add_node(nid.value, **{

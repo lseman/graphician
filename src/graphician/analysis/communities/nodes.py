@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import networkx as nx
-
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
@@ -22,6 +20,7 @@ def find_bridge_nodes(
     Nodes whose removal would disconnect the graph or increase
     the number of weakly connected components.
     """
+    import networkx as nx
     nx_graph = _to_networkx(graph)
     ug = nx_graph.to_undirected()
 
@@ -67,6 +66,7 @@ def find_hub_nodes(
     top: int = 20,
 ) -> dict[str, Any]:
     """Find hub nodes by degree centrality."""
+    import networkx as nx
     nx_graph = _to_networkx(graph)
     degree = nx.degree_centrality(nx_graph)
 
@@ -113,6 +113,7 @@ def compute_centrality(
     graph: Graph,
 ) -> dict[str, Any]:
     """Compute all centrality measures."""
+    import networkx as nx
     nx_graph = _to_networkx(graph)
 
     from ..centrality import pagerank

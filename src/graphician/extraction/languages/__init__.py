@@ -8,6 +8,7 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,6 +25,12 @@ class Language(enum.StrEnum):
     JAVA = "java"
     CPP = "cpp"
     GO = "go"
+    RUBY = "ruby"
+    PHP = "php"
+    CSHARP = "csharp"
+    KOTLIN = "kotlin"
+    SWIFT = "swift"
+    LUA = "lua"
 
 
 @dataclass
@@ -143,6 +150,14 @@ class LanguageRegistry:
                 extract_inheritance=True,
             ),
         ]
+
+        from .parsers.structural import GRAMMARS, make_parser
+
+        for name, (_module, extensions) in GRAMMARS.items():
+            specs.append(LanguageSpec(
+                name=Language(name), extensions=list(extensions),
+                parser_factory=partial(make_parser, name),
+            ))
 
         for spec in specs:
             if languages is not None and spec.name not in languages:

@@ -1,6 +1,6 @@
 """Run Graphician with ``python -m graphician``."""
 
-from .interfaces.cli import main
+from .interfaces.entrypoint import main
 
 if __name__ == "__main__":
     main()

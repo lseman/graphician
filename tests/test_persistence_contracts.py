@@ -9,7 +9,6 @@ import pytest
 
 from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 from graphician.persistence import embeddings
-from graphician.persistence import store as store_module
 from graphician.persistence.embeddings import ExternalEmbeddingConfig
 from graphician.persistence.fts import FTSIndex, build_fts5_query
 from graphician.persistence.store import (
@@ -77,24 +76,6 @@ def test_filesystem_store_native_round_trip_preserves_canonical_contract(tmp_pat
         assert restored_edge.properties == {"score": 0.7, "resolved_from": "test"}
 
 
-def test_native_store_failure_uses_python_fallback(tmp_path, monkeypatch) -> None:
-    graph = Graph()
-    graph.add_node(Node.new(NodeKind.FUNCTION, "app::fallback"))
-
-    def fail(*_args):
-        raise RuntimeError("native unavailable")
-
-    monkeypatch.setattr(store_module, "save_graph_sqlite", fail)
-    monkeypatch.setattr(store_module, "save_graph_incremental_sqlite", fail)
-    monkeypatch.setattr(store_module, "load_graph_sqlite", fail)
-    with GraphStore(tmp_path / "fallback.db") as store:
-        store.save_graph(graph)
-        graph.add_node(Node.new(NodeKind.CLASS, "app::added"))
-        store.save_graph_incremental(graph)
-        restored = store.load_graph()
-
-    assert restored.find_by_qname("app::fallback") is not None
-    assert restored.find_by_qname("app::added") is not None
 
 
 def test_incremental_save_respects_sqlite_compatibility_and_retains_ids(
@@ -111,24 +92,12 @@ def test_incremental_save_respects_sqlite_compatibility_and_retains_ids(
             "SELECT n.id, e.id FROM nodes n JOIN edges e ON e.src_id=n.id "
             "WHERE n.qualified_name='app::source'"
         ).fetchone()
-        native_incremental = store_module.save_graph_incremental_sqlite
-        dispatches = 0
-
-        def tracked(*args):
-            nonlocal dispatches
-            dispatches += 1
-            return native_incremental(*args)
-
-        monkeypatch.setattr(store_module, "save_graph_incremental_sqlite", tracked)
-        updated = initial.clone()
-        updated.node(updated.find_by_qname("app::source")).name = "renamed_source"
-        store.save_graph_incremental(updated, {"app.py": "new"})
-
+        initial.node(source).name = "renamed_source"
+        store.save_graph_incremental(initial, {"app.py": "new"})
         after = store._conn.execute(
             "SELECT n.id, e.id FROM nodes n JOIN edges e ON e.src_id=n.id "
             "WHERE n.qualified_name='app::source'"
         ).fetchone()
-        assert dispatches == int(native_incremental is not None and store_module.native_sqlite_compatible())
         assert tuple(after) == tuple(before)
         assert store.get_file_hashes() == {"app.py": "new"}
         assert store.fts_search("renamed_source", 5)[0][0] == "app::source"

@@ -4,23 +4,20 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
     _resolve_call_placeholders_native,
-    _resolve_call_placeholders_python,
+    resolve_call_placeholders,
 )
 from graphician.extraction.library_stubs import resolve_library_stubs
 
 
-@pytest.fixture(params=[False, True])
+@pytest.fixture(params=[True])
 def backend(request):
-    from graphician.extraction.languages.parsers.python import extract_file
+    from graphician._extract.python import extract_python_file as extract_file
     if request.param:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.python import extract_python_file as extract_file
-    return extract_file, _resolve_call_placeholders_native if request.param else _resolve_call_placeholders_python
+    return extract_file, _resolve_call_placeholders_native if request.param else resolve_call_placeholders
 
 
 def resolved(tmp_path, backend, source, caller="run"):

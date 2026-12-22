@@ -262,6 +262,13 @@ def resolve_library_stubs(graph: Graph) -> int:
                 best_dialect = dialect
                 break
 
+        receiver = edge.properties.get("call_receiver")
+        if best_type is None and isinstance(receiver, str):
+            owner = receiver.rsplit("::", 1)[-1].rsplit(".", 1)[-1]
+            matches = [(name, dialect) for name, dialect in candidates if name == owner]
+            if len(matches) == 1:
+                best_type, best_dialect = matches[0]
+
         # 2. Check method-level disambiguation hints
         if best_type is None:
             preferred_type = get_method_disambiguation(method_name)
@@ -272,26 +279,10 @@ def resolve_library_stubs(graph: Graph) -> int:
                         best_dialect = dialect
                         break
 
-        # 3. Fallback: prefer Python, then Rust, then JS, then C++
-        if best_type is None:
-            dialect_order = ["python", "rust", "javascript", "cpp"]
-            for preferred_dialect in dialect_order:
-                for type_name, dialect in candidates:
-                    if dialect == preferred_dialect:
-                        best_type = type_name
-                        best_dialect = dialect
-                        break
-                if best_type is not None:
-                    break
-
-        # 4. Final fallback: pick first candidate
-        if best_type is None and candidates:
+        if best_type is None and len(candidates) == 1:
             best_type, best_dialect = candidates[0]
-
         if best_type is None or best_dialect is None:
-            # candidates is always non-empty by this point (guarded above),
-            # so the fallback always sets both -- this is unreachable.
-            continue
+            continue  # Ambiguous bindings remain unresolved.
 
         # The graph's qualified-name index deduplicates within each dialect.
         stub_id = _create_stub_node(graph, best_type, best_dialect)

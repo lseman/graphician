@@ -191,48 +191,10 @@ def _search_hits(graph, question: str) -> list[dict[str, Any]]:
     Returns:
         List of hit dicts with 'id' and 'score'.
     """
-    try:
-        from ....analysis.search import hybrid_search
-
-        result = hybrid_search(graph, question, limit=50)
-        return result.get("results", [])
-    except Exception:  # noqa: BLE001 -- hybrid search raises backend-specific errors
-        # Fallback: simple fuzzy match
-        return _fuzzy_search(graph, question)
+    from ....analysis.search import hybrid_search
+    return hybrid_search(graph, question, limit=50).get("results", [])
 
 
-def _fuzzy_search(graph, question: str) -> list[dict[str, Any]]:
-    """Fallback fuzzy search for hits.
-
-    Args:
-        graph: The code graph.
-        question: Search query.
-
-    Returns:
-        List of hit dicts with 'id' and 'score'.
-    """
-    question_lower = question.lower()
-    hits: list[dict[str, Any]] = []
-
-    for nid, node in graph.nodes():
-        name = (node.name or "").lower()
-        qname = (node.qualified_name or "").lower()
-
-        score = 0.0
-        if name == question_lower:
-            score = 1.0
-        elif name.startswith(question_lower) or qname.startswith(question_lower):
-            score = 0.9
-        elif question_lower in name or question_lower in qname:
-            score = 0.7
-        elif any(word in name for word in question_lower.split()):
-            score = 0.4
-
-        if score > 0:
-            hits.append({"id": nid, "score": score})
-
-    hits.sort(key=lambda h: -h["score"])
-    return hits
 
 
 def estimate_graph_tokens(graph, hits: list[dict[str, Any]]) -> int:

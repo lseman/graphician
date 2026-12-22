@@ -59,7 +59,8 @@ pub fn extract_java_file(
         line_end: lines,
         source_text: Some(source_str.clone()),
         properties: std::iter::once(("dialect".to_string(), "java".to_string()))
-            .chain(crate::parse_quality_properties(root)).collect(),
+            .chain(crate::parse_quality_properties(root))
+            .collect(),
     });
 
     // Walk root scope
@@ -144,7 +145,10 @@ fn walk_scope(
 
                 let mut properties = vec![("dialect".to_string(), "java".to_string())];
                 if matches!(child.kind(), "enum_declaration" | "record_declaration") {
-                    properties.push(("role".to_string(), child.kind().trim_end_matches("_declaration").to_string()));
+                    properties.push((
+                        "role".to_string(),
+                        child.kind().trim_end_matches("_declaration").to_string(),
+                    ));
                 }
                 result.nodes.push(ExtractedNode {
                     kind: "class".to_string(),
@@ -258,13 +262,20 @@ fn walk_scope(
                 if child.kind() == "constructor_declaration" {
                     props.push(("role".to_string(), "constructor".to_string()));
                 }
-                if child.kind() == "method_declaration" && child.child_by_field_name("body").is_none() {
+                if child.kind() == "method_declaration"
+                    && child.child_by_field_name("body").is_none()
+                {
                     props.push(("is_declaration".to_string(), "true".to_string()));
-                    let in_interface = child.parent().is_some_and(|parent| parent.kind() == "interface_body");
-                    let abstract_modifier = child.named_children(&mut child.walk()).any(|modifier| {
-                        modifier.kind() == "modifiers" && modifier.children(&mut modifier.walk())
-                            .any(|token| token.kind() == "abstract")
-                    });
+                    let in_interface = child
+                        .parent()
+                        .is_some_and(|parent| parent.kind() == "interface_body");
+                    let abstract_modifier =
+                        child.named_children(&mut child.walk()).any(|modifier| {
+                            modifier.kind() == "modifiers"
+                                && modifier
+                                    .children(&mut modifier.walk())
+                                    .any(|token| token.kind() == "abstract")
+                        });
                     if in_interface || abstract_modifier {
                         props.push(("is_abstract".to_string(), "true".to_string()));
                     }
@@ -297,20 +308,45 @@ fn walk_scope(
                 }
             }
             "enum_body_declarations" => {
-                walk_scope(&child, source_str, file_qn, file_path, scope, file_is_test, source, result);
+                walk_scope(
+                    &child,
+                    source_str,
+                    file_qn,
+                    file_path,
+                    scope,
+                    file_is_test,
+                    source,
+                    result,
+                );
             }
             _ => {}
         }
     }
 }
 
-fn emit_heritage(node: tree_sitter::Node, owner: &str, source: &[u8], result: &mut ExtractionResult) {
+fn emit_heritage(
+    node: tree_sitter::Node,
+    owner: &str,
+    source: &[u8],
+    result: &mut ExtractionResult,
+) {
     for clause in node.named_children(&mut node.walk()) {
-        if !matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces") {
+        if !matches!(
+            clause.kind(),
+            "superclass" | "super_interfaces" | "extends_interfaces"
+        ) {
             continue;
         }
-        let kind = if clause.kind() == "superclass" { "class" } else { "trait" };
-        let edge_kind = if clause.kind() == "super_interfaces" { "implements" } else { "inherits" };
+        let kind = if clause.kind() == "superclass" {
+            "class"
+        } else {
+            "trait"
+        };
+        let edge_kind = if clause.kind() == "super_interfaces" {
+            "implements"
+        } else {
+            "inherits"
+        };
         let mut pending: Vec<_> = clause.named_children(&mut clause.walk()).collect();
         while let Some(mut target) = pending.pop() {
             if target.kind() == "type_list" {
@@ -318,22 +354,35 @@ fn emit_heritage(node: tree_sitter::Node, owner: &str, source: &[u8], result: &m
                 continue;
             }
             while target.kind() == "generic_type" {
-                let Some(base) = target.named_child(0) else { break; };
+                let Some(base) = target.named_child(0) else {
+                    break;
+                };
                 target = base;
             }
-            if !matches!(target.kind(), "type_identifier" | "scoped_type_identifier") { continue; }
+            if !matches!(target.kind(), "type_identifier" | "scoped_type_identifier") {
+                continue;
+            }
             let name = text(&target, source);
             let qn = format!("type::{}", name);
             if !result.nodes.iter().any(|node| node.qualified_name == qn) {
                 result.nodes.push(ExtractedNode {
-                    kind: kind.to_string(), qualified_name: qn.clone(), name,
-                    source_uri: None, line_start: 0, line_end: 0, source_text: None,
+                    kind: kind.to_string(),
+                    qualified_name: qn.clone(),
+                    name,
+                    source_uri: None,
+                    line_start: 0,
+                    line_end: 0,
+                    source_text: None,
                     properties: vec![("dialect".to_string(), "java".to_string())],
                 });
             }
             result.edges.push(ExtractedEdge {
-                src_qn: owner.to_string(), dst_qn: qn, kind: edge_kind.to_string(),
-                conf_class: "extracted".to_string(), confidence: 1.0, properties: vec![],
+                src_qn: owner.to_string(),
+                dst_qn: qn,
+                kind: edge_kind.to_string(),
+                conf_class: "extracted".to_string(),
+                confidence: 1.0,
+                properties: vec![],
             });
         }
     }
@@ -355,9 +404,16 @@ fn emit_calls(
 ) {
     let mut stack: Vec<tree_sitter::Node> = children(node);
     while let Some(child) = stack.pop() {
-        if matches!(child.kind(), "lambda_expression" | "class_declaration" |
-            "interface_declaration" | "enum_declaration" | "record_declaration" |
-            "method_declaration" | "constructor_declaration") {
+        if matches!(
+            child.kind(),
+            "lambda_expression"
+                | "class_declaration"
+                | "interface_declaration"
+                | "enum_declaration"
+                | "record_declaration"
+                | "method_declaration"
+                | "constructor_declaration"
+        ) {
             continue;
         }
         if child.kind() == "method_invocation" || child.kind() == "constructor_invocation" {
@@ -377,8 +433,10 @@ fn emit_calls(
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
-                            receiver: child.child_by_field_name("object")
+                            receiver: child
+                                .child_by_field_name("object")
                                 .map(|receiver| text(&receiver, source)),
+                            scope: None,
                             shadowed_bindings: Vec::new(),
                         });
                     }

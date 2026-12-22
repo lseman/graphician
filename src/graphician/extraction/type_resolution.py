@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 
 from .._extract import plan_type_resolution
-from ..core.edge import Edge, EdgeKind
+from ..core.edge import EdgeKind
 from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
 from ..core.node import NodeKind
@@ -33,75 +33,26 @@ def resolve_type_placeholders(graph: Graph) -> int:
     Returns the number of edges rewired (not removed).
     """
     constraints = _source_constraints(graph)
-    if plan_type_resolution is not None:
-        try:
-            rewires, orphaned = plan_type_resolution(
-                [
-                    (nid.value, "stub" if node.properties.get("_stub") or node.properties.get("declaration_variant") else node.kind.value, node.name, node.qualified_name)
-                    for nid, node in graph.nodes()
-                ],
-                [
-                    (eid.value, src.value, dst.value, edge.kind.value)
-                    for eid, src, dst, edge in graph.edges()
-                ],
-                [(eid.value, [target.value for target in targets]) for eid, targets in constraints.items()],
-            )
-            original_edges = {eid.value: edge for eid, _, _, edge in graph.edges()}
-            for _edge_id, src, dst, _kind in rewires:
-                graph.add_edge(NodeId(src), NodeId(dst), original_edges[_edge_id])
-            graph.remove_edges_by_id([EdgeId(edge_id) for edge_id, *_ in rewires])
-            for node_id in orphaned:
-                graph.remove_node(NodeId(node_id))
-            return len(rewires)
-        except Exception:
-            logger.warning("Native type resolution failed; using Python fallback", exc_info=True)
-
-    return _resolve_type_placeholders_python(graph)
+    rewires, orphaned = plan_type_resolution(
+        [
+            (nid.value, "stub" if node.properties.get("_stub") or node.properties.get("declaration_variant") else node.kind.value, node.name, node.qualified_name)
+            for nid, node in graph.nodes()
+        ],
+        [
+            (eid.value, src.value, dst.value, edge.kind.value)
+            for eid, src, dst, edge in graph.edges()
+        ],
+        [(eid.value, [target.value for target in targets]) for eid, targets in constraints.items()],
+    )
+    original_edges = {eid.value: edge for eid, _, _, edge in graph.edges()}
+    for _edge_id, src, dst, _kind in rewires:
+        graph.add_edge(NodeId(src), NodeId(dst), original_edges[_edge_id])
+    graph.remove_edges_by_id([EdgeId(edge_id) for edge_id, *_ in rewires])
+    for node_id in orphaned:
+        graph.remove_node(NodeId(node_id))
+    return len(rewires)
 
 
-def _resolve_type_placeholders_python(graph: Graph) -> int:
-    """Reference implementation and fallback for native resolution."""
-    by_name = _build_real_type_by_name(graph)
-    constraints = _source_constraints(graph)
-
-    # Collect all type:: placeholders (they are emitted as Class nodes).
-    placeholders: list[tuple[NodeId, str]] = []
-    for nid, node in graph.nodes():
-        if node.qualified_name.startswith("type::") and node.kind == NodeKind.CLASS:
-            bare = node.qualified_name[len("type::"):]
-            placeholders.append((nid, bare))
-
-    edges_to_remove: list[EdgeId] = []
-    edges_to_add: list[tuple[NodeId, NodeId, Edge]] = []
-
-    for placeholder_id, name in placeholders:
-        candidates = by_name.get(name)
-        for edge_id, src, dst, edge in graph.edges():
-            if dst != placeholder_id or edge.kind not in (
-                EdgeKind.INHERITS,
-                EdgeKind.IMPLEMENTS,
-            ):
-                continue
-            allowed = constraints.get(edge_id, candidates or [])
-            if len(allowed) != 1 or allowed[0] == placeholder_id:
-                continue
-            edges_to_remove.append(edge_id)
-            edges_to_add.append((src, allowed[0], edge))
-
-    for src, dst, edge in edges_to_add:
-        graph.add_edge(src, dst, edge)
-
-    if edges_to_remove:
-        graph.remove_edges_by_id(edges_to_remove)
-
-    # Drop placeholders that now have no remaining edges.
-    for placeholder_id, _name in placeholders:
-        in_nbrs = list(graph.in_neighbors(placeholder_id))
-        out_nbrs = list(graph.out_neighbors(placeholder_id))
-        if not in_nbrs and not out_nbrs:
-            graph.remove_node(placeholder_id)
-
-    return len(edges_to_add)
 
 
 def _build_real_type_by_name(graph: Graph) -> dict[str, list[NodeId]]:

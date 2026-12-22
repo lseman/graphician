@@ -62,7 +62,10 @@ pub fn plan_type_resolution(
         )
         .collect();
 
-    let constraints: HashMap<u64, Vec<u64>> = candidate_constraints.unwrap_or_default().into_iter().collect();
+    let constraints: HashMap<u64, Vec<u64>> = candidate_constraints
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
     let placeholder_ids: HashSet<u64> = placeholders.iter().map(|(id, _)| *id).collect();
     let mut rewires = Vec::new();
     let mut removed_edge_ids = HashSet::new();
@@ -72,7 +75,9 @@ pub fn plan_type_resolution(
         }
         let replacement = if let Some(allowed) = constraints.get(edge_id) {
             match allowed.as_slice() {
-                [replacement] if replacement != target && placeholder_ids.contains(target) => Some(*replacement),
+                [replacement] if replacement != target && placeholder_ids.contains(target) => {
+                    Some(*replacement)
+                }
                 _ => None,
             }
         } else {
@@ -531,11 +536,20 @@ mod tests {
             (3, "class".into(), "Base".into(), "a::Base".into()),
             (4, "class".into(), "Base".into(), "b::Base".into()),
         ];
-        let edges = vec![(10, 2, 1, "inherits".into()), (11, 2, 1, "implements".into()), (12, 2, 1, "inherits".into())];
+        let edges = vec![
+            (10, 2, 1, "inherits".into()),
+            (11, 2, 1, "implements".into()),
+            (12, 2, 1, "inherits".into()),
+        ];
         let constraints = Some(vec![(10, vec![3]), (11, vec![4]), (12, vec![])]);
         let (rewires, orphaned) = plan_type_resolution(nodes, edges, constraints);
-        assert_eq!(rewires, vec![(10, 2, 3, "inherits".into()), (11, 2, 4, "implements".into())]);
+        assert_eq!(
+            rewires,
+            vec![
+                (10, 2, 3, "inherits".into()),
+                (11, 2, 4, "implements".into())
+            ]
+        );
         assert!(orphaned.is_empty());
     }
-
 }

@@ -2,18 +2,15 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 def test_go_import_dependencies(tmp_path, native):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
 
     path = tmp_path / "main.go"
     path.write_text('''package main

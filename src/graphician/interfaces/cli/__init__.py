@@ -1,6 +1,6 @@
 """CLI interface for Graphician.
 
-Subcommands mirror the Rust version:
+Project indexing, graph queries, and client integrations:
 - build, update, status, search, impact, paths
 - callers, callees, flows, architecture
 - detect-changes, risk, test-coverage
@@ -12,14 +12,12 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import hashlib
 import json
 import logging
 import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 from ...analysis import (
     find_articulation_points,
@@ -30,7 +28,7 @@ from ...analysis import (
     find_large_functions,
 )
 from ...analysis.architecture import architecture_graph
-from ...analysis.changes import compute_risk, compute_test_coverage, detect_changes
+from ...analysis.changes import compute_risk, compute_test_coverage
 from ...analysis.communities import (
     detect_communities,
     find_bridge_nodes,
@@ -38,352 +36,38 @@ from ...analysis.communities import (
 )
 from ...analysis.coverage import graph_coverage
 from ...analysis.diff import graph_diff
-from ...analysis.impact import compute_impact
 from ...analysis.search import hybrid_search
 from ...core.graph import Graph
-from ...extraction.fingerprint import extraction_fingerprint
+from ...extraction.fingerprint import extraction_fingerprint, parser_fingerprint
 from ...extraction.flows import flow_index
 from ...extraction.jedi import enrich_jedi_calls
-from ...extraction.languages import Language, LanguageRegistry
+from ...extraction.languages import LanguageRegistry
 from ...extraction.pipeline import ExtractionPipeline
 from ...extraction.rust_analyzer import RustAnalyzerOptions, enrich_with_rust_analyzer
 from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
 from ...persistence.store import GraphStore
+from .arguments import GENERIC_OPERATIONS, LANG_FLAGS, create_parser
 from .git import git_commit_hash, graph_freshness
-from .refresh import full_graph, mark_current, refresh_graph, update_in_place
+from .refresh import full_graph, mark_current, refresh_graph, scan_sources, update_in_place
 from .response import _minimal_context, _motifs
+from .response.impact import handle_impact
 from .response.paths import handle_paths
 
 logger = logging.getLogger(__name__)
 
 
-_LANG_FLAGS: tuple[tuple[str, Language], ...] = (
-    ("python", Language.PYTHON),
-    ("typescript", Language.TYPESCRIPT),
-    ("javascript", Language.JAVASCRIPT),
-    ("rust", Language.RUST),
-    ("java", Language.JAVA),
-    ("cpp", Language.CPP),
-    ("go", Language.GO),
-    ("ruby", Language.RUBY),
-    ("php", Language.PHP),
-    ("csharp", Language.CSHARP),
-    ("kotlin", Language.KOTLIN),
-    ("swift", Language.SWIFT),
-    ("lua", Language.LUA),
-)
-
-
-def _add_snapshot_flag(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--snapshot", action="store_true",
-        help="Keep the previous graph for graph-diff before updating (or GRAPHICIAN_SNAPSHOTS=1)",
-    )
-
-
-def _add_language_flags(p: argparse.ArgumentParser) -> None:
-    """Add per-language extraction flags; selecting any limits extraction to those."""
-    for flag, _lang in _LANG_FLAGS:
-        p.add_argument(
-            f"--{flag}",
-            action="store_true",
-            help=f"extract {flag} (selecting any language flag limits extraction to the selected ones)",
-        )
-
-
 def _registry_from_args(args: argparse.Namespace) -> LanguageRegistry:
-    selected = {lang for flag, lang in _LANG_FLAGS if getattr(args, flag, False)}
+    selected = {lang for flag, lang in LANG_FLAGS if getattr(args, flag, False)}
     return LanguageRegistry(frozenset(selected) if selected else None)
 
 
 def main() -> None:
     """Entry point for the graphician CLI."""
-    sys.argv[1:] = _normalize_grouped_argv(sys.argv[1:])
-    parser = argparse.ArgumentParser(
-        prog="graphician",
-        description="A local-first code graph for navigating, reviewing, and reasoning about a codebase.",
-    )
-    parser.add_argument("-d", "--db", default="graphician.db", help="Path to SQLite database")
-    parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
-
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
-
-    # build
-    build_p = subparsers.add_parser("build", help="Build graph from a project")
-    build_p.add_argument("path", nargs="?", default=".", help="Project root")
-    build_p.add_argument("--force", action="store_true",
-                         help="Fully re-extract all files, even when source hashes are unchanged")
-    _add_snapshot_flag(build_p)
-    _add_language_flags(build_p)
-
-    # update
-    update_p = subparsers.add_parser("update", help="Incrementally update graph")
-    update_p.add_argument("path", nargs="?", default=".", help="Project root")
-    _add_snapshot_flag(update_p)
-    _add_language_flags(update_p)
-
-    # rebuild — drain pending queue and update
-    rebuild_p = subparsers.add_parser("rebuild", help="Drain pending hook changes and update graph")
-    rebuild_p.add_argument("path", nargs="?", default=".", help="Project root")
-    _add_language_flags(rebuild_p)
-
-
-    # status
-    subparsers.add_parser("status", help="Graph statistics")
-
-    coverage_p = subparsers.add_parser(
-        "coverage", help="Graph extraction and relationship coverage"
-    )
-    coverage_p.add_argument(
-        "--top", type=int, default=20, help="Maximum missing/isolated examples"
-    )
-
-    ra_p = subparsers.add_parser(
-        "rust-analyzer-enrich", help="Enrich Rust calls using rust-analyzer"
-    )
-    ra_p.add_argument("path", nargs="?", default=".", help="Repository root")
-    ra_p.add_argument("--binary", default="rust-analyzer", help="rust-analyzer executable")
-    ra_p.add_argument("--max-symbols", type=int, default=2_000)
-
-    # search
-    search_p = subparsers.add_parser("search", help="Hybrid search")
-    search_p.add_argument("query", help="Search query")
-    search_p.add_argument("--intent", help="Search intent")
-    search_p.add_argument("--limit", type=int, default=20)
-
-    # impact
-    impact_p = subparsers.add_parser("impact", help="Impact analysis")
-    impact_p.add_argument("target", help="Target symbol")
-    impact_p.add_argument("--max-hops", type=int, default=4)
-    impact_p.add_argument("--top", "--limit", dest="limit", type=int, default=25)
-
-    # paths
-    paths_p = subparsers.add_parser("paths", help="Find paths between symbols")
-    paths_p.add_argument("source", help="Source symbol")
-    paths_p.add_argument("target", help="Target symbol")
-    paths_p.add_argument("--max-hops", type=int, default=5)
-    paths_p.add_argument("--top", type=int, default=10)
-    paths_p.add_argument("--structural-only", action="store_true")
-
-    # callers
-    callers_p = subparsers.add_parser("callers", help="Find callers of a symbol")
-    callers_p.add_argument("target", help="Target symbol")
-
-    # callees
-    callees_p = subparsers.add_parser("callees", help="Find callees of a symbol")
-    callees_p.add_argument("target", help="Target symbol")
-
-    # flows
-    flows_p = subparsers.add_parser("flows", help="List execution flows")
-    flows_p.add_argument("--top", type=int, default=20)
-
-    # architecture
-    architecture_p = subparsers.add_parser("architecture", help="Architecture overview")
-    architecture_p.add_argument("--detail-level", default="standard")
-    architecture_p.add_argument("--include-synthetic", action="store_true",
-                                help="Analyze the full graph, including variables and stubs")
-
-    # communities
-    comm_p = subparsers.add_parser("communities", help="Community detection")
-    comm_p.add_argument("--algorithm", default="louvain", choices=["louvain", "leiden", "infomap"])
-    comm_p.add_argument("--top", type=int, default=20)
-
-    # bridge-nodes
-    bridge_p = subparsers.add_parser("bridge-nodes", help="Find bridge/chokepoint nodes")
-    bridge_p.add_argument("--top", type=int, default=25)
-
-    # god-nodes
-    god_p = subparsers.add_parser("god-nodes", help="Find top PageRank nodes")
-    god_p.add_argument("--top", type=int, default=10)
-    god_p.add_argument("--seed")
-
-    # cycles
-    cycles_p = subparsers.add_parser("cycles", help="Find dependency cycles")
-    cycles_p.add_argument("--top", type=int, default=25)
-
-    # articulation
-    articulation_p = subparsers.add_parser("articulation", help="Find articulation points")
-    articulation_p.add_argument("--top", type=int, default=25)
-
-    # large-functions
-    lf_p = subparsers.add_parser("large-functions", help="Find large functions")
-    lf_p.add_argument("--min-lines", type=int, default=80)
-    lf_p.add_argument("--top", type=int, default=50)
-
-    # dead-code
-    subparsers.add_parser("dead-code", help="Find unreachable code")
-
-    # counterfactual
-    cf_p = subparsers.add_parser("counterfactual", help="What breaks if removed?")
-    cf_p.add_argument("target", help="Target symbol")
-    cf_p.add_argument("--direction", default="out")
-    cf_p.add_argument("--max-depth", type=int, default=5)
-
-    # context (minimal_context)
-    ctx_p = subparsers.add_parser("context", help="Bounded bidirectional neighborhood")
-    ctx_p.add_argument("target", help="Target symbol")
-    ctx_p.add_argument("--max-hops", type=int, default=2)
-    ctx_p.add_argument("--mode", default="review")
-
-    # motifs
-    motif_p = subparsers.add_parser("motifs", help="Subgraph motif matching")
-    motif_p.add_argument("--built-in", "--pattern", dest="pattern", default="security_audit")
-    motif_p.add_argument("--limit", type=int, default=50)
-
-    # detect-changes
-    dc_p = subparsers.add_parser("detect-changes", help="Detect changes from Git diff")
-    dc_p.add_argument("--base", help="Git base reference")
-    dc_p.add_argument("--max-depth", type=int, default=2)
-    dc_p.add_argument("--brief", action="store_true", help="Brief output")
-
-    # risk
-    risk_p = subparsers.add_parser("risk", help="Risk assessment")
-    risk_p.add_argument("--base", help="Git base reference")
-    risk_p.add_argument("--top", type=int, default=25)
-
-    # test-coverage
-    coverage_p = subparsers.add_parser("test-coverage", help="Test coverage analysis")
-    coverage_p.add_argument("target", nargs="?")
-    coverage_p.add_argument("--base")
-
-    generic_operations = {
-        "traverse": "Budgeted graph traversal",
-        "review-context": "Token-budgeted review context",
-        "affected-flows": "Flows affected by changes",
-        "blast-radius": "Compact impact summary",
-        "core": "Rank nodes by graph coreness",
-        "gaps": "Structural weaknesses",
-        "diagnostics": "Graph health diagnostics",
-        "surprises": "Unexpected relationships",
-        "suggested-questions": "Suggested review questions",
-        "dedup": "Deduplicate semantic nodes",
-        "patterns": "Detect framework patterns",
-        "rename-preview": "Preview a symbol rename",
-        "token-savings": "Estimate token savings",
-        "token-benchmark": "Compare retrieval token costs",
-    }
-    for name, help_text in generic_operations.items():
-        operation_p = subparsers.add_parser(name, help=help_text)
-        operation_p.add_argument("--params", default="{}", help="JSON operation parameters")
-        if name in {"traverse", "rename-preview"}:
-            operation_p.add_argument("target")
-        if name == "rename-preview":
-            operation_p.add_argument("new_name")
-        if name in {"review-context", "affected-flows", "blast-radius", "suggested-questions"}:
-            operation_p.add_argument("--base", default="HEAD~1")
-        if name in {"affected-flows", "blast-radius", "core", "gaps", "diagnostics", "surprises", "suggested-questions"}:
-            operation_p.add_argument("--top", type=int)
-        if name == "traverse":
-            operation_p.add_argument("--direction", default="both")
-            operation_p.add_argument("--max-depth", type=int, default=3)
-            operation_p.add_argument("--token-budget", type=int, default=1200)
-        if name == "review-context":
-            operation_p.add_argument("--max-lines-per-file", type=int, default=200)
-            operation_p.add_argument("--token-budget", type=int, default=1600)
-        if name == "blast-radius":
-            operation_p.add_argument("--max-depth", type=int, default=2)
-        if name == "dedup":
-            operation_p.add_argument("--threshold", type=float, default=0.92)
-            operation_p.add_argument("--community-boost", type=float, default=0.05)
-            operation_p.add_argument("--community-algo")
-        if name == "patterns":
-            operation_p.add_argument("--format", default="json")
-        if name == "token-savings":
-            operation_p.add_argument("--mode", default="json")
-            operation_p.add_argument("--include-files", action="store_true")
-        if name == "token-benchmark":
-            operation_p.add_argument("-q", "--question", action="append")
-            operation_p.add_argument("--mode", default="json")
-
-    diff_p = subparsers.add_parser("graph-diff", help="Diff two stored revisions")
-    diff_p.add_argument("base_pos", nargs="?")
-    diff_p.add_argument("head_pos", nargs="?")
-    diff_p.add_argument("--base", default="HEAD~1")
-    diff_p.add_argument("--head", default="HEAD")
-    diff_p.add_argument("--top", type=int, default=50)
-
-    snapshot_p = subparsers.add_parser("snapshot-diff", help="Diff two graph databases")
-    snapshot_p.add_argument("databases", nargs="+")
-    snapshot_p.add_argument("--top", type=int, default=50)
-
-    subparsers.add_parser("snapshots", help="List stored graph snapshots")
-    subparsers.add_parser("rebuild-fts", help="Rebuild the FTS index")
-
-    embed_p = subparsers.add_parser("embed", help="Build persistent local embeddings")
-    embed_p.add_argument("--model", default="all-MiniLM-L6-v2")
-
-    external_p = subparsers.add_parser("embed-external", help="Build persistent remote embeddings")
-    external_p.add_argument(
-        "--provider",
-        required=True,
-        choices=["openai", "google", "ollama", "openai-embedding", "google-embedding", "ollama-embedding"],
-    )
-    external_p.add_argument("--model")
-    external_p.add_argument("--api-key")
-    external_p.add_argument("--api-key-env")
-    external_p.add_argument("--base-url")
-    external_p.add_argument("--dimension", type=int)
-    external_p.add_argument("--batch-size", type=int, default=64)
-
-    subparsers.add_parser("jedi-enrich", help="Enrich Python call edges using Jedi")
-    subparsers.add_parser("spring-di-resolve", help="Resolve Spring dependency injection")
-
-    eval_p = subparsers.add_parser("eval", help="Run evaluation benchmarks")
-    eval_p.add_argument("--repos", nargs="*")
-    eval_p.add_argument("--benchmarks", help="Comma-separated benchmark names")
-    eval_p.add_argument("--output-dir", default="evaluate/results")
-    eval_p.add_argument("--configs-dir", default="evaluate/configs", help="Benchmark config directory")
-    eval_p.add_argument("--repo-path", help="Checkout path when evaluating a single repository")
-    eval_p.add_argument("--embed", action="store_true")
-
-    # watch
-    watch_p = subparsers.add_parser("watch", help="Watch project and update graph")
-    watch_p.add_argument("path", nargs="?", default=".", help="Project root")
-    watch_p.add_argument("--interval", type=int, default=2, help="Poll interval (s, fallback)")
-
-    # serve
-    serve_p = subparsers.add_parser("serve", help="Start graph explorer HTTP server")
-    serve_p.add_argument("--bind", help="Address:port to bind")
-    serve_p.add_argument("--host", default="127.0.0.1")
-    serve_p.add_argument("--port", type=int, default=8787)
-    serve_p.add_argument("--algorithm", default="louvain", choices=["louvain", "leiden", "infomap"])
-
-    # tool
-    tool_p = subparsers.add_parser("tool", help="JSON tool interface")
-    tool_p.add_argument("operation", help="Operation name")
-    tool_p.add_argument("--params", help="JSON parameters", default="{}")
-
-    # mcp-server
-    subparsers.add_parser("mcp-server", help="Start MCP server")
-    subparsers.add_parser("worker", help="Start the persistent JSONL worker (stdin/stdout)")
-
-    # wiki
-    wiki_p = subparsers.add_parser("wiki", help="Generate markdown wiki from communities")
-    wiki_p.add_argument("--output", default="docs/wiki", help="Output directory")
-    wiki_p.add_argument("--force", action="store_true", help="Overwrite existing files")
-
-    # daemon
-    daemon_p = subparsers.add_parser("daemon", help="Multi-repo daemon")
-    daemon_p.add_argument("subcommand", choices=["add", "start", "status"], help="Daemon subcommand")
-    daemon_p.add_argument("path", nargs="?", default=".", help="Repository path")
-    daemon_p.add_argument("--alias", default="", help="Repository alias")
-    daemon_p.add_argument("--interval", type=int, default=5, help="Poll interval (s)")
-
-    # report
-    report_p = subparsers.add_parser("report", help="Write a Markdown report to a file")
-    report_p.add_argument("output", help="Output file path")
-    report_p.add_argument("--top", type=int, default=25, help="Max items per section")
-
-    # install
-    install_p = subparsers.add_parser("install", help="Install git hooks and agent configs")
-    install_p.add_argument("path", nargs="?", default=".", help="Repository root")
-    install_p.add_argument("--repo")
-    install_p.add_argument("--force", action="store_true", help="Overwrite existing")
-    install_p.add_argument("--agents", action="store_true", help="Install AGENTS.md")
-    install_p.add_argument("--mcp", action="store_true", help="Install MCP configs")
-
+    parser = create_parser()
     args = parser.parse_args()
+    if args.command != "install" and args.db is None:
+        args.db = "graphician.db"
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
@@ -426,7 +110,7 @@ def main() -> None:
         "mcp-server": cmd_mcp_server,
         "worker": cmd_worker,
         "report": cmd_report,
-        **{name: cmd_generic_operation for name in generic_operations},
+        **{name: cmd_generic_operation for name in GENERIC_OPERATIONS},
         "graph-diff": cmd_graph_diff,
         "snapshot-diff": cmd_snapshot_diff,
         "snapshots": cmd_snapshots,
@@ -453,10 +137,7 @@ def main() -> None:
 
 def _load_store(args: argparse.Namespace) -> GraphStore:
     """Load or create a GraphStore."""
-    db_path = Path(args.db)
-    if db_path.exists():
-        return GraphStore(db_path)
-    return GraphStore(db_path)
+    return GraphStore(args.db)
 
 
 @contextlib.contextmanager
@@ -504,24 +185,23 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
     has_file_hashes = store.get_file_hashes()
 
     if has_graph and store.get_metadata("extraction_fingerprint") != extraction_fingerprint():
-        print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
-        store.close()
-        cmd_build_full(args)
+        print("Extraction code or backend changed; refreshing the graph", file=sys.stderr)
+        if store.get_metadata("parser_fingerprint") == parser_fingerprint():
+            pipeline = ExtractionPipeline(_registry_from_args(args), strict=True, processes=True)
+            _refresh_stored_graph(store, pipeline, root)
+            store.set_metadata("extraction_fingerprint", extraction_fingerprint())
+            store.close()
+        else:
+            print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
+            store.close()
+            cmd_build_full(args)
         return
 
     if has_graph and has_file_hashes:
         # Compute current file hashes
         registry = _registry_from_args(args)
         pipeline = ExtractionPipeline(registry, strict=True, processes=True)
-        files = pipeline.discover_files(root)
-        current_hashes: dict[str, str] = {}
-        for f in files:
-            try:
-                content = f.read_bytes()
-                current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
-            except OSError:
-                pass
-
+        current_hashes = scan_sources(pipeline, root, has_file_hashes)
         # Detect changes
         changed, deleted = store.get_changed_files(current_hashes)
 
@@ -611,23 +291,20 @@ def _cmd_update_locked(args: argparse.Namespace) -> None:
 
     if store.get_metadata("extraction_fingerprint") != extraction_fingerprint():
         print("Extraction code or backend changed; rebuilding the graph", file=sys.stderr)
-        store.close()
-        cmd_build_full(args)
+        if store.get_metadata("parser_fingerprint") == parser_fingerprint():
+            pipeline = ExtractionPipeline(_registry_from_args(args), strict=True, processes=True)
+            _refresh_stored_graph(store, pipeline, root)
+            store.set_metadata("extraction_fingerprint", extraction_fingerprint())
+            store.close()
+        else:
+            store.close()
+            cmd_build_full(args)
         return
 
     registry = _registry_from_args(args)
     pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
-    # Get current file hashes
-    files = pipeline.discover_files(root)
-    current_hashes: dict[str, str] = {}
-    for f in files:
-        try:
-            content = f.read_bytes()
-            current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
-        except OSError:
-            pass
-
+    current_hashes = scan_sources(pipeline, root, store.get_file_hashes())
     changed, deleted = store.get_changed_files(current_hashes)
     print(f"Changed: {len(changed)}, Deleted: {len(deleted)}", file=sys.stderr)
 
@@ -682,26 +359,9 @@ def _cmd_rebuild_locked(args: argparse.Namespace) -> None:
         registry = _registry_from_args(args)
         pipeline = ExtractionPipeline(registry, strict=True, processes=True)
 
-        # Discover current files and detect changes.
-        files = pipeline.discover_files(root)
-        current_hashes: dict[str, str] = {}
-        for f in files:
-            try:
-                content = f.read_bytes()
-                current_hashes[f.relative_to(root).as_posix()] = hashlib.sha256(content).hexdigest()
-            except OSError:
-                pass
-
-        changed: list[str] = []
-        deleted: list[str] = []
         stored_hashes = store.get_file_hashes()
-
-        for path_str, new_hash in current_hashes.items():
-            if stored_hashes.get(path_str) != new_hash:
-                changed.append(path_str)
-        for path_str in stored_hashes:
-            if path_str not in current_hashes:
-                deleted.append(path_str)
+        current_hashes = scan_sources(pipeline, root, stored_hashes)
+        changed, deleted = store.get_changed_files(current_hashes)
 
         pending_changed, pending_deleted = classify_pending_changes(root, pending, current_hashes, stored_hashes)
         changed = list(dict.fromkeys([*changed, *pending_changed]))
@@ -789,7 +449,7 @@ def cmd_rust_analyzer_enrich(args: argparse.Namespace) -> None:
 def cmd_search(args: argparse.Namespace) -> None:
     """Run hybrid search."""
     store = _load_store(args)
-    graph = store.load_search_graph()
+    graph = store.load_query_graph(args.query)
 
     result = hybrid_search(
         graph,
@@ -808,12 +468,8 @@ def cmd_impact(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = compute_impact(
-        graph,
-        args.target,
-        max_hops=args.max_hops,
-        limit=args.limit,
-    )
+    result = handle_impact(graph, {"target": args.target, "max_hops": args.max_hops,
+                                  "limit": args.limit, "direction": "in"})
 
     print(json.dumps(result, indent=2))
     store.close()
@@ -1036,29 +692,15 @@ def cmd_motifs(args: argparse.Namespace) -> None:
 
 
 def cmd_detect_changes(args: argparse.Namespace) -> None:
-    """Detect changes from Git diff."""
-    store = _load_store(args)
-    graph = store.load_graph()
+    """Review the indexed repository, or an explicitly piped patch."""
+    from .response import tool_response
 
-    # Read diff from stdin or use --base
-    diff_text = ""
-    if sys.stdin.isatty():
-        if args.base:
-            import subprocess
-            diff_result = subprocess.run(
-                ["git", "diff", args.base],
-                capture_output=True, text=True
-            )
-            diff_text = diff_result.stdout
-        else:
-            print("Error: provide --base or pipe diff to stdin", file=sys.stderr)
-            sys.exit(1)
-    else:
-        diff_text = sys.stdin.read()
-
-    result = detect_changes(graph, diff_text, base=args.base)
-    print(json.dumps(result, indent=2))
-    store.close()
+    patch = sys.stdin.read() if not sys.stdin.isatty() else ""
+    params = {"base": args.base or "HEAD~1", "max_depth": args.max_depth,
+              "mode": args.mode}
+    if patch:
+        params["diff"] = patch
+    print(json.dumps(tool_response(str(args.db), "detect_changes", params), indent=2))
 
 
 def cmd_risk(args: argparse.Namespace) -> None:
@@ -1066,7 +708,13 @@ def cmd_risk(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = compute_risk(graph, base=args.base, top=args.top)
+    if args.base:
+        from .response.temporal import analysis_for_params, risk_json
+
+        analysis = analysis_for_params(graph, str(args.db), {"base": args.base, "limit": args.top})
+        result = risk_json(graph, args.base, args.top, analysis=analysis)
+    else:
+        result = compute_risk(graph, top=args.top)
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -1113,31 +761,6 @@ def cmd_generic_operation(args: argparse.Namespace) -> None:
         params["questions"] = params.pop("question")
     args.params = json.dumps(params)
     cmd_tool(args)
-
-
-def _normalize_grouped_argv(argv: list[str]) -> list[str]:
-    """Accept the Rust command hierarchy while retaining flat aliases."""
-    result = list(argv)
-    index = 0
-    while index < len(result):
-        if result[index] in {"-d", "--db"}:
-            index += 2
-            continue
-        if result[index] in {"-v", "--verbose"}:
-            index += 1
-            continue
-        break
-    if index >= len(result):
-        return result
-    group = result[index]
-    grouped = {"analysis", "git", "structure", "advanced", "agent", "maintenance", "utility"}
-    if group in grouped and index + 1 < len(result):
-        result.pop(index)
-    elif group == "build" and index + 1 < len(result):
-        nested = result[index + 1]
-        if nested in {"update", "watch", "daemon", "install", "serve", "status"}:
-            result[index : index + 2] = [nested]
-    return result
 
 
 def cmd_graph_diff(args: argparse.Namespace) -> None:
@@ -1235,7 +858,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
 def cmd_mcp_server(args: argparse.Namespace) -> None:
     """Start MCP server."""
     from ..transport.mcp import GraphicianMCP
-    mcp = GraphicianMCP()
+    mcp = GraphicianMCP(db_path=str(args.db))
     mcp.run()
 
 
@@ -1253,7 +876,7 @@ def cmd_report(args: argparse.Namespace) -> None:
 def cmd_watch(args: argparse.Namespace) -> None:
     """Watch project and incrementally update graph."""
     from .watch import cmd_watch as _watch
-    _watch(args.db, args.path, args.interval)
+    _watch(args.db, args.path)
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
@@ -1275,31 +898,13 @@ def cmd_daemon(args: argparse.Namespace) -> None:
 
 
 def cmd_install(args: argparse.Namespace) -> None:
-    """Install git hooks and agent configs."""
-    from .daemon import cmd_install as _install
-    _install(args.db, args.repo or args.path, args.force, args.agents, args.mcp)
-
-
-def _node_to_dict(graph: Graph, qname: str) -> dict[str, Any] | None:
-    """Convert a node to a dict."""
-    nid = graph.find_by_qname(qname)
-    if nid is None:
-        return None
-    node = graph.node(nid)
-    if node is None:
-        return None
-    return {
-        "qualified_name": node.qualified_name,
-        "kind": node.kind.value,
-        "name": node.name,
-        "source_uri": node.source_uri,
-    }
-
-
-def _hash(text: str) -> str:
-    """Compute SHA-256 hash."""
-    import hashlib
-    return hashlib.sha256(text.encode()).hexdigest()
+    """Register a checked MCP server with the selected clients."""
+    from ..mcp_install import run_install
+    try:
+        result = run_install(args)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"graphician install: {exc}") from exc
+    print(json.dumps(result, indent=2))
 
 
 def _stamp_valid_from(graph: Graph, revision: str) -> None:

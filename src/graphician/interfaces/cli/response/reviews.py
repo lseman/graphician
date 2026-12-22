@@ -5,78 +5,95 @@ Mirrors the Rust ``reviews.rs`` module.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
 
+def _record_tokens(record: dict[str, Any]) -> int:
+    return (len(json.dumps(record, ensure_ascii=True).encode("utf-8")) + 3) // 4
+
+
 def review_context_json(
-    graph,
-    base: str,
-    max_lines_per_file: int = 200,
-    token_budget: int = 1600,
+    graph, base: str, max_lines_per_file: int = 200, token_budget: int = 1600, *,
+    analysis: dict[str, Any] | None = None, limit: int = 25,
 ) -> dict[str, Any]:
-    """Token-budgeted review context for changed and impacted files.
-
-    Args:
-        graph: The code graph.
-        base: Git base ref.
-        max_lines_per_file: Max lines to include per file.
-        token_budget: Max tokens for snippets (~4 chars/token).
-
-    Returns:
-        Review context with change analysis and code snippets.
-    """
+    """Return changed-range snippets; the budget covers serialized snippet records."""
     from .temporal import detect_changes_json
 
-    analysis = detect_changes_json(graph, base, 2)
-
-    # Collect files from changed and impacted
-    files: list[str] = []
-    seen_files: set[str] = set()
-    for f in analysis.get("changed_files", []):
-        if f not in seen_files:
-            files.append(f)
-            seen_files.add(f)
-
-    for item in analysis.get("impacted", []):
-        if isinstance(item, dict):
-            source = item.get("source_uri")
-            if source and source not in seen_files:
-                files.append(source)
-                seen_files.add(source)
-
-    # Read file snippets within token budget
+    if token_budget < 0 or max_lines_per_file < 1 or limit < 1:
+        raise ValueError("Invalid review limits")
+    if analysis is None:
+        analysis = detect_changes_json(graph, base)
+    files = list(dict.fromkeys([
+        *analysis.get("changed_files", []),
+        *(item["source_uri"] for item in analysis.get("impacted", []) if item.get("source_uri")),
+    ]))
+    root = Path(analysis["repository_root"]) if analysis.get("repository_root") else None
     snippets: list[dict[str, Any]] = []
-    used_tokens = 0
-
-    for file_path in files:
-        if used_tokens >= token_budget:
+    used = 0
+    omitted = []
+    reasons = set()
+    for relative in files:
+        if len(snippets) >= limit:
+            reasons.add("result_limit")
             break
-        try:
-            snippet_text = file_snippet(file_path, max_lines_per_file)
-            tokens = max(len(snippet_text) // 4, 1)
-            if used_tokens + tokens > token_budget and snippets:
-                continue
-            used_tokens += tokens
-            snippets.append({
-                "path": file_path,
-                "tokens": tokens,
-                "changed_ranges": [],
-                "snippet": snippet_text,
-            })
-        except OSError:
+        if root is None:
+            omitted.append(relative)
             continue
-
+        path = (root / relative).resolve()
+        if not path.is_relative_to(root):
+            omitted.append(relative)
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+        except OSError:
+            omitted.append(relative)
+            continue
+        ranges = [h for h in analysis.get("changed_ranges", []) if h["file"] == relative]
+        anchors = sorted({max(1, h["line_start"]) for h in ranges}) or [1]
+        # Give each changed hunk a window instead of always reading the file header.
+        per_window = max(1, max_lines_per_file // len(anchors))
+        selected: set[int] = set()
+        for anchor in anchors:
+            start = max(0, min(anchor - 1, max(0, len(lines) - 1)) - min(3, per_window // 4))
+            selected.update(range(start, min(len(lines), start + per_window)))
+        positions = sorted(selected)[:max_lines_per_file]
+        record = {"path": relative, "changed_ranges": ranges,
+                  "snippet": "", "source_truncated": len(positions) < len(lines)}
+        # Include each line with its original number. Binary search a prefix to
+        # account for all JSON escaping and metadata, including the first record.
+        text = "".join(f"{i + 1}: {lines[i]}" for i in positions)
+        low, high = 0, len(text)
+        while low < high:
+            middle = (low + high + 1) // 2
+            candidate = {**record, "snippet": text[:middle],
+                         "source_truncated": middle < len(text) or record["source_truncated"]}
+            if used + _record_tokens(candidate) <= token_budget:
+                low = middle
+            else:
+                high = middle - 1
+        record["snippet"] = text[:low]
+        record["source_truncated"] = low < len(text) or record["source_truncated"]
+        if low < len(text):
+            reasons.add("token_budget")
+        if (not low and text) or used + _record_tokens(record) > token_budget:
+            omitted.append(relative)
+            reasons.add("token_budget")
+            continue
+        used += _record_tokens(record)
+        snippets.append(record)
     return {
-        "operation": "review_context",
-        "base": base,
-        "token_budget": token_budget,
-        "used_tokens": used_tokens,
-        "analysis": analysis,
-        "snippets": snippets,
+        "operation": "review_context", "base": base, "token_budget": token_budget,
+        "used_tokens": used, "token_budget_scope": "snippet_records", "analysis": analysis,
+        "analysis_state": analysis["analysis_state"], "mapping_precision": analysis["mapping_precision"],
+        **({"error": analysis["error"]} if "error" in analysis else {}),
+        "snippets": snippets, "omitted_files": omitted,
+        "truncated": bool(reasons), "truncation_reasons": sorted(reasons),
     }
 
 
@@ -86,6 +103,7 @@ def traverse_json(
     direction: str = "both",
     max_depth: int = 3,
     token_budget: int = 1200,
+    *, limit: int = 50,
 ) -> dict[str, Any]:
     """Traverse graph relationships from a target with a token budget.
 
@@ -99,6 +117,10 @@ def traverse_json(
     Returns:
         Traversal nodes with depth, degrees, etc.
     """
+    if direction not in {"in", "out", "both"}:
+        raise ValueError("direction must be in, out, or both")
+    if not 0 <= max_depth <= 8 or token_budget < 0 or not 1 <= limit <= 500:
+        raise ValueError("Invalid traversal limits")
     # Resolve target to node ID
     seed = _resolve(graph, target)
     if seed is None:
@@ -116,7 +138,7 @@ def traverse_json(
     used = 0
 
     while queue:
-        if used >= token_budget:
+        if len(nodes) >= limit or used >= token_budget:
             break
         node_id, depth = queue.popleft()
         node = graph.node(node_id) if hasattr(graph, "node") else None
@@ -142,8 +164,11 @@ def traverse_json(
             if hasattr(graph, "out_neighbors"):
                 item["out_degree"] = sum(1 for _ in graph.out_neighbors(node_id))
 
-            item_str = str(item)
-            used += max(len(item_str) // 4, 1)
+            tokens = _record_tokens(item)
+            if used + tokens > token_budget:
+                queue.appendleft((node_id, depth))
+                break
+            used += tokens
             nodes.append(item)
 
         if depth >= max_depth:
@@ -165,6 +190,9 @@ def traverse_json(
         "operation": "traverse",
         "direction": direction,
         "used_tokens": used,
+        "token_budget": token_budget,
+        "token_budget_scope": "node_records",
+        "truncated": bool(queue),
         "nodes": nodes,
     }
 

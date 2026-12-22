@@ -1,0 +1,766 @@
+{
+  "workspace": "/tmp/graphician-compare-2026-12-22-1fuf867h",
+  "manifest_sha256": "f11a60776b74ef1079f23b00ea7081b1f2bb3e939028d2a26f10c7345f43bec6",
+  "supplied_files": 602,
+  "supplied_bytes": 10551300,
+  "builds": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "build",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 5772.734820027836,
+      "peak_rss_kib": 217368,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-build-0.log",
+      "tool": "graphician",
+      "repetition": 0,
+      "graph_sha256": "0ba755f4dc8c89a729c023df3632c61db029680afc7f7c1f43c05c15111cc535",
+      "nodes": 21111,
+      "indexed_files": 602
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "init",
+        "--yes",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 3645.5224629607983,
+      "peak_rss_kib": 1077068,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-build-0.log",
+      "tool": "codegraph",
+      "repetition": 0,
+      "nodes": 23846,
+      "indexed_files": 600
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "init",
+        "--yes",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-1"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 3627.8044199571013,
+      "peak_rss_kib": 1104732,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-build-1.log",
+      "tool": "codegraph",
+      "repetition": 1,
+      "nodes": 23846,
+      "indexed_files": 600
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-1.db",
+        "build",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-1"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 5672.28240496479,
+      "peak_rss_kib": 218932,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-build-1.log",
+      "tool": "graphician",
+      "repetition": 1,
+      "graph_sha256": "0ba755f4dc8c89a729c023df3632c61db029680afc7f7c1f43c05c15111cc535",
+      "nodes": 21111,
+      "indexed_files": 602
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-2.db",
+        "build",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-2"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 5711.622086993884,
+      "peak_rss_kib": 218820,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-build-2.log",
+      "tool": "graphician",
+      "repetition": 2,
+      "graph_sha256": "0ba755f4dc8c89a729c023df3632c61db029680afc7f7c1f43c05c15111cc535",
+      "nodes": 21111,
+      "indexed_files": 602
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "init",
+        "--yes",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-2"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 3677.18918598257,
+      "peak_rss_kib": 1091332,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-build-2.log",
+      "tool": "codegraph",
+      "repetition": 2,
+      "nodes": 23846,
+      "indexed_files": 600
+    }
+  ],
+  "updates": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1483.7911130161956,
+      "peak_rss_kib": 153804,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-declaration-0.log",
+      "tool": "graphician",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 680.0561670097522,
+      "peak_rss_kib": 265520,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-declaration-0.log",
+      "tool": "codegraph",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 664.5106810028665,
+      "peak_rss_kib": 266240,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-declaration-1.log",
+      "tool": "codegraph",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1090.470103023108,
+      "peak_rss_kib": 147932,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-declaration-1.log",
+      "tool": "graphician",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1089.7427800227888,
+      "peak_rss_kib": 148404,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-declaration-2.log",
+      "tool": "graphician",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 671.2811359902844,
+      "peak_rss_kib": 281272,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-declaration-2.log",
+      "tool": "codegraph",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 654.9026230350137,
+      "peak_rss_kib": 265448,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-declaration-3.log",
+      "tool": "codegraph",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1100.4513999796472,
+      "peak_rss_kib": 147528,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-declaration-3.log",
+      "tool": "graphician",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1091.4258919656277,
+      "peak_rss_kib": 148640,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-declaration-4.log",
+      "tool": "graphician",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 4,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 654.1650609578937,
+      "peak_rss_kib": 265040,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-declaration-4.log",
+      "tool": "codegraph",
+      "declaration_replaced": true,
+      "edit_kind": "declaration",
+      "iteration": 4,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 957.3988159536384,
+      "peak_rss_kib": 147016,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-body-0.log",
+      "tool": "graphician",
+      "edit_kind": "body",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 660.2521130116656,
+      "peak_rss_kib": 278396,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-body-0.log",
+      "tool": "codegraph",
+      "edit_kind": "body",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 662.0194200077094,
+      "peak_rss_kib": 265104,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-body-1.log",
+      "tool": "codegraph",
+      "edit_kind": "body",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 947.6304170093499,
+      "peak_rss_kib": 148052,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-body-1.log",
+      "tool": "graphician",
+      "edit_kind": "body",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 938.615477993153,
+      "peak_rss_kib": 147348,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-body-2.log",
+      "tool": "graphician",
+      "edit_kind": "body",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 666.3604030036367,
+      "peak_rss_kib": 284216,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-body-2.log",
+      "tool": "codegraph",
+      "edit_kind": "body",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 662.9751109867357,
+      "peak_rss_kib": 267576,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-body-3.log",
+      "tool": "codegraph",
+      "edit_kind": "body",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 940.7662759767845,
+      "peak_rss_kib": 147860,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-body-3.log",
+      "tool": "graphician",
+      "edit_kind": "body",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 941.7585339979269,
+      "peak_rss_kib": 147136,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-body-4.log",
+      "tool": "graphician",
+      "edit_kind": "body",
+      "iteration": 4,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 676.4152870164253,
+      "peak_rss_kib": 286216,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-body-4.log",
+      "tool": "codegraph",
+      "edit_kind": "body",
+      "iteration": 4,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 141.54589298414066,
+      "peak_rss_kib": 42764,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-comment-0.log",
+      "tool": "graphician",
+      "edit_kind": "comment",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 662.084846990183,
+      "peak_rss_kib": 266440,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-comment-0.log",
+      "tool": "codegraph",
+      "edit_kind": "comment",
+      "iteration": 0,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 668.4157259878702,
+      "peak_rss_kib": 284708,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-comment-1.log",
+      "tool": "codegraph",
+      "edit_kind": "comment",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 137.68877601251006,
+      "peak_rss_kib": 43268,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-comment-1.log",
+      "tool": "graphician",
+      "edit_kind": "comment",
+      "iteration": 1,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 139.60255502024665,
+      "peak_rss_kib": 43356,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-comment-2.log",
+      "tool": "graphician",
+      "edit_kind": "comment",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 663.9837380498648,
+      "peak_rss_kib": 266116,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-comment-2.log",
+      "tool": "codegraph",
+      "edit_kind": "comment",
+      "iteration": 2,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 669.2186639993452,
+      "peak_rss_kib": 269752,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-comment-3.log",
+      "tool": "codegraph",
+      "edit_kind": "comment",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 140.04822203423828,
+      "peak_rss_kib": 42952,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-comment-3.log",
+      "tool": "graphician",
+      "edit_kind": "comment",
+      "iteration": 3,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db",
+        "update",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 139.77794599486515,
+      "peak_rss_kib": 43048,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-comment-4.log",
+      "tool": "graphician",
+      "edit_kind": "comment",
+      "iteration": 4,
+      "changed_hash_published": true
+    },
+    {
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "sync",
+        "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 657.9829420079477,
+      "peak_rss_kib": 274068,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-comment-4.log",
+      "tool": "codegraph",
+      "edit_kind": "comment",
+      "iteration": 4,
+      "changed_hash_published": true
+    }
+  ],
+  "codegraph_cli_sha256": "b14eb08626a388330eb259dfb6936db7d6b1b03bf7a0a78f0fe6bc360689c053",
+  "python": "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+  "mcp_inputs": {
+    "graphician": {
+      "source": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0",
+      "database": "/tmp/graphician-compare-2026-12-22-1fuf867h/graphician-0.db"
+    },
+    "codegraph": {
+      "source": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0",
+      "database": "/tmp/graphician-compare-2026-12-22-1fuf867h/codegraph-0/.codegraph/codegraph.db"
+    }
+  },
+  "summary": {
+    "graphician": {
+      "build_ms": 5711.622086993884,
+      "declaration_ms": 1091.4258919656277,
+      "body_ms": 941.7585339979269,
+      "comment_ms": 139.77794599486515
+    },
+    "codegraph": {
+      "build_ms": 3645.5224629607983,
+      "declaration_ms": 664.5106810028665,
+      "body_ms": 662.9751109867357,
+      "comment_ms": 663.9837380498648
+    }
+  },
+  "limitations": [
+    "Local pinned CodeGraph checkout, not a claim about its latest release",
+    "602 supplied Python files; CodeGraph indexes 600",
+    "Warm OS caches; Graphician GRAPHICIAN_WORKERS=1, CodeGraph default concurrency",
+    "Builds and edits use fresh CLI processes; watchers, daemons and telemetry disabled",
+    "Hash publication and declaration replacement checks; no cross-tool graph equivalence or agent success claim"
+  ],
+  "codegraph_commit": "6b9839fe13e62d8ea2836f49dbd043b0ef05b398",
+  "node_version": "v24.16.0",
+  "python_version": "3.12.14",
+  "graphician_python_source_sha256": "8fb0989bc8c9ed8135516e647ab6a181f2031db477abf7405cc58df9d7784fb2",
+  "graphician_clean_builds_equal": true
+}

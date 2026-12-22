@@ -13,7 +13,6 @@ from .search import (
     ranked_search,
     search_by_name,
     task_aware_search,
-    token_overlap_search,
 )
 from .trigram_index import (
     _compute_idf,
@@ -22,7 +21,6 @@ from .trigram_index import (
     _trigram_candidates,
 )
 from .types import SearchHit, SearchIntent
-from .utils import _graph_summary
 from .vocabulary import (
     SEARCH_STOPWORDS,
     _extract_query_identifiers,
@@ -39,7 +37,6 @@ __all__ = [
     "_extract_query_identifiers",
     "_fuzzy_score",
     "_get_trigram_index",
-    "_graph_summary",
     "_levenshtein",
     "_normalize_identifier",
     "_score_tiered",
@@ -53,5 +50,4 @@ __all__ = [
     "reciprocal_rank_boost",
     "search_by_name",
     "task_aware_search",
-    "token_overlap_search",
 ]

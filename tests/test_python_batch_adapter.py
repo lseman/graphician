@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician._extract import python as adapter
 from graphician.core import Graph
 
@@ -20,12 +19,8 @@ def canonical(graph):
         map(lambda row: json.dumps(row, sort_keys=True), edges))
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 def test_batch_matches_single_extraction_with_custom_identities(tmp_path, monkeypatch, native):
-    if native and not HAS_RUST:
-        pytest.skip("native extension unavailable")
-    if not native:
-        monkeypatch.setattr(adapter, "HAS_RUST", False)
     paths, qnames, source_paths = [], {}, {}
     for folder, module in [("left", "json"), ("right", "hashlib")]:
         path = tmp_path / folder / "shared.py"
@@ -43,9 +38,7 @@ def test_batch_matches_single_extraction_with_custom_identities(tmp_path, monkey
     assert canonical(batch) == canonical(single)
 
 
-def test_old_extension_batch_falls_back_before_adding_wrong_identities(tmp_path, monkeypatch):
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
+def test_incompatible_extension_batch_rejects_wrong_identities(tmp_path, monkeypatch):
     paths = [tmp_path / "left.py", tmp_path / "right.py"]
     for path in paths:
         path.write_text("import json\ndef run(value): return json.dumps(value)\n")
@@ -58,14 +51,13 @@ def test_old_extension_batch_falls_back_before_adding_wrong_identities(tmp_path,
     monkeypatch.setattr(adapter, "_rust_extract_parallel", legacy)
     qnames = {path: "custom::" + path.stem for path in paths}
     graph = Graph()
-    adapter.extract_python_files(paths, graph, file_qns=qnames)
-    assert all(graph.find_by_qname(name + "::run") is not None for name in qnames.values())
-    assert not any(node.qualified_name.startswith("file::") for _, node in graph.nodes())
+    with pytest.raises(RuntimeError, match="incorrect file identities"):
+        adapter.extract_python_files(paths, graph, file_qns=qnames)
+    assert graph.node_count() == 0
+
 
 
 def test_native_batch_default_names_remain_path_based_and_import_nodes_are_synthetic(tmp_path):
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
     paths = [tmp_path / "left.py", tmp_path / "right.py"]
     for path in paths:
         path.write_text("import json\ndef run(value): return json.dumps(value)\n")
@@ -79,8 +71,6 @@ def test_native_batch_default_names_remain_path_based_and_import_nodes_are_synth
 
 @pytest.mark.parametrize("record,missing", [({}, "path"), ({"path": "a.py"}, "source")])
 def test_raw_native_batch_reports_missing_fields_without_panicking(record, missing):
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
     from graphician._extract import extract_python_files
 
     with pytest.raises(ValueError, match="requires " + missing):

@@ -82,6 +82,7 @@ pub fn result_to_dict(py: Python, result: &ExtractionResult) -> PyResult<PyObjec
         dict.set_item("callee_qn", &call.callee_qn)?;
         dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
         dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
+        dict.set_item("scope", &call.scope)?;
         calls_list.append(dict)?;
     }
     output.set_item("nodes", nodes_list)?;

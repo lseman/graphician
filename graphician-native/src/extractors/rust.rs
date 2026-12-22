@@ -65,7 +65,8 @@ pub fn extract_rust_file(
         line_end: lines,
         source_text: Some(source_str.clone()),
         properties: std::iter::once(("dialect".to_string(), "rust".to_string()))
-            .chain(crate::parse_quality_properties(root)).collect(),
+            .chain(crate::parse_quality_properties(root))
+            .collect(),
     });
 
     // Primary extraction query
@@ -78,6 +79,7 @@ pub fn extract_rust_file(
             (trait_item) @trait
             (struct_item) @struct
             (enum_item) @enum
+            (enum_variant) @variant
             (mod_item) @module
             (union_item) @union
             (const_item) @const
@@ -173,7 +175,12 @@ pub fn extract_rust_file(
                     if name.is_empty() {
                         continue;
                     }
-                    let qn = format!("{}::{}", file_qn_full, name);
+                    let scope = rust_scope(&node, source.as_ref());
+                    let owner = std::iter::once(file_qn_full.as_str())
+                        .chain(scope.iter().map(String::as_str))
+                        .collect::<Vec<_>>()
+                        .join("::");
+                    let qn = format!("{}::{}", owner, name);
                     result.nodes.push(ExtractedNode {
                         kind: kind.to_string(),
                         qualified_name: qn.clone(),
@@ -185,10 +192,45 @@ pub fn extract_rust_file(
                         properties: vec![("dialect".to_string(), "rust".to_string())],
                     });
                     result.edges.push(ExtractedEdge {
-                        src_qn: file_qn_full.clone(),
+                        src_qn: owner,
                         dst_qn: qn,
                         kind: "defines".to_string(),
                         conf_class: "extracted".to_string(),
+                        confidence: 1.0,
+                        properties: vec![],
+                    });
+                }
+                "variant" | "module" => {
+                    let Some(name_node) = node.child_by_field_name("name") else {
+                        continue;
+                    };
+                    let name = text(&name_node, source.as_ref());
+                    let scope = rust_scope(&node, source.as_ref());
+                    let owner = std::iter::once(file_qn_full.as_str())
+                        .chain(scope.iter().map(String::as_str))
+                        .collect::<Vec<_>>()
+                        .join("::");
+                    let qn = format!("{}::{}", owner, name);
+                    result.nodes.push(ExtractedNode {
+                        kind: if cn == "variant" {
+                            "variable"
+                        } else {
+                            "module"
+                        }
+                        .into(),
+                        qualified_name: qn.clone(),
+                        name,
+                        source_uri: Some(file_path.into()),
+                        line_start: start,
+                        line_end: end,
+                        source_text: src_text,
+                        properties: vec![("dialect".into(), "rust".into())],
+                    });
+                    result.edges.push(ExtractedEdge {
+                        src_qn: owner,
+                        dst_qn: qn,
+                        kind: "defines".into(),
+                        conf_class: "extracted".into(),
                         confidence: 1.0,
                         properties: vec![],
                     });
@@ -233,7 +275,8 @@ pub fn extract_rust_file(
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
-                        .collect::<Vec<_>>().join("::");
+                        .collect::<Vec<_>>()
+                        .join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "constant".to_string(),
                         qualified_name: qn.clone(),
@@ -242,8 +285,13 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string()),
-                            ("role".to_string(), if cn == "const" { "constant" } else { "static" }.to_string())],
+                        properties: vec![
+                            ("dialect".to_string(), "rust".to_string()),
+                            (
+                                "role".to_string(),
+                                if cn == "const" { "constant" } else { "static" }.to_string(),
+                            ),
+                        ],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -266,7 +314,8 @@ pub fn extract_rust_file(
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
-                        .collect::<Vec<_>>().join("::");
+                        .collect::<Vec<_>>()
+                        .join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "variable".to_string(),
                         qualified_name: qn.clone(),
@@ -275,8 +324,13 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string()),
-                            ("role".to_string(), if cn == "const" { "constant" } else { "static" }.to_string())],
+                        properties: vec![
+                            ("dialect".to_string(), "rust".to_string()),
+                            (
+                                "role".to_string(),
+                                if cn == "const" { "constant" } else { "static" }.to_string(),
+                            ),
+                        ],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -299,7 +353,8 @@ pub fn extract_rust_file(
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
-                        .collect::<Vec<_>>().join("::");
+                        .collect::<Vec<_>>()
+                        .join("::");
                     result.nodes.push(ExtractedNode {
                         kind: "type".to_string(),
                         qualified_name: qn.clone(),
@@ -308,8 +363,10 @@ pub fn extract_rust_file(
                         line_start: start,
                         line_end: end,
                         source_text: src_text,
-                        properties: vec![("dialect".to_string(), "rust".to_string()),
-                            ("role".to_string(), "type_alias".to_string())],
+                        properties: vec![
+                            ("dialect".to_string(), "rust".to_string()),
+                            ("role".to_string(), "type_alias".to_string()),
+                        ],
                     });
                     result.edges.push(ExtractedEdge {
                         src_qn: file_qn_full.clone(),
@@ -497,7 +554,8 @@ fn extract_macros(
                             let qn = std::iter::once(file_qn)
                                 .chain(scope.iter().map(String::as_str))
                                 .chain(["macro", name.as_str()])
-                                .collect::<Vec<_>>().join("::");
+                                .collect::<Vec<_>>()
+                                .join("::");
                             result.nodes.push(ExtractedNode {
                                 kind: "macro".to_string(),
                                 qualified_name: qn.clone(),
@@ -506,8 +564,10 @@ fn extract_macros(
                                 line_start: start,
                                 line_end: end,
                                 source_text: super::javascript::scope_source(cap.node, source),
-                                properties: vec![("dialect".to_string(), "rust".to_string()),
-                                    ("role".to_string(), "macro".to_string())],
+                                properties: vec![
+                                    ("dialect".to_string(), "rust".to_string()),
+                                    ("role".to_string(), "macro".to_string()),
+                                ],
                             });
                             result.edges.push(ExtractedEdge {
                                 src_qn: file_qn.to_string(),
@@ -538,26 +598,36 @@ fn emit_imports_rust(
             stack.extend(node.named_children(&mut node.walk()));
             continue;
         }
-        let Some(argument) = node.child_by_field_name("argument") else { continue; };
+        let Some(argument) = node.child_by_field_name("argument") else {
+            continue;
+        };
         let mut paths = vec![(argument, String::new())];
         while let Some((item, prefix)) = paths.pop() {
             let join = |part: &str| {
-                if prefix.is_empty() { part.to_string() }
-                else if part.is_empty() || part == "self" { prefix.clone() }
-                else { format!("{}::{}", prefix, part) }
+                if prefix.is_empty() {
+                    part.to_string()
+                } else if part.is_empty() || part == "self" {
+                    prefix.clone()
+                } else {
+                    format!("{}::{}", prefix, part)
+                }
             };
             match item.kind() {
                 "scoped_use_list" => {
-                    let base = item.child_by_field_name("path")
-                        .map(|path| join(&text(&path, source))).unwrap_or(prefix);
+                    let base = item
+                        .child_by_field_name("path")
+                        .map(|path| join(&text(&path, source)))
+                        .unwrap_or(prefix);
                     if let Some(list) = item.child_by_field_name("list") {
                         paths.push((list, base));
                     }
                     continue;
                 }
                 "use_list" => {
-                    paths.extend(item.named_children(&mut item.walk())
-                        .map(|child| (child, prefix.clone())));
+                    paths.extend(
+                        item.named_children(&mut item.walk())
+                            .map(|child| (child, prefix.clone())),
+                    );
                     continue;
                 }
                 "use_as_clause" => {
@@ -570,20 +640,33 @@ fn emit_imports_rust(
                 _ => {}
             }
             let path_text = join(text(&item, source).trim());
-            if path_text.is_empty() { continue; }
+            if path_text.is_empty() {
+                continue;
+            }
             let module_qn = format!("module::{}", path_text);
-            if !result.nodes.iter().any(|node| node.qualified_name == module_qn) {
+            if !result
+                .nodes
+                .iter()
+                .any(|node| node.qualified_name == module_qn)
+            {
                 result.nodes.push(ExtractedNode {
-                    kind: "module".to_string(), qualified_name: module_qn.clone(),
-                    name: path_text, source_uri: None, line_start: 0, line_end: 0,
+                    kind: "module".to_string(),
+                    qualified_name: module_qn.clone(),
+                    name: path_text,
+                    source_uri: None,
+                    line_start: 0,
+                    line_end: 0,
                     source_text: None,
                     properties: vec![("dialect".to_string(), "rust".to_string())],
                 });
             }
             result.edges.push(ExtractedEdge {
-                src_qn: file_qn.to_string(), dst_qn: module_qn,
-                kind: "imports".to_string(), conf_class: "extracted".to_string(),
-                confidence: 1.0, properties: vec![],
+                src_qn: file_qn.to_string(),
+                dst_qn: module_qn,
+                kind: "imports".to_string(),
+                conf_class: "extracted".to_string(),
+                confidence: 1.0,
+                properties: vec![],
             });
         }
     }
@@ -622,7 +705,9 @@ fn rust_scope(node: &tree_sitter::Node, source: &[u8]) -> Vec<String> {
                     .or_else(|| parent.child_by_field_name("type"));
                 if let Some(mut type_node) = type_node {
                     while type_node.kind() == "generic_type" {
-                        let Some(base) = type_node.child_by_field_name("type") else { break; };
+                        let Some(base) = type_node.child_by_field_name("type") else {
+                            break;
+                        };
                         type_node = base;
                     }
                     let type_name = text(&type_node, source);
@@ -631,7 +716,7 @@ fn rust_scope(node: &tree_sitter::Node, source: &[u8]) -> Vec<String> {
                     }
                 }
             }
-            "trait_item" => {
+            "trait_item" | "enum_item" => {
                 // Get the trait name
                 let name_node = parent.child_by_field_name("name");
                 if let Some(name_node) = name_node {
@@ -694,6 +779,11 @@ fn emit_calls(
                         result.calls.push(CallPlaceholder {
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
+                            scope: if func.kind() == "scoped_identifier" {
+                                receiver.clone()
+                            } else {
+                                None
+                            },
                             receiver,
                             shadowed_bindings: Vec::new(),
                         });
@@ -757,6 +847,7 @@ fn emit_macro_calls(
                         caller_qn: caller_qn.to_string(),
                         callee_qn: format!("call::{}", name),
                         receiver: None,
+                        scope: None,
                         shadowed_bindings: Vec::new(),
                     });
                 }

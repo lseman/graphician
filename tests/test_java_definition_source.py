@@ -2,19 +2,16 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("crlf", [False, True])
 def test_java_exact_definition_source(tmp_path, native, crlf):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_java_file as extract
     else:
-        from graphician.extraction.languages.parsers.java import extract_file as extract
+        from graphician._extract.extractors import extract_java_file as extract
     method = "void work() {\n helper();\n}"
     declaration = "class Sample { " + method + " void neighbor() {} }"
     if crlf:

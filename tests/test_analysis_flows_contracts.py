@@ -18,7 +18,7 @@ from graphician.analysis.flows.entry_points import (
 )
 from graphician.analysis.flows.trace import _compute_criticality, _is_test_node, _trace_flow
 from graphician.analysis.flows.types import FlowOptions
-from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
+from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 
 
 def _node(name: str, **properties) -> Node:
@@ -87,7 +87,7 @@ def test_trace_filters_ambiguous_placeholders_and_honors_depth_and_cap() -> None
     graph.add_edge(first, second, Edge.extracted(EdgeKind.CALLS))
     graph.add_edge(entry, placeholder, Edge.extracted(EdgeKind.CALLS))
     ambiguous = Edge.extracted(EdgeKind.CALLS)
-    ambiguous.confidence = "ambiguous"
+    ambiguous.confidence = Confidence.AMBIGUOUS
     graph.add_edge(entry, second, ambiguous)
 
     shallow = _trace_flow(graph, entry, FlowOptions(max_depth=1, max_nodes_per_flow=10))
@@ -112,9 +112,9 @@ def test_flow_criticality_and_test_detection_boundaries() -> None:
 
 
 def test_native_flow_tracing_handles_placeholder_nodes_with_sparse_ids():
-    from graphician._extract import HAS_RUST, NativeGraph
+    from graphician._extract import NativeGraph
 
-    if not HAS_RUST or NativeGraph is None:
+    if not True or NativeGraph is None:
         pytest.skip("native graph unavailable")
     graph = Graph()
     removed = graph.add_node(_node("removed"))
@@ -133,9 +133,9 @@ def test_native_flow_tracing_handles_placeholder_nodes_with_sparse_ids():
 
 
 def test_native_flow_count_excludes_entries_below_minimum_size():
-    from graphician._extract import HAS_RUST, NativeGraph
+    from graphician._extract import NativeGraph
 
-    if not HAS_RUST or NativeGraph is None:
+    if not True or NativeGraph is None:
         pytest.skip("native graph unavailable")
     graph = Graph()
     graph.add_node(_node("main"))

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
 from graphician.interfaces.cli.response.flows import handle_flows, handle_test_coverage
 from graphician.interfaces.cli.response.impact import (
@@ -9,7 +11,7 @@ from graphician.interfaces.cli.response.impact import (
     handle_impact,
     hub_nodes_json,
 )
-from graphician.interfaces.cli.response.paths import _simple_paths, handle_paths
+from graphician.interfaces.cli.response.paths import handle_paths
 from graphician.interfaces.cli.response.search import (
     _fuzzy_match,
     find_related_json,
@@ -46,12 +48,11 @@ def _graph(tmp_path: Path):
 
 
 def test_path_response_resolves_names_and_returns_weighted_nodes(tmp_path: Path) -> None:
-    graph, main, helper, *_ = _graph(tmp_path)
+    graph, _main, _helper, *_ = _graph(tmp_path)
     result = handle_paths(graph, {"from": "app::main", "to": "app::helper", "max_hops": 2})
     assert result["operation"] == "paths"
     assert result["paths"][0]["nodes"][0]["qualified_name"] == "app::main"
     assert result["paths"][0]["nodes"][-1]["qualified_name"] == "app::helper"
-    assert _simple_paths(graph, main, helper, 2, 5)
     assert "valid qualified names" in handle_paths(graph, {"from": "missing", "to": "also-missing"})["error"]
 
 
@@ -107,13 +108,11 @@ def test_search_response_scores_exact_prefix_substring_and_fuzzy_matches(tmp_pat
 
 def test_context_pack_and_related_responses_follow_graph_neighborhood(tmp_path: Path) -> None:
     graph, *_ = _graph(tmp_path)
-    context = handle_context_pack(
-        graph, {"target": "app::main", "max_files": 5, "token_budget": 100}
-    )
-    assert context["target"] == "app::main"
-    assert any(path.endswith("app.py") for path in context["files"])
-    assert handle_context_pack(graph, {})["files"] == []
-    assert "target not found" in handle_context_pack(graph, {"target": "missing"})["error"]
+    context = handle_context_pack(graph, {"query": "main", "max_items": 5, "token_budget": 100})
+    assert context["operation"] == "context_pack"
+    assert context["context_pack"] == []  # This fixture has no stored snippets.
+    with pytest.raises(ValueError, match="requires a query"):
+        handle_context_pack(graph, {"target": "app::main"})
 
     related = find_related_json(graph, "app::main", limit=10)
     assert related["total"] == 2

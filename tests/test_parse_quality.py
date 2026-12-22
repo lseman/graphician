@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph, Node, NodeKind
 from graphician.interfaces.cli.response import tool_response
 from graphician.persistence.store import GraphStore
@@ -15,11 +14,9 @@ def language(request):
     return request.param
 
 
-@pytest.fixture(params=[False, True])
+@pytest.fixture(params=[True])
 def extract(request, language):
     if request.param:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         if language == "python":
             from graphician._extract.python import extract_python_file
             return extract_python_file
@@ -29,13 +26,13 @@ def extract(request, language):
         from graphician._extract.extractors import extract_javascript_file, extract_typescript_file
         return extract_javascript_file if language == "javascript" else extract_typescript_file
     if language == "python":
-        from graphician.extraction.languages.parsers.python import extract_file
+        from graphician._extract.python import extract_python_file as extract_file
     elif language == "go":
-        from graphician.extraction.languages.parsers.go import extract_file
+        from graphician._extract.extractors import extract_go_file as extract_file
     elif language == "javascript":
-        from graphician.extraction.languages.parsers.javascript import extract_file
+        from graphician._extract.extractors import extract_javascript_file as extract_file
     else:
-        from graphician.extraction.languages.parsers.typescript import extract_file
+        from graphician._extract.extractors import extract_typescript_file as extract_file
     return extract_file
 
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from graphician._extract.python import extract_python_file as extract_file
 from graphician.analysis.search import hybrid_search
 from graphician.analysis.search.content import content_search
 from graphician.core import Graph, Node, NodeKind
-from graphician.extraction.languages.parsers.python import extract_file
 from graphician.persistence.store import GraphStore
 
 
@@ -88,14 +88,11 @@ def test_declaration_in_another_file_does_not_replace_source():
     assert graph.node(nid).line_start == 2
 
 
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("implementation", [False, True])
 def test_every_overload_is_preserved_without_ambiguous_call_targets(tmp_path, engine, implementation):
-    from graphician._extract import HAS_RUST
     from graphician.extraction import call_resolution
 
-    if engine == "native" and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     source = ("from typing import overload\n@overload\ndef process(x: int) -> int: ...\n"
               "@overload\ndef process(x: str) -> str: ...\n")
     if implementation:

@@ -4,7 +4,6 @@ import importlib
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 from graphician.interfaces.cli.response import tool_response
 from graphician.persistence.store import GraphStore
@@ -15,12 +14,10 @@ from graphician.persistence.store import GraphStore
     ("java", ".java", "class Sample { void good() {} }\n", "Sample::good"),
     ("cpp", ".cpp", "void good() {}\n", "good"),
 ])
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("broken", [False, True])
 def test_remaining_language_diagnostics(tmp_path, language, suffix, source, good, native, broken):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         module = importlib.import_module("graphician._extract.extractors")
         extract = getattr(module, "extract_" + language + "_file")
     else:

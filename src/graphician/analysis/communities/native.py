@@ -1,4 +1,4 @@
-"""Bridge Graphician's graph model to the optional Rust community engine.
+"""Bridge Graphician's graph model to the required Rust community engine.
 
 Uses NativeGraph for zero-string-conversion community detection.
 """
@@ -8,13 +8,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..._extract import (
-    HAS_RUST,
+    CommunityOptions as RustCommunityOptions,
+)
+from ..._extract import (
     community_detection_infomap_from_native,
     community_detection_leiden_from_native,
     community_detection_louvain_from_native,
-)
-from ..._extract import (
-    CommunityOptions as RustCommunityOptions,
 )
 from ...core.graph import Graph
 from ...core.id import NodeId
@@ -26,14 +25,9 @@ def detect_native(
     graph: Graph,
     options: CommunityOptions,
     algorithm: str,
-) -> dict[NodeId, int] | None:
+) -> dict[NodeId, int]:
     """Run a native algorithm, or return ``None`` when the extension is absent."""
-    if not HAS_RUST or RustCommunityOptions is None:
-        return None
-
     snapshot = native_graph(graph)
-    if snapshot is None:
-        return None
     if graph.node_count() == 0:
         return {}
 
@@ -53,7 +47,7 @@ def detect_native(
     }
     function = functions.get(algorithm)
     if function is None:
-        return None
+        raise ValueError(f"Unknown community algorithm: {algorithm}")
 
     labels = function(snapshot, native_options)
     return {NodeId(int(node_id)): int(label) for node_id, label in labels.items()}

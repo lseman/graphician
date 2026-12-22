@@ -14,7 +14,8 @@ from ....core.node import NodeKind
 
 
 def handle_statement_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
-    from . import _required_str, _resolve_node
+    from .context import _resolve_node
+    from .parameters import _required_str
 
     target = _required_str(params, "target")
     node_id = _resolve_node(graph, target)

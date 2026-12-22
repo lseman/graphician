@@ -10,6 +10,7 @@ from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
+from graphician.core.source import source_bytes
 
 
 def _parse_quality(root: ts.Node) -> dict:
@@ -262,8 +263,7 @@ def _parse_source(
     language: ts.Language,
 ) -> tuple[ts.Tree, str, str, str]:
     """Parse a source file and return (tree, source_text, file_uri, file_qn)."""
-    with open(path, "rb") as f:
-        source = f.read()
+    source = source_bytes(path)
     parser = ts.Parser(language)
     tree = parser.parse(source)
     file_uri = str(path)

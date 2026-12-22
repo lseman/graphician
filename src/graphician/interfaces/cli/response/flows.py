@@ -62,12 +62,12 @@ def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[s
     Returns:
         Affected flows with base and hits.
     """
-    from .temporal import detect_changes_json
+    from .temporal import analysis_for_params
 
     base = params.get("base", "HEAD~1")
     limit = int(params.get("limit", 10))
 
-    analysis = detect_changes_json(graph, base, max_depth=2)
+    analysis = analysis_for_params(graph, db_path, params)
     payload = analysis.get("affected_flows", {
         "hits": [],
         "total": 0,
@@ -76,6 +76,7 @@ def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[s
 
     truncated_hits = payload.get("hits", [])[:limit]
     return {
+        **_analysis_state(analysis),
         "operation": "affected_flows",
         "base": base,
         "hits": truncated_hits,
@@ -94,13 +95,12 @@ def handle_blast_radius(graph, db_path: str, params: dict[str, Any]) -> dict[str
     Returns:
         Blast radius analysis with changed files, symbols, impacted nodes.
     """
-    from .temporal import detect_changes_json
+    from .temporal import analysis_for_params
 
     base = params.get("base", "HEAD~1")
-    max_depth = int(params.get("max_depth", 2))
     limit = int(params.get("limit", 25))
 
-    analysis = detect_changes_json(graph, base, max_depth=max_depth)
+    analysis = analysis_for_params(graph, db_path, params)
 
     changed_files = analysis.get("changed_files", [])[:limit]
     changed_symbols = analysis.get("changed_symbols", analysis.get("changed_nodes", []))[:limit]
@@ -110,6 +110,7 @@ def handle_blast_radius(graph, db_path: str, params: dict[str, Any]) -> dict[str
     })
 
     return {
+        **_analysis_state(analysis),
         "operation": "blast_radius",
         "base": base,
         "risk": analysis.get("risk", "low"),
@@ -135,14 +136,14 @@ def handle_test_coverage(graph, db_path: str, params: dict[str, Any]) -> dict[st
     Returns:
         Test coverage with covered/missing nodes.
     """
-    from .temporal import detect_changes_json
+    from .temporal import analysis_for_params
 
     base = params.get("base")
     target = params.get("target")
 
     if base:
         # Coverage for changed files
-        analysis = detect_changes_json(graph, base, max_depth=2)
+        analysis = analysis_for_params(graph, db_path, params)
         result = analysis.get("test_coverage", {
             "covered": [], "missing": [], "missing_count": 0,
         })
@@ -200,7 +201,8 @@ def handle_test_coverage(graph, db_path: str, params: dict[str, Any]) -> dict[st
     else:
         result = {"covered": [], "missing": [], "missing_count": 0}
 
-    return {"operation": "test_coverage", "result": result}
+    return {"operation": "test_coverage", "result": result,
+            **(_analysis_state(analysis) if base else {})}
 
 
 # ── Helpers ────────────────────────────────────────────────────────
@@ -226,3 +228,8 @@ def _ids_match(node: Any, node_id: Any) -> bool:
     if not hasattr(node, "id"):
         return False
     return node.id == node_id
+
+
+def _analysis_state(analysis: dict[str, Any]) -> dict[str, Any]:
+    return {key: analysis[key] for key in ("analysis_state", "mapping_precision", "warnings", "error")
+            if key in analysis}

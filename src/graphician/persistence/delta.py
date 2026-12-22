@@ -39,6 +39,13 @@ def apply_delta(
     """
     conn = store.conn
     with conn:
+        for name, (before_end, after_end) in delta.file_extents.items():
+            updated = conn.execute(
+                "UPDATE nodes SET line_end=? WHERE qualified_name=? AND kind='file' AND line_end IS ?",
+                (after_end, name, before_end),
+            )
+            if updated.rowcount != 1:
+                raise DeltaMismatchError(f"file extent changed outside extraction: {name}")
         changed: set[int] = set()
         removed: set[int] = set()
         for name in delta.nodes:

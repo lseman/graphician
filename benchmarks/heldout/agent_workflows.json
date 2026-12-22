@@ -1,0 +1,92 @@
+{
+  "label_policy": "Authored from pinned source before first indexing; these become development labels after this run. Calls mean direct lexical invocation, not callback scheduling or transitive reachability.",
+  "cases": [
+    {
+      "name": "packaging",
+      "repository": "https://github.com/pypa/packaging",
+      "commit": "f58537628042c7f29780b9d33f31597e7fc9d664",
+      "query": "parse_wheel_filename",
+      "file": "src/packaging/utils.py",
+      "symbol": "parse_wheel_filename",
+      "calls": [
+        [
+          "parse_wheel_filename",
+          "canonicalize_name",
+          true
+        ],
+        [
+          "parse_sdist_filename",
+          "canonicalize_name",
+          true
+        ],
+        [
+          "parse_wheel_filename",
+          "parse_sdist_filename",
+          false
+        ],
+        [
+          "parse_sdist_filename",
+          "parse_wheel_filename",
+          false
+        ],
+        [
+          "canonicalize_name",
+          "parse_wheel_filename",
+          false
+        ]
+      ],
+      "source_sha256": "d05dc787d385b9182b8538066549792b6d85bf560fdad665d73ff680eea42620"
+    },
+    {
+      "name": "p-limit",
+      "repository": "https://github.com/sindresorhus/p-limit",
+      "commit": "7d14b3f04aa990f621a853e24e2a4b796baf1ec9",
+      "query": "validateConcurrency",
+      "file": "index.js",
+      "symbol": "validateConcurrency",
+      "calls": [
+        [
+          "pLimit",
+          "validateConcurrency",
+          true
+        ],
+        [
+          "limitFunction",
+          "pLimit",
+          true
+        ],
+        [
+          "next",
+          "resumeNext",
+          true
+        ],
+        [
+          "run",
+          "next",
+          true
+        ],
+        [
+          "validateConcurrency",
+          "pLimit",
+          false
+        ],
+        [
+          "resumeNext",
+          "next",
+          false
+        ],
+        [
+          "run",
+          "enqueue",
+          false
+        ],
+        [
+          "pLimit",
+          "enqueue",
+          false
+        ]
+      ],
+      "source_sha256": "4c87c6def171663d055c973f0afad6b85012483d5d3ddd8c17d3763c77e90279"
+    }
+  ]
+}

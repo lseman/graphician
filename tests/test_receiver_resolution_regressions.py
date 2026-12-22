@@ -4,24 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
+from graphician._extract.python import extract_python_file as extract_file
 from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 from graphician.extraction.call_resolution import (
     _resolve_call_placeholders_native,
-    _resolve_call_placeholders_python,
     common_prefix_len,
+    resolve_call_placeholders,
 )
-from graphician.extraction.languages.parsers.python import extract_file
 
 
-@pytest.fixture(params=["python", "native"])
+@pytest.fixture(params=["native"])
 def resolve(request):
     if request.param == "native":
-        if not HAS_RUST:
-            pytest.skip("native extension is unavailable")
         # Call the native adapter directly: a silent fallback must not pass parity tests.
         return _resolve_call_placeholders_native
-    return _resolve_call_placeholders_python
+    return resolve_call_placeholders
 
 
 def add(graph, name, path, kind=NodeKind.FUNCTION, source=""):

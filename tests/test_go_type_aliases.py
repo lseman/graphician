@@ -2,19 +2,16 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("target", ["struct { Value int }", "interface { Save() }", "int", "Box[int]"])
 def test_go_alias_kind_and_role(tmp_path, native, target):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
     path = tmp_path / "sample.go"
     path.write_text("package sample\ntype Box[T any] struct {}\n"
                     + f"type Alias = {target}\ntype Named struct {{ Value int }}\n")

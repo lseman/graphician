@@ -40,6 +40,16 @@ def test_watcher_refreshes_under_lock_then_preserves_no_change_fast_path(project
     root, _, out, pipeline, store = project
     build = pipeline.build
     builds = []
+    extractions = []
+    extract = pipeline.extract_file
+
+    def locked_extract(path, root):
+        with rebuild_lock(out) as acquired:
+            assert not acquired, "incremental extraction must retain the watcher lock"
+        extractions.append(path)
+        return extract(path, root)
+
+    monkeypatch.setattr(pipeline, "extract_file", locked_extract)
 
     def locked_build(path, **kwargs):
         with rebuild_lock(out) as acquired:
@@ -64,7 +74,8 @@ def test_watcher_refreshes_under_lock_then_preserves_no_change_fast_path(project
     source = root / "example.ts"
     source.write_text("export function run() {}\nexport function added() {}\n")
     assert watch._run_update(store, pipeline, root, out)
-    assert len(builds) == 2, "the incremental refresh must extract under the same lock"
+    assert len(builds) == 1, "declaration updates should not rebuild the full graph"
+    assert source in extractions, "the incremental refresh must extract under the same lock"
     assert store.load_graph().find_by_qname("file::example.ts::added") is not None
     assert store.get_metadata("extraction_fingerprint") == "new"
 

@@ -53,7 +53,10 @@ def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
     """
     # The engine normalizes identifier matching itself. Preserve case here so
     # source retrieval can split camelCase and recognize exact qualified names.
-    query = params.get("query", params.get("target", "")).strip()
+    query = params.get("query")
+    if not isinstance(query, str):
+        raise ValueError("search requires a string query")
+    query = query.strip()
     limit = int(params.get("limit", 50))
 
     if not query:
@@ -67,79 +70,16 @@ def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
 
 
 def handle_context_pack(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
-    """Build a context pack around a target symbol.
-
-    Args:
-        graph: The code graph.
-        params: Parameters (target, max_files, token_budget).
-
-    Returns:
-        Context pack with related nodes and source snippets.
-    """
-    if "query" in params:
-        from ....analysis.context_pack import build_context_pack
-
-        return {"operation": "context_pack", **build_context_pack(
-            graph, params["query"], intent=params.get("intent", "implementation"),
-            token_budget=int(params.get("token_budget", 2400)),
-            max_items=int(params.get("max_items", 20)), store=store,
-        )}
-    target = params.get("target", "")
-    max_files = int(params.get("max_files", 10))
-    token_budget = int(params.get("token_budget", 4000))
-
-    if not target:
-        return {"operation": "context_pack", "files": []}
-
-    nid = graph.find_by_qname(target) if hasattr(graph, "find_by_qname") else None
-    if nid is None:
-        for node_id, node in graph.nodes():
-            if node.qualified_name == target or node.name == target:
-                nid = node_id
-                break
-
-    if nid is None:
-        return {"operation": "context_pack", "files": [], "error": f"target not found: {target}"}
-
-    # Collect files from neighbors
-    files: dict[str, int] = {}
-    files[target] = 1
-    token_used = 0
-
-    # BFS for neighbors
-    from collections import deque
-
-    queue = deque([(nid, 0)])
-    seen = {nid}
-    while queue and len(files) < max_files:
-        current, depth = queue.popleft()
-        if depth > 2 or token_used >= token_budget:
-            break
-
-        for next_nid in _out_ids(graph, current) + _in_ids(graph, current):
-            if next_nid not in seen:
-                seen.add(next_nid)
-                node = graph.node(next_nid) if hasattr(graph, "node") else None
-                if node is None:
-                    for _, n in graph.nodes():
-                        if _ids_match(n, next_nid):
-                            node = n
-                            break
-                if node:
-                    source = node.source_uri or ""
-                    if source:
-                        files[source] = files.get(source, 0) + 1
-                        token_used += max(len(source) // 4, 1)
-                    if depth < 1:
-                        queue.append((next_nid, depth + 1))
-
-    return {
-        "operation": "context_pack",
-        "target": target,
-        "files": list(files.keys()),
-        "token_budget": token_budget,
-        "token_used": token_used,
-    }
+    """Build a budgeted source context pack from a query."""
+    from ....analysis.context_pack import build_context_pack
+    query = params.get("query")
+    if not isinstance(query, str):
+        raise ValueError("context_pack requires a query; target-only context packs are no longer supported")
+    return {"operation": "context_pack", **build_context_pack(
+        graph, query, intent=params.get("intent", "implementation"),
+        token_budget=int(params.get("token_budget", 2400)),
+        max_items=int(params.get("max_items", 20)), store=store,
+    )}
 
 
 def find_related_json(graph, target: str, line: int | None = None, limit: int = 25) -> dict[str, Any]:

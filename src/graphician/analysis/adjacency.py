@@ -192,26 +192,14 @@ def build_scipy_adjacency(
     Returns:
         (scipy CSR matrix, nodes list, node_to_idx mapping)
 
-    Note: Requires scipy to be installed. Falls back to numpy arrays if unavailable.
+    Note: Requires scipy to be installed. An unavailable scipy dependency raises ImportError.
     """
-    try:
-        from scipy.sparse import csr_array
-    except ImportError:
-        # Fall back to numpy arrays
-        row_ptr, col_idx, edge_weight, nodes, node_to_idx = build_adjacency_matrix(graph, config)
-        import warnings
-        warnings.warn(
-            "scipy not available, returning numpy CSR arrays instead of csr_array",
-            UserWarning, stacklevel=2,
-        )
-        # Return as tuple compatible with the function signature
-        return (None, nodes, node_to_idx)
+    from scipy.sparse import csr_array
 
     row_ptr, col_idx, edge_weight, nodes, node_to_idx = build_adjacency_matrix(graph, config)
     n = len(nodes)
 
     # Build scipy CSR matrix
-    from scipy.sparse import csr_array
 
     data = edge_weight
     indices = col_idx

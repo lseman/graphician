@@ -64,7 +64,8 @@ pub fn extract_go_file(
         line_end: lines,
         source_text: Some(source_str.clone()),
         properties: std::iter::once(("dialect".to_string(), "go".to_string()))
-            .chain(crate::parse_quality_properties(root)).collect(),
+            .chain(crate::parse_quality_properties(root))
+            .collect(),
     });
 
     // Primary extraction query
@@ -95,197 +96,210 @@ pub fn extract_go_file(
     }
     captures.sort_by_key(|cap| query.capture_names()[cap.index as usize] != "type_decl");
     for cap in captures {
-            let cn = query.capture_names()[cap.index as usize];
-            let node = cap.node;
-            if matches!(cn, "type_decl" | "var" | "const")
-                && std::iter::successors(node.parent(), |parent| parent.parent()).any(|parent| {
-                    matches!(parent.kind(), "function_declaration" | "method_declaration" | "func_literal")
-                }) {
-                continue;
+        let cn = query.capture_names()[cap.index as usize];
+        let node = cap.node;
+        if matches!(cn, "type_decl" | "var" | "const")
+            && std::iter::successors(node.parent(), |parent| parent.parent()).any(|parent| {
+                matches!(
+                    parent.kind(),
+                    "function_declaration" | "method_declaration" | "func_literal"
+                )
+            })
+        {
+            continue;
+        }
+        let declaration = if matches!(cn, "var" | "const") {
+            node.parent().unwrap_or(node)
+        } else {
+            node
+        };
+        let start = declaration.start_position().row + 1;
+        let end = declaration.end_position().row + 1;
+        let src_text = super::javascript::scope_source(declaration, source.as_ref());
+
+        match cn {
+            "function" | "method" => {
+                let Some(name_node) = node.child_by_field_name("name") else {
+                    continue;
+                };
+                let name = text(&name_node, source.as_ref());
+                if name.is_empty() || name == "_" {
+                    continue;
+                }
+
+                let is_test = file_is_test;
+                let is_method = cn == "method";
+                let kind = if is_method { "method" } else { "function" };
+
+                let mut props = vec![("dialect".to_string(), "go".to_string())];
+                if is_test {
+                    props.push(("is_test".to_string(), "true".to_string()));
+                }
+
+                // For methods, extract receiver type
+                let receiver_type = if is_method {
+                    extract_go_receiver(&node, source.as_ref())
+                } else {
+                    None
+                };
+
+                let qn = if is_method {
+                    match &receiver_type {
+                        Some(rt) => format!("{}::{}::{}", file_qn_full, rt, name),
+                        None => format!("{}::{}", file_qn_full, name),
+                    }
+                } else {
+                    format!("{}::{}", file_qn_full, name)
+                };
+
+                result.nodes.push(ExtractedNode {
+                    kind: kind.to_string(),
+                    qualified_name: qn.clone(),
+                    name: name.clone(),
+                    source_uri: Some(file_path.to_string()),
+                    line_start: start,
+                    line_end: end,
+                    source_text: src_text.clone(),
+                    properties: props,
+                });
+                result.edges.push(ExtractedEdge {
+                    src_qn: file_qn_full.clone(),
+                    dst_qn: qn.clone(),
+                    kind: "defines".to_string(),
+                    conf_class: "extracted".to_string(),
+                    confidence: 1.0,
+                    properties: vec![],
+                });
+
+                // Calls
+                if let Some(body) = node.child_by_field_name("body") {
+                    emit_calls(&body, source.as_ref(), &qn, &mut result);
+                }
+
+                // If we extracted a receiver type, add it as a node
+                if let Some(rt) = receiver_type {
+                    let type_qn = format!("{}::{}", file_qn_full, rt);
+                    if !result.nodes.iter().any(|n| n.qualified_name == type_qn) {
+                        result.nodes.push(ExtractedNode {
+                            kind: "class".to_string(),
+                            qualified_name: type_qn.clone(),
+                            name: rt.clone(),
+                            source_uri: None,
+                            line_start: 0,
+                            line_end: 0,
+                            source_text: None,
+                            properties: vec![("dialect".to_string(), "go".to_string())],
+                        });
+                        result.edges.push(ExtractedEdge {
+                            src_qn: file_qn_full.clone(),
+                            dst_qn: type_qn,
+                            kind: "defines".to_string(),
+                            conf_class: "extracted".to_string(),
+                            confidence: 1.0,
+                            properties: vec![],
+                        });
+                    }
+                }
             }
-            let declaration = if matches!(cn, "var" | "const") {
-                node.parent().unwrap_or(node)
-            } else {
-                node
-            };
-            let start = declaration.start_position().row + 1;
-            let end = declaration.end_position().row + 1;
-            let src_text = super::javascript::scope_source(declaration, source.as_ref());
-
-            match cn {
-                "function" | "method" => {
-                    let Some(name_node) = node.child_by_field_name("name") else {
-                        continue;
-                    };
-                    let name = text(&name_node, source.as_ref());
-                    if name.is_empty() || name == "_" {
-                        continue;
-                    }
-
-                    let is_test = file_is_test;
-                    let is_method = cn == "method";
-                    let kind = if is_method { "method" } else { "function" };
-
-                    let mut props = vec![("dialect".to_string(), "go".to_string())];
-                    if is_test {
-                        props.push(("is_test".to_string(), "true".to_string()));
-                    }
-
-                    // For methods, extract receiver type
-                    let receiver_type = if is_method {
-                        extract_go_receiver(&node, source.as_ref())
+            "type_decl" => {
+                let Some(name_node) = node.child_by_field_name("name") else {
+                    continue;
+                };
+                let name = text(&name_node, source.as_ref());
+                if name.is_empty() || name == "_" {
+                    continue;
+                }
+                let qn = format!("{}::{}", file_qn_full, name);
+                let mut properties = vec![("dialect".to_string(), "go".to_string())];
+                if node.kind() == "type_alias" {
+                    properties.push(("role".to_string(), "type_alias".to_string()));
+                }
+                result.nodes.push(ExtractedNode {
+                    kind: if node.kind() == "type_spec"
+                        && node
+                            .child_by_field_name("type")
+                            .is_some_and(|kind| kind.kind() == "struct_type")
+                    {
+                        "class"
                     } else {
-                        None
-                    };
-
-                    let qn = if is_method {
-                        match &receiver_type {
-                            Some(rt) => format!("{}::{}::{}", file_qn_full, rt, name),
-                            None => format!("{}::{}", file_qn_full, name),
-                        }
-                    } else {
-                        format!("{}::{}", file_qn_full, name)
-                    };
-
-                    result.nodes.push(ExtractedNode {
-                        kind: kind.to_string(),
-                        qualified_name: qn.clone(),
-                        name: name.clone(),
-                        source_uri: Some(file_path.to_string()),
-                        line_start: start,
-                        line_end: end,
-                        source_text: src_text.clone(),
-                        properties: props,
-                    });
-                    result.edges.push(ExtractedEdge {
-                        src_qn: file_qn_full.clone(),
-                        dst_qn: qn.clone(),
-                        kind: "defines".to_string(),
-                        conf_class: "extracted".to_string(),
-                        confidence: 1.0,
-                        properties: vec![],
-                    });
-
-                    // Calls
-                    if let Some(body) = node.child_by_field_name("body") {
-                        emit_calls(&body, source.as_ref(), &qn, &mut result);
+                        "type"
                     }
-
-                    // If we extracted a receiver type, add it as a node
-                    if let Some(rt) = receiver_type {
-                        let type_qn = format!("{}::{}", file_qn_full, rt);
-                        if !result.nodes.iter().any(|n| n.qualified_name == type_qn) {
-                            result.nodes.push(ExtractedNode {
-                                kind: "class".to_string(),
-                                qualified_name: type_qn.clone(),
-                                name: rt.clone(),
-                                source_uri: None,
-                                line_start: 0,
-                                line_end: 0,
-                                source_text: None,
-                                properties: vec![("dialect".to_string(), "go".to_string())],
-                            });
-                            result.edges.push(ExtractedEdge {
-                                src_qn: file_qn_full.clone(),
-                                dst_qn: type_qn,
-                                kind: "defines".to_string(),
-                                conf_class: "extracted".to_string(),
-                                confidence: 1.0,
-                                properties: vec![],
-                            });
-                        }
-                    }
-                }
-                "type_decl" => {
-                    let Some(name_node) = node.child_by_field_name("name") else {
-                        continue;
-                    };
-                    let name = text(&name_node, source.as_ref());
-                    if name.is_empty() || name == "_" {
-                        continue;
-                    }
-                    let qn = format!("{}::{}", file_qn_full, name);
-                    let mut properties = vec![("dialect".to_string(), "go".to_string())];
-                    if node.kind() == "type_alias" {
-                        properties.push(("role".to_string(), "type_alias".to_string()));
-                    }
-                    result.nodes.push(ExtractedNode {
-                        kind: if node.kind() == "type_spec" && node.child_by_field_name("type").is_some_and(|kind| kind.kind() == "struct_type") { "class" } else { "type" }.to_string(),
-                        qualified_name: qn.clone(),
-                        name: name.clone(),
-                        source_uri: Some(file_path.to_string()),
-                        line_start: start,
-                        line_end: end,
-                        source_text: src_text,
-                        properties,
-                    });
-                    result.edges.push(ExtractedEdge {
-                        src_qn: file_qn_full.clone(),
-                        dst_qn: qn,
-                        kind: "defines".to_string(),
-                        conf_class: "extracted".to_string(),
-                        confidence: 1.0,
-                        properties: vec![],
-                    });
-                }
-                "var" => {
-                    let name = text(
-                        &node.child_by_field_name("spec").unwrap_or(node),
-                        source.as_ref(),
-                    );
-                    if name.is_empty() || name == "_" {
-                        continue;
-                    }
-                    let qn = format!("{}::{}", file_qn_full, name);
-                    result.nodes.push(ExtractedNode {
-                        kind: "variable".to_string(),
-                        qualified_name: qn.clone(),
-                        name: name.clone(),
-                        source_uri: Some(file_path.to_string()),
-                        line_start: start,
-                        line_end: end,
-                        source_text: src_text,
-                        properties: vec![("dialect".to_string(), "go".to_string())],
-                    });
-                    result.edges.push(ExtractedEdge {
-                        src_qn: file_qn_full.clone(),
-                        dst_qn: qn,
-                        kind: "defines".to_string(),
-                        conf_class: "extracted".to_string(),
-                        confidence: 1.0,
-                        properties: vec![],
-                    });
-                }
-                "const" => {
-                    let name = text(
-                        &node.child_by_field_name("spec").unwrap_or(node),
-                        source.as_ref(),
-                    );
-                    if name.is_empty() || name == "_" {
-                        continue;
-                    }
-                    let qn = format!("{}::{}", file_qn_full, name);
-                    result.nodes.push(ExtractedNode {
-                        kind: "variable".to_string(),
-                        qualified_name: qn.clone(),
-                        name: name.clone(),
-                        source_uri: Some(file_path.to_string()),
-                        line_start: start,
-                        line_end: end,
-                        source_text: src_text,
-                        properties: vec![("dialect".to_string(), "go".to_string())],
-                    });
-                    result.edges.push(ExtractedEdge {
-                        src_qn: file_qn_full.clone(),
-                        dst_qn: qn,
-                        kind: "defines".to_string(),
-                        conf_class: "extracted".to_string(),
-                        confidence: 1.0,
-                        properties: vec![],
-                    });
-                }
-                _ => {}
+                    .to_string(),
+                    qualified_name: qn.clone(),
+                    name: name.clone(),
+                    source_uri: Some(file_path.to_string()),
+                    line_start: start,
+                    line_end: end,
+                    source_text: src_text,
+                    properties,
+                });
+                result.edges.push(ExtractedEdge {
+                    src_qn: file_qn_full.clone(),
+                    dst_qn: qn,
+                    kind: "defines".to_string(),
+                    conf_class: "extracted".to_string(),
+                    confidence: 1.0,
+                    properties: vec![],
+                });
             }
+            "var" => {
+                let name = text(
+                    &node.child_by_field_name("spec").unwrap_or(node),
+                    source.as_ref(),
+                );
+                if name.is_empty() || name == "_" {
+                    continue;
+                }
+                let qn = format!("{}::{}", file_qn_full, name);
+                result.nodes.push(ExtractedNode {
+                    kind: "variable".to_string(),
+                    qualified_name: qn.clone(),
+                    name: name.clone(),
+                    source_uri: Some(file_path.to_string()),
+                    line_start: start,
+                    line_end: end,
+                    source_text: src_text,
+                    properties: vec![("dialect".to_string(), "go".to_string())],
+                });
+                result.edges.push(ExtractedEdge {
+                    src_qn: file_qn_full.clone(),
+                    dst_qn: qn,
+                    kind: "defines".to_string(),
+                    conf_class: "extracted".to_string(),
+                    confidence: 1.0,
+                    properties: vec![],
+                });
+            }
+            "const" => {
+                let name = text(
+                    &node.child_by_field_name("spec").unwrap_or(node),
+                    source.as_ref(),
+                );
+                if name.is_empty() || name == "_" {
+                    continue;
+                }
+                let qn = format!("{}::{}", file_qn_full, name);
+                result.nodes.push(ExtractedNode {
+                    kind: "variable".to_string(),
+                    qualified_name: qn.clone(),
+                    name: name.clone(),
+                    source_uri: Some(file_path.to_string()),
+                    line_start: start,
+                    line_end: end,
+                    source_text: src_text,
+                    properties: vec![("dialect".to_string(), "go".to_string())],
+                });
+                result.edges.push(ExtractedEdge {
+                    src_qn: file_qn_full.clone(),
+                    dst_qn: qn,
+                    kind: "defines".to_string(),
+                    conf_class: "extracted".to_string(),
+                    confidence: 1.0,
+                    properties: vec![],
+                });
+            }
+            _ => {}
+        }
     }
 
     // Extract imports
@@ -320,7 +334,11 @@ fn extract_imports(
                 continue;
             }
             let module_qn = format!("module::{}", module);
-            if !result.nodes.iter().any(|node| node.qualified_name == module_qn) {
+            if !result
+                .nodes
+                .iter()
+                .any(|node| node.qualified_name == module_qn)
+            {
                 result.nodes.push(ExtractedNode {
                     kind: "module".to_string(),
                     qualified_name: module_qn.clone(),
@@ -340,7 +358,10 @@ fn extract_imports(
                 confidence: 1.0,
                 properties: vec![],
             });
-        } else if matches!(node.kind(), "source_file" | "import_declaration" | "import_spec_list") {
+        } else if matches!(
+            node.kind(),
+            "source_file" | "import_declaration" | "import_spec_list"
+        ) {
             stack.extend(node.named_children(&mut node.walk()));
         }
     }
@@ -389,7 +410,9 @@ fn emit_calls(
                     "selector_expression" => {
                         if let Some(sel_name) = func.child_by_field_name("field") {
                             name = Some(text(&sel_name, source));
-                            receiver = func.child_by_field_name("operand").map(|operand| text(&operand, source));
+                            receiver = func
+                                .child_by_field_name("operand")
+                                .map(|operand| text(&operand, source));
                         }
                     }
                     _ => {}
@@ -400,6 +423,7 @@ fn emit_calls(
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
                             receiver,
+                            scope: None,
                             shadowed_bindings: Vec::new(),
                         });
                     }

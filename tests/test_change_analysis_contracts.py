@@ -58,8 +58,9 @@ def test_risk_and_test_coverage_use_tested_by_source_semantics() -> None:
     # New CRG-style model: secure has 1 test → test_coverage=0.25 (low)
     # Has 4 security keywords matched → security_sensitivity=0.20
     # Has 12 callers → caller_count=0.10
-    assert secure_risk["test"] == 0  # backward-compat: 0 = has test coverage
-    assert secure_risk["security"] > 0.0  # security keywords matched
+    factors = {item["name"]: item["score"] for item in secure_risk["factors"]}
+    assert factors["test_coverage"] == 0.25
+    assert "security_sensitive" in secure_risk["reasons"]
     assert "security_sensitive" in secure_risk["reasons"]
     assert "many_callers" in secure_risk["reasons"]
     # helper has no tests, no callers → only test_coverage factor

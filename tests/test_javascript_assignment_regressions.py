@@ -4,17 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
+from graphician._extract.extractors import extract_javascript_file as extract_file
 from graphician.analysis.search import hybrid_search
 from graphician.core import EdgeKind, Graph
-from graphician.extraction.languages.parsers.javascript import extract_file
 
 
-@pytest.fixture(params=["python", "native"])
+@pytest.fixture(params=["native"])
 def extractor(request):
     if request.param == "native":
-        if not HAS_RUST:
-            pytest.skip("native extension is not installed")
         from graphician._extract.extractors import extract_javascript_file
 
         return extract_javascript_file
@@ -237,16 +234,14 @@ def test_call_extraction_does_not_apply_other_languages_name_filters(tmp_path, e
     assert targets == {"call::" + name}
 
 
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("engine", ["native"])
 def test_private_and_builtin_named_project_functions_remain_resolvable(tmp_path, extractor, engine):
     from graphician.extraction import call_resolution
-    if engine == "native" and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     path = tmp_path / "api.js"
     path.write_text("function set(value) { return value; }\nfunction _helper(value) { return set(value); }\nfunction run(value) { return _helper(value); }\n")
     graph = Graph()
     extractor(path, graph, file_qn="file::api.js", source_path=Path("api.js"))
-    resolver = (call_resolution._resolve_call_placeholders_python if engine == "python"
+    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
                 else call_resolution._resolve_call_placeholders_native)
     resolver(graph)
     for caller_name, target_name in [("run", "_helper"), ("_helper", "set")]:
@@ -256,18 +251,16 @@ def test_private_and_builtin_named_project_functions_remain_resolvable(tmp_path,
         assert targets == {"file::api.js::" + target_name}
 
 
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("arrow", [False, True])
 def test_assigned_arrow_does_not_bind_this_to_its_property_owner(tmp_path, extractor, engine, arrow):
     from graphician.extraction import call_resolution
-    if engine == "native" and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     path = tmp_path / "api.js"
     value = "() => this.save()" if arrow else "function () { this.save(); }"
     path.write_text("const api = {}; api.save = function () {}; api.run = " + value + ";")
     graph = Graph()
     extractor(path, graph, file_qn="file::api.js", source_path=Path("api.js"))
-    resolver = (call_resolution._resolve_call_placeholders_python if engine == "python"
+    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
                 else call_resolution._resolve_call_placeholders_native)
     resolver(graph)
     caller = graph.find_by_qname("file::api.js::api::run")
@@ -276,18 +269,16 @@ def test_assigned_arrow_does_not_bind_this_to_its_property_owner(tmp_path, extra
     assert targets == ({"call::save"} if arrow else {"file::api.js::api::save"})
 
 
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("arrow", [False, True])
 def test_nested_arrow_inherits_method_this_while_regular_function_does_not(tmp_path, extractor, engine, arrow):
     from graphician.extraction import call_resolution
-    if engine == "native" and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     value = "() => this.save()" if arrow else "function () { this.save(); }"
     path = tmp_path / "api.js"
     path.write_text("class Service { save() {} run() { const task = " + value + "; accept(task); } }\nclass Other { save() {} }")
     graph = Graph()
     extractor(path, graph, file_qn="file::api.js", source_path=Path("api.js"))
-    resolver = (call_resolution._resolve_call_placeholders_python if engine == "python"
+    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
                 else call_resolution._resolve_call_placeholders_native)
     resolver(graph)
     caller = graph.find_by_qname("file::api.js::Service::run::task")

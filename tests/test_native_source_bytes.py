@@ -4,7 +4,6 @@ import importlib
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
@@ -18,8 +17,6 @@ from graphician.core import Graph
 ])
 @pytest.mark.parametrize("prefix", [b"// invalid: \xff\n", b"/* \xff */ "])
 def test_native_offsets_use_original_bytes(tmp_path, language, suffix, declaration, qualified, prefix):
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
     module = importlib.import_module("graphician._extract.extractors")
     extract = getattr(module, "extract_" + language + "_file")
     path = tmp_path / ("sample" + suffix)

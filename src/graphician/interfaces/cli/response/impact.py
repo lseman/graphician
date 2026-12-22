@@ -181,11 +181,8 @@ def _resolve(graph, target: str) -> Any:
     except (ValueError, TypeError):
         pass
 
-    for node_id, node in graph.nodes():
-        if node.qualified_name == target or node.name == target:
-            return node_id
-
-    return None
+    matches = graph.find_by_name(target)
+    return matches[0] if matches else None
 
 
 def _out_ids(graph, node_id: Any) -> list[Any]:

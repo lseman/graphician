@@ -11,8 +11,14 @@ from pathlib import Path
 
 import pytest
 
+from graphician._extract.extractors import (
+    extract_cpp_file,
+    extract_java_file,
+    extract_javascript_file,
+    extract_typescript_file,
+)
+from graphician._extract.python import extract_python_file
 from graphician.core import Graph
-from graphician.extraction.languages.parsers import cpp, java, javascript, python, typescript
 from graphician.interfaces.cli.response import tool_response
 from graphician.persistence.store import GraphStore
 
@@ -98,11 +104,11 @@ int entry() { Service service; service.run(); return 0; }
 ]
 
 _EXTRACTORS = {
-    "python": python.extract_file,
-    "javascript": javascript.extract_file,
-    "typescript": typescript.extract_file,
-    "java": java.extract_file,
-    "cpp": cpp.extract_file,
+    "python": extract_python_file,
+    "javascript": extract_javascript_file,
+    "typescript": extract_typescript_file,
+    "java": extract_java_file,
+    "cpp": extract_cpp_file,
 }
 
 

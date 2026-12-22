@@ -24,7 +24,6 @@ from .parse import parse_jedi_results
 from .scan import find_dropped_calls
 from .script_gen import build_jedi_script
 
-# Re-export for backward compatibility
 __all__ = ["enrich_jedi_calls", "jedi_available"]
 
 logger = logging.getLogger(__name__)

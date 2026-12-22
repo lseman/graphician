@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
@@ -14,11 +13,9 @@ def language(request):
     return request.param
 
 
-@pytest.fixture(params=[False, True])
+@pytest.fixture(params=[True])
 def extract(request, language):
     if request.param:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         module = importlib.import_module("graphician._extract.python" if language == "python"
                                          else "graphician._extract.extractors")
         return getattr(module, "extract_" + language + "_file")
@@ -47,8 +44,6 @@ def test_file_range_and_source_cover_entire_input(tmp_path, language, extract, s
 
 def test_native_go_declaration_query(tmp_path):
     """Exercise real grammar nodes, including aliases and local declarations."""
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
     from graphician._extract.extractors import extract_go_file
 
     path = tmp_path / "sample.go"

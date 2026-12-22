@@ -43,8 +43,3 @@ class RiskScore:
     level: str = "LOW"
     factors: list[dict[str, Any]] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
-
-    # Legacy fields for API compatibility
-    structural: float = 0.0
-    test: float = 0.0
-    security: float = 0.0

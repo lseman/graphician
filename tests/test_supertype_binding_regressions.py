@@ -4,21 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
+from graphician._extract.extractors import extract_javascript_file as extract_file
 from graphician.core import Edge, EdgeKind, Graph
 from graphician.extraction import type_resolution
-from graphician.extraction.languages.parsers.javascript import extract_file
 
 
-@pytest.fixture(params=["python", "native"])
-def resolve(request, monkeypatch):
-    if request.param == "python":
-        return type_resolution._resolve_type_placeholders_python
-    if not HAS_RUST:
-        pytest.skip("native extension unavailable")
-    def fail(_graph):
-        raise AssertionError("native resolution must not silently fall back")
-    monkeypatch.setattr(type_resolution, "_resolve_type_placeholders_python", fail)
+@pytest.fixture
+def resolve():
     return type_resolution.resolve_type_placeholders
 
 
@@ -103,10 +95,8 @@ def test_full_build_preserves_distinct_imported_supertypes(tmp_path):
 def test_conditional_python_supertype_imports_require_consistent_targets(
     tmp_path, resolve, native_extraction, qualified, alternative,
 ):
-    from graphician.extraction.languages.parsers.python import extract_file as extract_python
+    from graphician._extract.python import extract_python_file as extract_python
     if native_extraction:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.python import extract_python_file as extract_python
     if qualified:
         source = "try:\n    import primary as api\nexcept ImportError:\n    import alternative as api\nclass Child(api.Base): pass\n"

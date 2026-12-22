@@ -62,30 +62,12 @@ def trace_flows(graph: Graph, options: FlowOptions | None = None) -> list[Flow]:
     """Detect entry points and trace their flows without modifying ``graph``."""
     opts = options or FlowOptions()
     entries = detect_entry_points(graph)
-    native_members = None
-    if graph.node_count() >= 1_000 and len(entries) >= 32:
-        try:
-            from ...analysis.native import native_graph
-
-            snapshot = native_graph(graph)
-            if snapshot is not None:
-                placeholders = [
-                    node_id.value
-                    for node_id, node in graph.nodes()
-                    if node.qualified_name.startswith("call::")
-                ]
-                traced = snapshot.trace_flows(
-                    [entry.value for entry in entries],
-                    placeholders,
-                    opts.max_depth,
-                    opts.max_nodes_per_flow,
-                )
-                native_members = [
-                    [(NodeId(node_id), depth) for node_id, depth in members]
-                    for members in traced
-                ]
-        except (AttributeError, ImportError, RuntimeError, TypeError, ValueError):
-            native_members = None
+    from ...analysis.native import native_graph
+    snapshot = native_graph(graph)
+    placeholders = [nid.value for nid, node in graph.nodes() if node.qualified_name.startswith("call::")]
+    traced = snapshot.trace_flows([entry.value for entry in entries], placeholders,
+                                 opts.max_depth, opts.max_nodes_per_flow)
+    native_members = [[(NodeId(nid), depth) for nid, depth in members] for members in traced]
 
     flows: list[Flow] = []
     calls_fanin = graph.in_degree_by_kind(EdgeKind.CALLS)

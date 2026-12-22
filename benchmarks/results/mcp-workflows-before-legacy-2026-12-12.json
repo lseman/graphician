@@ -1,0 +1,3553 @@
+{
+  "labels_sha256": "023b2ba4db79487391a44f09ea72473aa89fbeca9b1bd3761d231862c7ff5b55",
+  "source_sha256": "fd3a690bdcd774d89a7ad5d1bd991ac4c5f96a4e7205441f2c84324ecc857ab7",
+  "python": "3.12.14 (main, Aug 14 2026, 15:34:45) [Clang 22.1.3 ]",
+  "cases": [
+    {
+      "workflow_checks": {
+        "search_top1": true,
+        "context_includes_target": true,
+        "source_fidelity": true,
+        "context_budget": true,
+        "impact_no_error": true,
+        "known_inbound_callers": null,
+        "known_inbound_callers_count": 0
+      },
+      "initialize": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "serverInfo": {
+            "name": "graphician",
+            "version": "0.1.0"
+          },
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            },
+            "prompts": {
+              "listChanged": false
+            }
+          }
+        }
+      },
+      "advertised_tools": 45,
+      "elapsed_ms": 193.3524890046101,
+      "peak_rss_kib": 51684,
+      "unsolicited": [
+        {
+          "jsonrpc": "2.0",
+          "result": {}
+        }
+      ],
+      "rows": [
+        {
+          "iteration": 0,
+          "tool": "search_graph",
+          "ms": 53.259395994246006,
+          "response_bytes": 4744,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 385,
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "name": "parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 94,
+                "line_end": 134,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 855,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "name": "test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py",
+                "line_start": 142,
+                "line_end": 143,
+                "score": 0.027118,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 391,
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "name": "parse",
+                "kind": "function",
+                "source_uri": "src/packaging/version.py",
+                "line_start": 47,
+                "line_end": 56,
+                "score": 0.016129,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 387,
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "name": "parse_sdist_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 137,
+                "line_end": 163,
+                "score": 0.015873,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 124,
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "name": "parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 252,
+                "line_end": 253,
+                "score": 0.015625,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 120,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_extras",
+                "name": "_parse_extras",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 157,
+                "line_end": 173,
+                "score": 0.015385,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 126,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker",
+                "name": "_parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 262,
+                "line_end": 271,
+                "score": 0.015152,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 122,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_specifier",
+                "name": "_parse_specifier",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 203,
+                "line_end": 217,
+                "score": 0.014925,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 134,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker_op",
+                "name": "_parse_marker_op",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 336,
+                "line_end": 353,
+                "score": 0.014706,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 115,
+                "qualified_name": "file::src/packaging/_parser.py::ParsedRequirement",
+                "name": "ParsedRequirement",
+                "kind": "class",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 50,
+                "line_end": 55,
+                "score": 0.014493,
+                "reasons": [
+                  "name_match"
+                ]
+              }
+            ],
+            "total": 10,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 10,
+                  "total": 10,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "tool": "context_pack",
+          "ms": 12.182840990135446,
+          "response_bytes": 6319,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "kind": "function",
+                "name": "parse_wheel_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_wheel_filename(\n    filename: str,\n) -> tuple[NormalizedName, Version, BuildTag, frozenset[Tag]]:\n    if not filename.endswith(\".whl\"):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (extension must be '.whl'): {filename!r}\"\n        )\n\n    filename = filename[:-4]\n    dashes = filename.count(\"-\")\n    if dashes not in (4, 5):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (wrong number of parts): {filename!r}\"\n        )\n\n    parts = filename.split(\"-\", dashes - 2)\n    name_part = parts[0]\n    # See PEP 427 for the rules on escaping the project name.\n    if \"__\" in name_part or re.match(r\"^[\\w\\d._]*$\", name_part, re.UNICODE) is None:\n        raise InvalidWheelFilename(f\"Invalid project name: {filename!r}\")\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(parts[1])\n    except InvalidVersion as e:\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (invalid version): {filename!r}\"\n        ) from e\n\n    if dashes == 5:\n        build_part = parts[2]\n        build_match = _build_tag_regex.match(build_part)\n        if build_match is None:\n            raise InvalidWheelFilename(\n                f\"Invalid build number: {build_part} in {filename!r}\"\n            )\n        build = cast(BuildTag, (int(build_match.group(1)), build_match.group(2)))\n    else:\n        build = ()\n    tags = parse_tag(parts[-1])\n    return (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:tested_by:file::tests/test_utils.py::test_parse_wheel_filename",
+                  "out:calls:file::tests/test_utils.py::test_parse_wheel_filename"
+                ],
+                "token_count": 488,
+                "line_start": 94,
+                "line_end": 134,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "name": "test_parse_wheel_filename",
+                "source_uri": "tests/test_utils.py",
+                "content": "def test_parse_wheel_filename(filename, name, version, build, tags):\n    assert parse_wheel_filename(filename) == (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:calls:file::src/packaging/utils.py::parse_wheel_filename",
+                  "out:tested_by:file::src/packaging/utils.py::parse_wheel_filename"
+                ],
+                "token_count": 143,
+                "line_start": 142,
+                "line_end": 143,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "kind": "function",
+                "name": "parse",
+                "source_uri": "src/packaging/version.py",
+                "content": "def parse(version: str) -> Version:\n    \"\"\"Parse the given version string.\n\n    >>> parse('1.0.dev1')\n    <Version('1.0.dev1')>\n\n    :param version: The version string to parse.\n    :raises InvalidVersion: When the version string is not a valid version.\n    \"\"\"\n    return Version(version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 142,
+                "line_start": 47,
+                "line_end": 56,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "kind": "function",
+                "name": "parse_marker",
+                "source_uri": "src/packaging/_parser.py",
+                "content": "def parse_marker(source: str) -> MarkerList:\n    return _parse_full_marker(Tokenizer(source, rules=DEFAULT_RULES))",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 99,
+                "line_start": 252,
+                "line_end": 253,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "kind": "function",
+                "name": "parse_sdist_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_sdist_filename(filename: str) -> tuple[NormalizedName, Version]:\n    if filename.endswith(\".tar.gz\"):\n        file_stem = filename[: -len(\".tar.gz\")]\n    elif filename.endswith(\".zip\"):\n        file_stem = filename[: -len(\".zip\")]\n    else:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (extension must be '.tar.gz' or '.zip'):\"\n            f\" {filename!r}\"\n        )\n\n    # We are requiring a PEP 440 version, which cannot contain dashes,\n    # so we split on the last dash.\n    name_part, sep, version_part = file_stem.rpartition(\"-\")\n    if not sep:\n        raise InvalidSdistFilename(f\"Invalid sdist filename: {filename!r}\")\n\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(version_part)\n    except InvalidVersion as e:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (invalid version): {filename!r}\"\n        ) from e\n\n    return (name, version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 319,
+                "line_start": 137,
+                "line_end": 163,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 1191,
+            "total_items": 5,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "tool": "impact",
+          "ms": 0.5244540225248784,
+          "response_bytes": 2038,
+          "result": {
+            "operation": "impact",
+            "target": "parse_wheel_filename",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::src/packaging/utils.py",
+                "kind": "file",
+                "source_uri": "src/packaging/utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_invalid_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::tests/test_utils.py",
+                "kind": "file",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "stub::import::pytest::raises",
+                "kind": "function",
+                "source_uri": null
+              }
+            ],
+            "total": 5,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 5,
+                  "total": 5,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "search_graph",
+          "ms": 3.713743994012475,
+          "response_bytes": 4744,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 385,
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "name": "parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 94,
+                "line_end": 134,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 855,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "name": "test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py",
+                "line_start": 142,
+                "line_end": 143,
+                "score": 0.027118,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 391,
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "name": "parse",
+                "kind": "function",
+                "source_uri": "src/packaging/version.py",
+                "line_start": 47,
+                "line_end": 56,
+                "score": 0.016129,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 387,
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "name": "parse_sdist_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 137,
+                "line_end": 163,
+                "score": 0.015873,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 124,
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "name": "parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 252,
+                "line_end": 253,
+                "score": 0.015625,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 120,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_extras",
+                "name": "_parse_extras",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 157,
+                "line_end": 173,
+                "score": 0.015385,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 126,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker",
+                "name": "_parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 262,
+                "line_end": 271,
+                "score": 0.015152,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 122,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_specifier",
+                "name": "_parse_specifier",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 203,
+                "line_end": 217,
+                "score": 0.014925,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 134,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker_op",
+                "name": "_parse_marker_op",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 336,
+                "line_end": 353,
+                "score": 0.014706,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 115,
+                "qualified_name": "file::src/packaging/_parser.py::ParsedRequirement",
+                "name": "ParsedRequirement",
+                "kind": "class",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 50,
+                "line_end": 55,
+                "score": 0.014493,
+                "reasons": [
+                  "name_match"
+                ]
+              }
+            ],
+            "total": 10,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 10,
+                  "total": 10,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "context_pack",
+          "ms": 12.214288988616318,
+          "response_bytes": 6319,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "kind": "function",
+                "name": "parse_wheel_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_wheel_filename(\n    filename: str,\n) -> tuple[NormalizedName, Version, BuildTag, frozenset[Tag]]:\n    if not filename.endswith(\".whl\"):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (extension must be '.whl'): {filename!r}\"\n        )\n\n    filename = filename[:-4]\n    dashes = filename.count(\"-\")\n    if dashes not in (4, 5):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (wrong number of parts): {filename!r}\"\n        )\n\n    parts = filename.split(\"-\", dashes - 2)\n    name_part = parts[0]\n    # See PEP 427 for the rules on escaping the project name.\n    if \"__\" in name_part or re.match(r\"^[\\w\\d._]*$\", name_part, re.UNICODE) is None:\n        raise InvalidWheelFilename(f\"Invalid project name: {filename!r}\")\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(parts[1])\n    except InvalidVersion as e:\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (invalid version): {filename!r}\"\n        ) from e\n\n    if dashes == 5:\n        build_part = parts[2]\n        build_match = _build_tag_regex.match(build_part)\n        if build_match is None:\n            raise InvalidWheelFilename(\n                f\"Invalid build number: {build_part} in {filename!r}\"\n            )\n        build = cast(BuildTag, (int(build_match.group(1)), build_match.group(2)))\n    else:\n        build = ()\n    tags = parse_tag(parts[-1])\n    return (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:tested_by:file::tests/test_utils.py::test_parse_wheel_filename",
+                  "out:calls:file::tests/test_utils.py::test_parse_wheel_filename"
+                ],
+                "token_count": 488,
+                "line_start": 94,
+                "line_end": 134,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "name": "test_parse_wheel_filename",
+                "source_uri": "tests/test_utils.py",
+                "content": "def test_parse_wheel_filename(filename, name, version, build, tags):\n    assert parse_wheel_filename(filename) == (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:calls:file::src/packaging/utils.py::parse_wheel_filename",
+                  "out:tested_by:file::src/packaging/utils.py::parse_wheel_filename"
+                ],
+                "token_count": 143,
+                "line_start": 142,
+                "line_end": 143,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "kind": "function",
+                "name": "parse",
+                "source_uri": "src/packaging/version.py",
+                "content": "def parse(version: str) -> Version:\n    \"\"\"Parse the given version string.\n\n    >>> parse('1.0.dev1')\n    <Version('1.0.dev1')>\n\n    :param version: The version string to parse.\n    :raises InvalidVersion: When the version string is not a valid version.\n    \"\"\"\n    return Version(version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 142,
+                "line_start": 47,
+                "line_end": 56,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "kind": "function",
+                "name": "parse_marker",
+                "source_uri": "src/packaging/_parser.py",
+                "content": "def parse_marker(source: str) -> MarkerList:\n    return _parse_full_marker(Tokenizer(source, rules=DEFAULT_RULES))",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 99,
+                "line_start": 252,
+                "line_end": 253,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "kind": "function",
+                "name": "parse_sdist_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_sdist_filename(filename: str) -> tuple[NormalizedName, Version]:\n    if filename.endswith(\".tar.gz\"):\n        file_stem = filename[: -len(\".tar.gz\")]\n    elif filename.endswith(\".zip\"):\n        file_stem = filename[: -len(\".zip\")]\n    else:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (extension must be '.tar.gz' or '.zip'):\"\n            f\" {filename!r}\"\n        )\n\n    # We are requiring a PEP 440 version, which cannot contain dashes,\n    # so we split on the last dash.\n    name_part, sep, version_part = file_stem.rpartition(\"-\")\n    if not sep:\n        raise InvalidSdistFilename(f\"Invalid sdist filename: {filename!r}\")\n\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(version_part)\n    except InvalidVersion as e:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (invalid version): {filename!r}\"\n        ) from e\n\n    return (name, version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 319,
+                "line_start": 137,
+                "line_end": 163,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 1191,
+            "total_items": 5,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "impact",
+          "ms": 0.48996598343364894,
+          "response_bytes": 2038,
+          "result": {
+            "operation": "impact",
+            "target": "parse_wheel_filename",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::src/packaging/utils.py",
+                "kind": "file",
+                "source_uri": "src/packaging/utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_invalid_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::tests/test_utils.py",
+                "kind": "file",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "stub::import::pytest::raises",
+                "kind": "function",
+                "source_uri": null
+              }
+            ],
+            "total": 5,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 5,
+                  "total": 5,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "search_graph",
+          "ms": 3.660596994450316,
+          "response_bytes": 4744,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 385,
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "name": "parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 94,
+                "line_end": 134,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 855,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "name": "test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py",
+                "line_start": 142,
+                "line_end": 143,
+                "score": 0.027118,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 391,
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "name": "parse",
+                "kind": "function",
+                "source_uri": "src/packaging/version.py",
+                "line_start": 47,
+                "line_end": 56,
+                "score": 0.016129,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 387,
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "name": "parse_sdist_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 137,
+                "line_end": 163,
+                "score": 0.015873,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 124,
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "name": "parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 252,
+                "line_end": 253,
+                "score": 0.015625,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 120,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_extras",
+                "name": "_parse_extras",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 157,
+                "line_end": 173,
+                "score": 0.015385,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 126,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker",
+                "name": "_parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 262,
+                "line_end": 271,
+                "score": 0.015152,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 122,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_specifier",
+                "name": "_parse_specifier",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 203,
+                "line_end": 217,
+                "score": 0.014925,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 134,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker_op",
+                "name": "_parse_marker_op",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 336,
+                "line_end": 353,
+                "score": 0.014706,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 115,
+                "qualified_name": "file::src/packaging/_parser.py::ParsedRequirement",
+                "name": "ParsedRequirement",
+                "kind": "class",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 50,
+                "line_end": 55,
+                "score": 0.014493,
+                "reasons": [
+                  "name_match"
+                ]
+              }
+            ],
+            "total": 10,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 10,
+                  "total": 10,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "context_pack",
+          "ms": 12.0585469994694,
+          "response_bytes": 6320,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "kind": "function",
+                "name": "parse_wheel_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_wheel_filename(\n    filename: str,\n) -> tuple[NormalizedName, Version, BuildTag, frozenset[Tag]]:\n    if not filename.endswith(\".whl\"):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (extension must be '.whl'): {filename!r}\"\n        )\n\n    filename = filename[:-4]\n    dashes = filename.count(\"-\")\n    if dashes not in (4, 5):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (wrong number of parts): {filename!r}\"\n        )\n\n    parts = filename.split(\"-\", dashes - 2)\n    name_part = parts[0]\n    # See PEP 427 for the rules on escaping the project name.\n    if \"__\" in name_part or re.match(r\"^[\\w\\d._]*$\", name_part, re.UNICODE) is None:\n        raise InvalidWheelFilename(f\"Invalid project name: {filename!r}\")\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(parts[1])\n    except InvalidVersion as e:\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (invalid version): {filename!r}\"\n        ) from e\n\n    if dashes == 5:\n        build_part = parts[2]\n        build_match = _build_tag_regex.match(build_part)\n        if build_match is None:\n            raise InvalidWheelFilename(\n                f\"Invalid build number: {build_part} in {filename!r}\"\n            )\n        build = cast(BuildTag, (int(build_match.group(1)), build_match.group(2)))\n    else:\n        build = ()\n    tags = parse_tag(parts[-1])\n    return (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:tested_by:file::tests/test_utils.py::test_parse_wheel_filename",
+                  "out:calls:file::tests/test_utils.py::test_parse_wheel_filename"
+                ],
+                "token_count": 488,
+                "line_start": 94,
+                "line_end": 134,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "name": "test_parse_wheel_filename",
+                "source_uri": "tests/test_utils.py",
+                "content": "def test_parse_wheel_filename(filename, name, version, build, tags):\n    assert parse_wheel_filename(filename) == (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:calls:file::src/packaging/utils.py::parse_wheel_filename",
+                  "out:tested_by:file::src/packaging/utils.py::parse_wheel_filename"
+                ],
+                "token_count": 143,
+                "line_start": 142,
+                "line_end": 143,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "kind": "function",
+                "name": "parse",
+                "source_uri": "src/packaging/version.py",
+                "content": "def parse(version: str) -> Version:\n    \"\"\"Parse the given version string.\n\n    >>> parse('1.0.dev1')\n    <Version('1.0.dev1')>\n\n    :param version: The version string to parse.\n    :raises InvalidVersion: When the version string is not a valid version.\n    \"\"\"\n    return Version(version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 142,
+                "line_start": 47,
+                "line_end": 56,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "kind": "function",
+                "name": "parse_marker",
+                "source_uri": "src/packaging/_parser.py",
+                "content": "def parse_marker(source: str) -> MarkerList:\n    return _parse_full_marker(Tokenizer(source, rules=DEFAULT_RULES))",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 99,
+                "line_start": 252,
+                "line_end": 253,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "kind": "function",
+                "name": "parse_sdist_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_sdist_filename(filename: str) -> tuple[NormalizedName, Version]:\n    if filename.endswith(\".tar.gz\"):\n        file_stem = filename[: -len(\".tar.gz\")]\n    elif filename.endswith(\".zip\"):\n        file_stem = filename[: -len(\".zip\")]\n    else:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (extension must be '.tar.gz' or '.zip'):\"\n            f\" {filename!r}\"\n        )\n\n    # We are requiring a PEP 440 version, which cannot contain dashes,\n    # so we split on the last dash.\n    name_part, sep, version_part = file_stem.rpartition(\"-\")\n    if not sep:\n        raise InvalidSdistFilename(f\"Invalid sdist filename: {filename!r}\")\n\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(version_part)\n    except InvalidVersion as e:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (invalid version): {filename!r}\"\n        ) from e\n\n    return (name, version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 319,
+                "line_start": 137,
+                "line_end": 163,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 1191,
+            "total_items": 5,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "impact",
+          "ms": 0.47714600805193186,
+          "response_bytes": 2039,
+          "result": {
+            "operation": "impact",
+            "target": "parse_wheel_filename",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::src/packaging/utils.py",
+                "kind": "file",
+                "source_uri": "src/packaging/utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_invalid_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::tests/test_utils.py",
+                "kind": "file",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "stub::import::pytest::raises",
+                "kind": "function",
+                "source_uri": null
+              }
+            ],
+            "total": 5,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 5,
+                  "total": 5,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "search_graph",
+          "ms": 3.632537991506979,
+          "response_bytes": 4745,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 385,
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "name": "parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 94,
+                "line_end": 134,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 855,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "name": "test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py",
+                "line_start": 142,
+                "line_end": 143,
+                "score": 0.027118,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 391,
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "name": "parse",
+                "kind": "function",
+                "source_uri": "src/packaging/version.py",
+                "line_start": 47,
+                "line_end": 56,
+                "score": 0.016129,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 387,
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "name": "parse_sdist_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 137,
+                "line_end": 163,
+                "score": 0.015873,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 124,
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "name": "parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 252,
+                "line_end": 253,
+                "score": 0.015625,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 120,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_extras",
+                "name": "_parse_extras",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 157,
+                "line_end": 173,
+                "score": 0.015385,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 126,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker",
+                "name": "_parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 262,
+                "line_end": 271,
+                "score": 0.015152,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 122,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_specifier",
+                "name": "_parse_specifier",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 203,
+                "line_end": 217,
+                "score": 0.014925,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 134,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker_op",
+                "name": "_parse_marker_op",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 336,
+                "line_end": 353,
+                "score": 0.014706,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 115,
+                "qualified_name": "file::src/packaging/_parser.py::ParsedRequirement",
+                "name": "ParsedRequirement",
+                "kind": "class",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 50,
+                "line_end": 55,
+                "score": 0.014493,
+                "reasons": [
+                  "name_match"
+                ]
+              }
+            ],
+            "total": 10,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 10,
+                  "total": 10,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "context_pack",
+          "ms": 11.839988001156598,
+          "response_bytes": 6320,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "kind": "function",
+                "name": "parse_wheel_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_wheel_filename(\n    filename: str,\n) -> tuple[NormalizedName, Version, BuildTag, frozenset[Tag]]:\n    if not filename.endswith(\".whl\"):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (extension must be '.whl'): {filename!r}\"\n        )\n\n    filename = filename[:-4]\n    dashes = filename.count(\"-\")\n    if dashes not in (4, 5):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (wrong number of parts): {filename!r}\"\n        )\n\n    parts = filename.split(\"-\", dashes - 2)\n    name_part = parts[0]\n    # See PEP 427 for the rules on escaping the project name.\n    if \"__\" in name_part or re.match(r\"^[\\w\\d._]*$\", name_part, re.UNICODE) is None:\n        raise InvalidWheelFilename(f\"Invalid project name: {filename!r}\")\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(parts[1])\n    except InvalidVersion as e:\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (invalid version): {filename!r}\"\n        ) from e\n\n    if dashes == 5:\n        build_part = parts[2]\n        build_match = _build_tag_regex.match(build_part)\n        if build_match is None:\n            raise InvalidWheelFilename(\n                f\"Invalid build number: {build_part} in {filename!r}\"\n            )\n        build = cast(BuildTag, (int(build_match.group(1)), build_match.group(2)))\n    else:\n        build = ()\n    tags = parse_tag(parts[-1])\n    return (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:tested_by:file::tests/test_utils.py::test_parse_wheel_filename",
+                  "out:calls:file::tests/test_utils.py::test_parse_wheel_filename"
+                ],
+                "token_count": 488,
+                "line_start": 94,
+                "line_end": 134,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "name": "test_parse_wheel_filename",
+                "source_uri": "tests/test_utils.py",
+                "content": "def test_parse_wheel_filename(filename, name, version, build, tags):\n    assert parse_wheel_filename(filename) == (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:calls:file::src/packaging/utils.py::parse_wheel_filename",
+                  "out:tested_by:file::src/packaging/utils.py::parse_wheel_filename"
+                ],
+                "token_count": 143,
+                "line_start": 142,
+                "line_end": 143,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "kind": "function",
+                "name": "parse",
+                "source_uri": "src/packaging/version.py",
+                "content": "def parse(version: str) -> Version:\n    \"\"\"Parse the given version string.\n\n    >>> parse('1.0.dev1')\n    <Version('1.0.dev1')>\n\n    :param version: The version string to parse.\n    :raises InvalidVersion: When the version string is not a valid version.\n    \"\"\"\n    return Version(version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 142,
+                "line_start": 47,
+                "line_end": 56,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "kind": "function",
+                "name": "parse_marker",
+                "source_uri": "src/packaging/_parser.py",
+                "content": "def parse_marker(source: str) -> MarkerList:\n    return _parse_full_marker(Tokenizer(source, rules=DEFAULT_RULES))",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 99,
+                "line_start": 252,
+                "line_end": 253,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "kind": "function",
+                "name": "parse_sdist_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_sdist_filename(filename: str) -> tuple[NormalizedName, Version]:\n    if filename.endswith(\".tar.gz\"):\n        file_stem = filename[: -len(\".tar.gz\")]\n    elif filename.endswith(\".zip\"):\n        file_stem = filename[: -len(\".zip\")]\n    else:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (extension must be '.tar.gz' or '.zip'):\"\n            f\" {filename!r}\"\n        )\n\n    # We are requiring a PEP 440 version, which cannot contain dashes,\n    # so we split on the last dash.\n    name_part, sep, version_part = file_stem.rpartition(\"-\")\n    if not sep:\n        raise InvalidSdistFilename(f\"Invalid sdist filename: {filename!r}\")\n\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(version_part)\n    except InvalidVersion as e:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (invalid version): {filename!r}\"\n        ) from e\n\n    return (name, version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 319,
+                "line_start": 137,
+                "line_end": 163,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 1191,
+            "total_items": 5,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "impact",
+          "ms": 0.47042701044119895,
+          "response_bytes": 2039,
+          "result": {
+            "operation": "impact",
+            "target": "parse_wheel_filename",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::src/packaging/utils.py",
+                "kind": "file",
+                "source_uri": "src/packaging/utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_invalid_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::tests/test_utils.py",
+                "kind": "file",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "stub::import::pytest::raises",
+                "kind": "function",
+                "source_uri": null
+              }
+            ],
+            "total": 5,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 5,
+                  "total": 5,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "search_graph",
+          "ms": 3.6666360101662576,
+          "response_bytes": 4745,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 385,
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "name": "parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 94,
+                "line_end": 134,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 855,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "name": "test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py",
+                "line_start": 142,
+                "line_end": 143,
+                "score": 0.027118,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              },
+              {
+                "id": 391,
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "name": "parse",
+                "kind": "function",
+                "source_uri": "src/packaging/version.py",
+                "line_start": 47,
+                "line_end": 56,
+                "score": 0.016129,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 387,
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "name": "parse_sdist_filename",
+                "kind": "function",
+                "source_uri": "src/packaging/utils.py",
+                "line_start": 137,
+                "line_end": 163,
+                "score": 0.015873,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 124,
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "name": "parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 252,
+                "line_end": 253,
+                "score": 0.015625,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 120,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_extras",
+                "name": "_parse_extras",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 157,
+                "line_end": 173,
+                "score": 0.015385,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 126,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker",
+                "name": "_parse_marker",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 262,
+                "line_end": 271,
+                "score": 0.015152,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 122,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_specifier",
+                "name": "_parse_specifier",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 203,
+                "line_end": 217,
+                "score": 0.014925,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 134,
+                "qualified_name": "file::src/packaging/_parser.py::_parse_marker_op",
+                "name": "_parse_marker_op",
+                "kind": "function",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 336,
+                "line_end": 353,
+                "score": 0.014706,
+                "reasons": [
+                  "name_match"
+                ]
+              },
+              {
+                "id": 115,
+                "qualified_name": "file::src/packaging/_parser.py::ParsedRequirement",
+                "name": "ParsedRequirement",
+                "kind": "class",
+                "source_uri": "src/packaging/_parser.py",
+                "line_start": 50,
+                "line_end": 55,
+                "score": 0.014493,
+                "reasons": [
+                  "name_match"
+                ]
+              }
+            ],
+            "total": 10,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 10,
+                  "total": 10,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "context_pack",
+          "ms": 11.840297986054793,
+          "response_bytes": 6320,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_wheel_filename",
+                "kind": "function",
+                "name": "parse_wheel_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_wheel_filename(\n    filename: str,\n) -> tuple[NormalizedName, Version, BuildTag, frozenset[Tag]]:\n    if not filename.endswith(\".whl\"):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (extension must be '.whl'): {filename!r}\"\n        )\n\n    filename = filename[:-4]\n    dashes = filename.count(\"-\")\n    if dashes not in (4, 5):\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (wrong number of parts): {filename!r}\"\n        )\n\n    parts = filename.split(\"-\", dashes - 2)\n    name_part = parts[0]\n    # See PEP 427 for the rules on escaping the project name.\n    if \"__\" in name_part or re.match(r\"^[\\w\\d._]*$\", name_part, re.UNICODE) is None:\n        raise InvalidWheelFilename(f\"Invalid project name: {filename!r}\")\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(parts[1])\n    except InvalidVersion as e:\n        raise InvalidWheelFilename(\n            f\"Invalid wheel filename (invalid version): {filename!r}\"\n        ) from e\n\n    if dashes == 5:\n        build_part = parts[2]\n        build_match = _build_tag_regex.match(build_part)\n        if build_match is None:\n            raise InvalidWheelFilename(\n                f\"Invalid build number: {build_part} in {filename!r}\"\n            )\n        build = cast(BuildTag, (int(build_match.group(1)), build_match.group(2)))\n    else:\n        build = ()\n    tags = parse_tag(parts[-1])\n    return (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:tested_by:file::tests/test_utils.py::test_parse_wheel_filename",
+                  "out:calls:file::tests/test_utils.py::test_parse_wheel_filename"
+                ],
+                "token_count": 488,
+                "line_start": 94,
+                "line_end": 134,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "name": "test_parse_wheel_filename",
+                "source_uri": "tests/test_utils.py",
+                "content": "def test_parse_wheel_filename(filename, name, version, build, tags):\n    assert parse_wheel_filename(filename) == (name, version, build, tags)",
+                "evidence": [
+                  "search_match",
+                  "in:calls:file::src/packaging/utils.py::parse_wheel_filename",
+                  "out:tested_by:file::src/packaging/utils.py::parse_wheel_filename"
+                ],
+                "token_count": 143,
+                "line_start": 142,
+                "line_end": 143,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/version.py::parse",
+                "kind": "function",
+                "name": "parse",
+                "source_uri": "src/packaging/version.py",
+                "content": "def parse(version: str) -> Version:\n    \"\"\"Parse the given version string.\n\n    >>> parse('1.0.dev1')\n    <Version('1.0.dev1')>\n\n    :param version: The version string to parse.\n    :raises InvalidVersion: When the version string is not a valid version.\n    \"\"\"\n    return Version(version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 142,
+                "line_start": 47,
+                "line_end": 56,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/_parser.py::parse_marker",
+                "kind": "function",
+                "name": "parse_marker",
+                "source_uri": "src/packaging/_parser.py",
+                "content": "def parse_marker(source: str) -> MarkerList:\n    return _parse_full_marker(Tokenizer(source, rules=DEFAULT_RULES))",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 99,
+                "line_start": 252,
+                "line_end": 253,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::src/packaging/utils.py::parse_sdist_filename",
+                "kind": "function",
+                "name": "parse_sdist_filename",
+                "source_uri": "src/packaging/utils.py",
+                "content": "def parse_sdist_filename(filename: str) -> tuple[NormalizedName, Version]:\n    if filename.endswith(\".tar.gz\"):\n        file_stem = filename[: -len(\".tar.gz\")]\n    elif filename.endswith(\".zip\"):\n        file_stem = filename[: -len(\".zip\")]\n    else:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (extension must be '.tar.gz' or '.zip'):\"\n            f\" {filename!r}\"\n        )\n\n    # We are requiring a PEP 440 version, which cannot contain dashes,\n    # so we split on the last dash.\n    name_part, sep, version_part = file_stem.rpartition(\"-\")\n    if not sep:\n        raise InvalidSdistFilename(f\"Invalid sdist filename: {filename!r}\")\n\n    name = canonicalize_name(name_part)\n\n    try:\n        version = Version(version_part)\n    except InvalidVersion as e:\n        raise InvalidSdistFilename(\n            f\"Invalid sdist filename (invalid version): {filename!r}\"\n        ) from e\n\n    return (name, version)",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 319,
+                "line_start": 137,
+                "line_end": 163,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 1191,
+            "total_items": 5,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "impact",
+          "ms": 0.48157598939724267,
+          "response_bytes": 2039,
+          "result": {
+            "operation": "impact",
+            "target": "parse_wheel_filename",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::src/packaging/utils.py",
+                "kind": "file",
+                "source_uri": "src/packaging/utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::tests/test_utils.py::test_parse_wheel_invalid_filename",
+                "kind": "function",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::tests/test_utils.py",
+                "kind": "file",
+                "source_uri": "tests/test_utils.py"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "stub::import::pytest::raises",
+                "kind": "function",
+                "source_uri": null
+              }
+            ],
+            "total": 5,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 5,
+                  "total": 5,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "legacy_envelope": true,
+      "name": "packaging",
+      "repeat": 0,
+      "accuracy": [
+        {
+          "caller": "parse_wheel_filename",
+          "callee": "canonicalize_name",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "parse_sdist_filename",
+          "callee": "canonicalize_name",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "parse_wheel_filename",
+          "callee": "parse_sdist_filename",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "parse_sdist_filename",
+          "callee": "parse_wheel_filename",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "canonicalize_name",
+          "callee": "parse_wheel_filename",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        }
+      ],
+      "warm_median_ms": {
+        "search_graph": 3.6636165023082867,
+        "context_pack": 11.949422492762096,
+        "impact": 0.47936099872458726
+      }
+    },
+    {
+      "workflow_checks": {
+        "search_top1": true,
+        "context_includes_target": true,
+        "source_fidelity": true,
+        "context_budget": true,
+        "impact_no_error": true,
+        "known_inbound_callers": true,
+        "known_inbound_callers_count": 1
+      },
+      "initialize": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "serverInfo": {
+            "name": "graphician",
+            "version": "0.1.0"
+          },
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            },
+            "prompts": {
+              "listChanged": false
+            }
+          }
+        }
+      },
+      "advertised_tools": 45,
+      "elapsed_ms": 89.58843900472857,
+      "peak_rss_kib": 37908,
+      "unsolicited": [
+        {
+          "jsonrpc": "2.0",
+          "result": {}
+        }
+      ],
+      "rows": [
+        {
+          "iteration": 0,
+          "tool": "search_graph",
+          "ms": 18.20084999781102,
+          "response_bytes": 1336,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 8,
+                "qualified_name": "file::index.js::validateConcurrency",
+                "name": "validateConcurrency",
+                "kind": "function",
+                "source_uri": "index.js",
+                "line_start": 100,
+                "line_end": 104,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              }
+            ],
+            "total": 1,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 1,
+                  "total": 1,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "tool": "context_pack",
+          "ms": 1.1112150095868856,
+          "response_bytes": 2106,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::index.js::validateConcurrency",
+                "kind": "function",
+                "name": "validateConcurrency",
+                "source_uri": "index.js",
+                "content": "function validateConcurrency(concurrency) {\n\tif (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {\n\t\tthrow new TypeError('Expected `concurrency` to be a number from 1 and up');\n\t}\n}",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 126,
+                "line_start": 100,
+                "line_end": 104,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "name": "set",
+                "source_uri": "index.js",
+                "content": "set(newConcurrency) {\n\t\t\t\tvalidateConcurrency(newConcurrency);\n\t\t\t\tconcurrency = newConcurrency;\n\n\t\t\t\tqueueMicrotask(() => {\n\t\t\t\t\t// eslint-disable-next-line no-unmodified-loop-condition\n\t\t\t\t\twhile (activeCount < concurrency && queue.size > 0) {\n\t\t\t\t\t\tresumeNext();\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}",
+                "evidence": [
+                  "in:calls:file::index.js::validateConcurrency"
+                ],
+                "token_count": 151,
+                "line_start": 76,
+                "line_end": 86,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 277,
+            "total_items": 2,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "tool": "impact",
+          "ms": 0.47727598575875163,
+          "response_bytes": 5075,
+          "result": {
+            "operation": "impact",
+            "target": "validateConcurrency",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js",
+                "kind": "file",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.js::limitFunction",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.test-d.ts",
+                "kind": "file",
+                "source_uri": "index.test-d.ts"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_201_44",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_181_45",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_176_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_172_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_168_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_164_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_160_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_147_20",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_113_49",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_93_32",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_86_38",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_68_36",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_61_40::callback_62_25",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_44_53",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_28_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_9_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              }
+            ],
+            "total": 21,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 21,
+                  "total": 21,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "search_graph",
+          "ms": 0.5604820034932345,
+          "response_bytes": 1336,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 8,
+                "qualified_name": "file::index.js::validateConcurrency",
+                "name": "validateConcurrency",
+                "kind": "function",
+                "source_uri": "index.js",
+                "line_start": 100,
+                "line_end": 104,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              }
+            ],
+            "total": 1,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 1,
+                  "total": 1,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "context_pack",
+          "ms": 0.9576520242262632,
+          "response_bytes": 2106,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::index.js::validateConcurrency",
+                "kind": "function",
+                "name": "validateConcurrency",
+                "source_uri": "index.js",
+                "content": "function validateConcurrency(concurrency) {\n\tif (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {\n\t\tthrow new TypeError('Expected `concurrency` to be a number from 1 and up');\n\t}\n}",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 126,
+                "line_start": 100,
+                "line_end": 104,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "name": "set",
+                "source_uri": "index.js",
+                "content": "set(newConcurrency) {\n\t\t\t\tvalidateConcurrency(newConcurrency);\n\t\t\t\tconcurrency = newConcurrency;\n\n\t\t\t\tqueueMicrotask(() => {\n\t\t\t\t\t// eslint-disable-next-line no-unmodified-loop-condition\n\t\t\t\t\twhile (activeCount < concurrency && queue.size > 0) {\n\t\t\t\t\t\tresumeNext();\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}",
+                "evidence": [
+                  "in:calls:file::index.js::validateConcurrency"
+                ],
+                "token_count": 151,
+                "line_start": 76,
+                "line_end": 86,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 277,
+            "total_items": 2,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "tool": "impact",
+          "ms": 0.4421880003064871,
+          "response_bytes": 5075,
+          "result": {
+            "operation": "impact",
+            "target": "validateConcurrency",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js",
+                "kind": "file",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.js::limitFunction",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.test-d.ts",
+                "kind": "file",
+                "source_uri": "index.test-d.ts"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_201_44",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_181_45",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_176_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_172_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_168_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_164_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_160_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_147_20",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_113_49",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_93_32",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_86_38",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_68_36",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_61_40::callback_62_25",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_44_53",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_28_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_9_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              }
+            ],
+            "total": 21,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 21,
+                  "total": 21,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "search_graph",
+          "ms": 0.5396030028350651,
+          "response_bytes": 1336,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 8,
+                "qualified_name": "file::index.js::validateConcurrency",
+                "name": "validateConcurrency",
+                "kind": "function",
+                "source_uri": "index.js",
+                "line_start": 100,
+                "line_end": 104,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              }
+            ],
+            "total": 1,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 1,
+                  "total": 1,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "context_pack",
+          "ms": 0.9411929931957275,
+          "response_bytes": 2107,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::index.js::validateConcurrency",
+                "kind": "function",
+                "name": "validateConcurrency",
+                "source_uri": "index.js",
+                "content": "function validateConcurrency(concurrency) {\n\tif (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {\n\t\tthrow new TypeError('Expected `concurrency` to be a number from 1 and up');\n\t}\n}",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 126,
+                "line_start": 100,
+                "line_end": 104,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "name": "set",
+                "source_uri": "index.js",
+                "content": "set(newConcurrency) {\n\t\t\t\tvalidateConcurrency(newConcurrency);\n\t\t\t\tconcurrency = newConcurrency;\n\n\t\t\t\tqueueMicrotask(() => {\n\t\t\t\t\t// eslint-disable-next-line no-unmodified-loop-condition\n\t\t\t\t\twhile (activeCount < concurrency && queue.size > 0) {\n\t\t\t\t\t\tresumeNext();\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}",
+                "evidence": [
+                  "in:calls:file::index.js::validateConcurrency"
+                ],
+                "token_count": 151,
+                "line_start": 76,
+                "line_end": 86,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 277,
+            "total_items": 2,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "tool": "impact",
+          "ms": 0.43313801870681345,
+          "response_bytes": 5076,
+          "result": {
+            "operation": "impact",
+            "target": "validateConcurrency",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js",
+                "kind": "file",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.js::limitFunction",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.test-d.ts",
+                "kind": "file",
+                "source_uri": "index.test-d.ts"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_201_44",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_181_45",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_176_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_172_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_168_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_164_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_160_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_147_20",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_113_49",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_93_32",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_86_38",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_68_36",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_61_40::callback_62_25",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_44_53",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_28_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_9_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              }
+            ],
+            "total": 21,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 21,
+                  "total": 21,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "search_graph",
+          "ms": 0.5285340012051165,
+          "response_bytes": 1337,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 8,
+                "qualified_name": "file::index.js::validateConcurrency",
+                "name": "validateConcurrency",
+                "kind": "function",
+                "source_uri": "index.js",
+                "line_start": 100,
+                "line_end": 104,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              }
+            ],
+            "total": 1,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 1,
+                  "total": 1,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "context_pack",
+          "ms": 0.9271940216422081,
+          "response_bytes": 2107,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::index.js::validateConcurrency",
+                "kind": "function",
+                "name": "validateConcurrency",
+                "source_uri": "index.js",
+                "content": "function validateConcurrency(concurrency) {\n\tif (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {\n\t\tthrow new TypeError('Expected `concurrency` to be a number from 1 and up');\n\t}\n}",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 126,
+                "line_start": 100,
+                "line_end": 104,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "name": "set",
+                "source_uri": "index.js",
+                "content": "set(newConcurrency) {\n\t\t\t\tvalidateConcurrency(newConcurrency);\n\t\t\t\tconcurrency = newConcurrency;\n\n\t\t\t\tqueueMicrotask(() => {\n\t\t\t\t\t// eslint-disable-next-line no-unmodified-loop-condition\n\t\t\t\t\twhile (activeCount < concurrency && queue.size > 0) {\n\t\t\t\t\t\tresumeNext();\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}",
+                "evidence": [
+                  "in:calls:file::index.js::validateConcurrency"
+                ],
+                "token_count": 151,
+                "line_start": 76,
+                "line_end": 86,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 277,
+            "total_items": 2,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 3,
+          "tool": "impact",
+          "ms": 0.4007700190413743,
+          "response_bytes": 5076,
+          "result": {
+            "operation": "impact",
+            "target": "validateConcurrency",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js",
+                "kind": "file",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.js::limitFunction",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.test-d.ts",
+                "kind": "file",
+                "source_uri": "index.test-d.ts"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_201_44",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_181_45",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_176_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_172_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_168_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_164_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_160_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_147_20",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_113_49",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_93_32",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_86_38",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_68_36",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_61_40::callback_62_25",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_44_53",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_28_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_9_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              }
+            ],
+            "total": 21,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 21,
+                  "total": 21,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "search_graph",
+          "ms": 0.47871601418592036,
+          "response_bytes": 1337,
+          "result": {
+            "operation": "search",
+            "hits": [
+              {
+                "id": 8,
+                "qualified_name": "file::index.js::validateConcurrency",
+                "name": "validateConcurrency",
+                "kind": "function",
+                "source_uri": "index.js",
+                "line_start": 100,
+                "line_end": 104,
+                "score": 0.032787,
+                "reasons": [
+                  "name_match",
+                  "bm25_match"
+                ]
+              }
+            ],
+            "total": 1,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "hits": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 1,
+                  "total": 1,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around a matched symbol"
+                },
+                {
+                  "tool": "impact",
+                  "suggestion": "Check the blast radius of a matched symbol"
+                },
+                {
+                  "tool": "paths",
+                  "suggestion": "Find call paths between a matched symbol and another"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "context_pack",
+          "ms": 0.9310840105172247,
+          "response_bytes": 2107,
+          "result": {
+            "operation": "context_pack",
+            "context_pack": [
+              {
+                "qualified_name": "file::index.js::validateConcurrency",
+                "kind": "function",
+                "name": "validateConcurrency",
+                "source_uri": "index.js",
+                "content": "function validateConcurrency(concurrency) {\n\tif (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {\n\t\tthrow new TypeError('Expected `concurrency` to be a number from 1 and up');\n\t}\n}",
+                "evidence": [
+                  "search_match"
+                ],
+                "token_count": 126,
+                "line_start": 100,
+                "line_end": 104,
+                "source_truncated": false
+              },
+              {
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "name": "set",
+                "source_uri": "index.js",
+                "content": "set(newConcurrency) {\n\t\t\t\tvalidateConcurrency(newConcurrency);\n\t\t\t\tconcurrency = newConcurrency;\n\n\t\t\t\tqueueMicrotask(() => {\n\t\t\t\t\t// eslint-disable-next-line no-unmodified-loop-condition\n\t\t\t\t\twhile (activeCount < concurrency && queue.size > 0) {\n\t\t\t\t\t\tresumeNext();\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}",
+                "evidence": [
+                  "in:calls:file::index.js::validateConcurrency"
+                ],
+                "token_count": 151,
+                "line_start": 76,
+                "line_end": 86,
+                "source_truncated": false
+              }
+            ],
+            "total_tokens": 277,
+            "total_items": 2,
+            "budget": 1200,
+            "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+            "token_budget_scope": "context_pack records, including metadata and token_count",
+            "source_scope": "indexed snapshot; line ranges identify returned content",
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            }
+          }
+        },
+        {
+          "iteration": 4,
+          "tool": "impact",
+          "ms": 0.38198099355213344,
+          "response_bytes": 5076,
+          "result": {
+            "operation": "impact",
+            "target": "validateConcurrency",
+            "impacted": [
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js",
+                "kind": "file",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit::set",
+                "kind": "method",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 1.0,
+                "distance": 1,
+                "qualified_name": "file::index.js::pLimit",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.js::limitFunction",
+                "kind": "function",
+                "source_uri": "index.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::index.test-d.ts",
+                "kind": "file",
+                "source_uri": "index.test-d.ts"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_201_44",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_181_45",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_176_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_172_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_168_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_164_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_159_48::callback_160_11",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_147_20",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_113_49",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_93_32",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_86_38",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_68_36",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_61_40::callback_62_25",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_44_53",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_28_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              },
+              {
+                "score": 0.5,
+                "distance": 2,
+                "qualified_name": "file::test.js::callback_9_24",
+                "kind": "function",
+                "source_uri": "test.js"
+              }
+            ],
+            "total": 21,
+            "guardrails": {
+              "response_limit": 50,
+              "offset": 0,
+              "hard_limit": 500,
+              "pagination": {
+                "impacted": {
+                  "offset": 0,
+                  "limit": 50,
+                  "returned": 21,
+                  "total": 21,
+                  "has_more": false
+                }
+              }
+            },
+            "_index": {
+              "extraction_state": "changed",
+              "requires_rebuild": true
+            },
+            "_hints": {
+              "next_steps": [
+                {
+                  "tool": "search",
+                  "suggestion": "Find symbols related to an impacted node"
+                },
+                {
+                  "tool": "traverse",
+                  "suggestion": "Walk the call graph around an impacted node"
+                },
+                {
+                  "tool": "test_coverage",
+                  "suggestion": "Check test coverage for impacted nodes"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "legacy_envelope": true,
+      "name": "p-limit",
+      "repeat": 0,
+      "accuracy": [
+        {
+          "caller": "pLimit",
+          "callee": "validateConcurrency",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "limitFunction",
+          "callee": "pLimit",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "next",
+          "callee": "resumeNext",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "run",
+          "callee": "next",
+          "expected": true,
+          "observed": true,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "validateConcurrency",
+          "callee": "pLimit",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "resumeNext",
+          "callee": "next",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "run",
+          "callee": "enqueue",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        },
+        {
+          "caller": "pLimit",
+          "callee": "enqueue",
+          "expected": false,
+          "observed": false,
+          "available": true,
+          "passed": true
+        }
+      ],
+      "warm_median_ms": {
+        "search_graph": 0.5340685020200908,
+        "context_pack": 0.9361385018564761,
+        "impact": 0.4169540188740939
+      }
+    }
+  ]
+}

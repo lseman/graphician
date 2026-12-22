@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import logging
 import re
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,68 +19,90 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class DiffHunk:
-    """A single hunk from a Git diff."""
+    """A hunk with inclusive old/new ranges; zero counts denote empty ranges."""
     file_path: str
     line_start: int
     line_end: int
     change_type: str
     content: str
+    old_file_path: str | None = None
+    old_line_start: int = 0
+    old_line_end: int = 0
+    old_count: int = 0
+    new_count: int = 0
+
+
+def _git_path(value: str, *, prefixed: bool = True) -> str:
+    """Decode Git's C-quoted UTF-8 paths without interpreting shell syntax."""
+    value = value.split("\t", 1)[0]
+    if value.startswith('"'):
+        value = ast.literal_eval(value)
+        with suppress(UnicodeEncodeError):
+            value = value.encode("latin1").decode("utf-8", errors="surrogateescape")
+    return value[2:] if prefixed and value.startswith(("a/", "b/")) else value
 
 
 def _parse_diff(diff_text: str) -> list[DiffHunk]:
-    """Parse a Git diff into hunks."""
+    """Parse unified Git patches, preserving each hunk and metadata-only changes."""
     hunks: list[DiffHunk] = []
-    current_file = None
-    current_hunk_start = None
-    current_lines: list[str] = []
-    change_type = "modified"
+    path: str | None = None
+    old_path: str | None = None
+    kind = "modified"
+    header: tuple[int, int, int, int] | None = None
+    lines: list[str] = []
+    file_has_hunks = False
 
-    for line in diff_text.split("\n"):
-        if line.startswith("diff --git"):
-            # Save previous hunk
-            if current_file and current_hunk_start and current_lines:
-                hunks.append(DiffHunk(
-                    file_path=current_file,
-                    line_start=current_hunk_start,
-                    line_end=current_hunk_start + len(current_lines),
-                    change_type=change_type,
-                    content="\n".join(current_lines),
-                ))
-            current_file = None
-            current_hunk_start = None
-            current_lines = []
+    def flush_hunk() -> None:
+        nonlocal header, lines, file_has_hunks
+        if path is not None and header is not None:
+            old_start, old_count, start, count = header
+            hunks.append(DiffHunk(
+                path, start, start + max(count - 1, 0), kind, "\n".join(lines),
+                old_path, old_start, old_start + max(old_count - 1, 0), old_count, count,
+            ))
+            file_has_hunks = True
+        header, lines = None, []
 
-            # Extract file path
-            match = re.search(r'diff --git a/(.+) b/(.+)', line)
+    def flush_file() -> None:
+        flush_hunk()
+        if path is not None and not file_has_hunks:
+            hunks.append(DiffHunk(path, 0, 0, kind, "", old_path))
+
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            flush_file()
+            path, old_path = None, None
+            kind, file_has_hunks = "modified", False
+            # ---/+++ headers below are authoritative for patches with hunks.
+            match = re.match(r'diff --git (".*?"|a/.*?) (".*"|b/.*)$', line)
             if match:
-                old = match.group(1)
-                new = match.group(2)
-                current_file = old if old == new else new
-
-        elif line.startswith("@@"):
-            # Parse hunk header
-            match = re.search(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', line)
+                old_path, path = _git_path(match[1]), _git_path(match[2])
+        elif line.startswith("@@ "):
+            flush_hunk()
+            match = re.match(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', line)
             if match:
-                current_hunk_start = int(match.group(3))
-                change_type = "modified"
-
-        elif line.startswith("+") and not line.startswith("+++"):
-            current_lines.append(line)
-            change_type = "added"
-        elif line.startswith("-") and not line.startswith("---"):
-            current_lines.append(line)
-            change_type = "removed"
-
-    # Save last hunk
-    if current_file and current_hunk_start and current_lines:
-        hunks.append(DiffHunk(
-            file_path=current_file,
-            line_start=current_hunk_start,
-            line_end=current_hunk_start + len(current_lines),
-            change_type=change_type,
-            content="\n".join(current_lines),
-        ))
-
+                header = (int(match[1]), int(match[2] or 1),
+                          int(match[3]), int(match[4] or 1))
+        elif header is not None:
+            if line.startswith(("+", "-", " ")):
+                lines.append(line)
+        elif line.startswith("--- "):
+            value = _git_path(line[4:])
+            if value != "/dev/null":
+                old_path = value
+        elif line.startswith("+++ "):
+            value = _git_path(line[4:])
+            if value != "/dev/null":
+                path = value
+        elif line.startswith("new file mode "):
+            kind = "added"
+        elif line.startswith("deleted file mode "):
+            kind = "removed"
+        elif line.startswith("rename from "):
+            old_path, kind = _git_path(line[12:], prefixed=False), "renamed"
+        elif line.startswith("rename to "):
+            path = _git_path(line[10:], prefixed=False)
+    flush_file()
     return hunks
 
 
@@ -89,11 +113,16 @@ def _find_affected_symbols(graph: Graph, hunk: DiffHunk) -> list:
     # Look for function/class definitions in the changed region
     for _nid, node in graph.nodes():
         if (
-            node.source_uri == hunk.file_path
+            node.source_uri in (hunk.file_path, hunk.old_file_path)
             and node.line_start
             and node.line_end
-            and node.line_start <= hunk.line_end
-            and node.line_end >= hunk.line_start
+            and (
+                (hunk.new_count > 0 and node.line_start <= hunk.line_end
+                 and node.line_end >= hunk.line_start)
+                or (hunk.old_count > 0 and node.line_start <= hunk.old_line_end
+                    and node.line_end >= hunk.old_line_start)
+                or (hunk.old_count == hunk.new_count == 0)
+            )
         ):
             affected.append(node)
 

@@ -60,78 +60,28 @@ def find_motifs(graph: Graph, motif: Motif, limit: int = 50) -> list[MotifMatch]
         candidate_sets.append(candidates)
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        native_matches = snapshot.motif_matches(
-            [[node_id.value for node_id in candidates] for candidates in candidate_sets],
-            [
-                (edge.from_id, edge.to_id, edge.kind.value if edge.kind is not None else None)
-                for edge in motif.edges
-            ],
-            limit,
-        )
-        results: list[MotifMatch] = []
-        for mapping in native_matches:
-            node_map = {index: NodeId(node_id) for index, node_id in enumerate(mapping)}
-            edges_out: list[tuple[str, str, str]] = []
-            for motif_edge in motif.edges:
-                src_node = graph.node(node_map[motif_edge.from_id])
-                dst_node = graph.node(node_map[motif_edge.to_id])
-                if src_node is not None and dst_node is not None:
-                    edges_out.append((
-                        src_node.qualified_name,
-                        motif_edge.kind.value if motif_edge.kind else "any",
-                        dst_node.qualified_name,
-                    ))
-            results.append(MotifMatch(node_map=node_map, edges=edges_out))
-        return results
-
-    # Run backtracking search
-    results = []
-    current_map: dict[int, NodeId] = {}
-
-    def backtrack(depth: int) -> None:
-        if len(results) >= limit:
-            return
-        if depth == len(motif.nodes):
-            if _validate_edges(motif, current_map, edge_kinds):
-                edges_out: list[tuple[str, str, str]] = []
-                for e in motif.edges:
-                    src_id = current_map.get(e.from_id)
-                    dst_id = current_map.get(e.to_id)
-                    if src_id and dst_id:
-                        src_node = graph.node(src_id)
-                        dst_node = graph.node(dst_id)
-                        if src_node and dst_node:
-                            edges_out.append((
-                                src_node.qualified_name,
-                                e.kind.value if e.kind else "any",
-                                dst_node.qualified_name,
-                            ))
-                results.append(MotifMatch(
-                    node_map=dict(current_map),
-                    edges=edges_out,
+    native_matches = snapshot.motif_matches(
+        [[node_id.value for node_id in candidates] for candidates in candidate_sets],
+        [
+            (edge.from_id, edge.to_id, edge.kind.value if edge.kind is not None else None)
+            for edge in motif.edges
+        ],
+        limit,
+    )
+    results: list[MotifMatch] = []
+    for mapping in native_matches:
+        node_map = {index: NodeId(node_id) for index, node_id in enumerate(mapping)}
+        edges_out: list[tuple[str, str, str]] = []
+        for motif_edge in motif.edges:
+            src_node = graph.node(node_map[motif_edge.from_id])
+            dst_node = graph.node(node_map[motif_edge.to_id])
+            if src_node is not None and dst_node is not None:
+                edges_out.append((
+                    src_node.qualified_name,
+                    motif_edge.kind.value if motif_edge.kind else "any",
+                    dst_node.qualified_name,
                 ))
-            return
-
-        pattern_node_idx = depth
-        for graph_node_id in candidate_sets[pattern_node_idx]:
-            if len(results) >= limit:
-                return
-            if any(v == graph_node_id for v in current_map.values()):
-                continue
-            if not _check_consistency(
-                pattern_adj,
-                pattern_node_idx,
-                graph_node_id,
-                current_map,
-                edge_kinds,
-            ):
-                continue
-            current_map[pattern_node_idx] = graph_node_id
-            backtrack(depth + 1)
-            del current_map[pattern_node_idx]
-
-    backtrack(0)
+        results.append(MotifMatch(node_map=node_map, edges=edges_out))
     return results
 
 

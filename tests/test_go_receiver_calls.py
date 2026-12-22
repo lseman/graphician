@@ -2,20 +2,17 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("native", [True])
+@pytest.mark.parametrize("engine", ["native"])
 def test_go_field_receiver_is_not_recursive_self_call(tmp_path, native, engine):
-    if (native or engine == "native") and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     if native:
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
     path = tmp_path / "sample.go"
     path.write_text('''package sample
 import "sync"
@@ -28,7 +25,7 @@ func (g *Group) Wait() { g.wg.Wait() }
     edges = [(dst, edge) for dst, edge in graph.out_neighbors(caller) if str(edge.kind) == "calls"]
     assert len(edges) == 1
     assert edges[0][1].properties["call_receiver"] == "g.wg"
-    resolver = (call_resolution._resolve_call_placeholders_python if engine == "python"
+    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
                 else call_resolution._resolve_call_placeholders_native)
     resolver(graph)
     targets = {graph.node(dst).qualified_name for dst, edge in graph.out_neighbors(caller)

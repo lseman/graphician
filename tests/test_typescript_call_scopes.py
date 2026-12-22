@@ -4,16 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
+from graphician._extract.extractors import extract_typescript_file as extract_file
 from graphician.core import EdgeKind, Graph, NodeKind
-from graphician.extraction.languages.parsers.typescript import extract_file
 
 
-@pytest.fixture(params=["python", "native"])
+@pytest.fixture(params=["native"])
 def extract(request):
     if request.param == "native":
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_typescript_file
         return extract_typescript_file
     return extract_file
@@ -418,7 +415,7 @@ def test_class_extends_does_not_use_a_type_only_import(tmp_path, extract):
     ("interface Contract {} export type {Contract as Shape};", "Shape"),
 ])
 def test_type_only_barrels_forward_heritage_without_runtime_exports(tmp_path, extract, barrel, public):
-    from graphician.extraction.call_resolution import _resolve_call_placeholders_python
+    from graphician.extraction.call_resolution import resolve_call_placeholders
     from graphician.extraction.type_resolution import resolve_type_placeholders
     graph = Graph()
     imported, _, member = public.partition(".")
@@ -434,7 +431,7 @@ def test_type_only_barrels_forward_heritage_without_runtime_exports(tmp_path, ex
                if edge.kind is EdgeKind.IMPLEMENTS}
     expected_file = "barrel.ts" if barrel.startswith("interface") else "base.ts"
     assert targets == {"file::" + expected_file + "::Contract"}
-    _resolve_call_placeholders_python(graph)
+    resolve_call_placeholders(graph)
     assert calls(graph, "file::main.ts::run") == {"call::" + (member or "Runtime")}
 
 
@@ -501,9 +498,9 @@ def test_synthetic_base_type_does_not_claim_the_importing_source_file(tmp_path, 
     ("function outer() { const task = () => this.save(); }", "outer::task", "call::save"),
 ])
 def test_arrow_this_follows_lexical_method_scope_and_regular_function_boundaries(tmp_path, extract, body, suffix, expected):
-    from graphician.extraction.call_resolution import _resolve_call_placeholders_python
+    from graphician.extraction.call_resolution import resolve_call_placeholders
     graph = parse(tmp_path, extract, "class Service { save() {} run() { " + body + " } }\nclass Other { save() {} }")
-    _resolve_call_placeholders_python(graph)
+    resolve_call_placeholders(graph)
     assert calls(graph, "file::scope.ts::Service::run::" + suffix) == {expected}
 
 

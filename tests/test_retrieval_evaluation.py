@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from graphician.core import Graph, Node, NodeKind
-from graphician.evaluation import _agent_baseline, _search_quality, _token_efficiency
+from graphician.evaluation import _search_quality, _token_efficiency
 from graphician.evaluation_retrieval import _LexicalBaseline, evaluate_retrieval, ranking_metrics
 from graphician.persistence.store import GraphStore
 
@@ -78,7 +78,7 @@ def test_legacy_labels_do_not_accept_similar_names_or_ambiguous_symbols(tmp_path
     assert rows[-1]["mean_bm25_recall_at_8000_tokens_estimate"] is None
 
 
-@pytest.mark.parametrize("runner", [_search_quality, _agent_baseline, _token_efficiency])
+@pytest.mark.parametrize("runner", [_search_quality, _token_efficiency])
 def test_compatibility_benchmarks_report_actual_query_counts_without_fake_success(tmp_path, runner):
     with fixture_store(tmp_path) as store:
         aggregate = runner(tmp_path, store, {"search_queries": []})[-1]

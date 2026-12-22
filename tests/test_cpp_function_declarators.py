@@ -2,11 +2,10 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("definition,name", [
     ("void Api::run() { helper(); }", "Api::run"),
     ("int* produce() { helper(); return nullptr; }", "produce"),
@@ -14,11 +13,9 @@ from graphician.core import Graph
 ])
 def test_cpp_function_declarator_identity(tmp_path, native, definition, name):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_cpp_file as extract
     else:
-        from graphician.extraction.languages.parsers.cpp import extract_file as extract
+        from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text("namespace api { " + definition + " }")
     graph = Graph()

@@ -75,7 +75,7 @@ def test_context_evidence_filters_non_call_and_ambiguous_edges(monkeypatch):
     assert records["test_seed"]["evidence"] == ["out:tested_by:file::app.py::seed"]
 
 
-def test_query_context_tool_returns_source_and_leaves_legacy_target_api_available(tmp_path):
+def test_query_context_tool_returns_source_and_rejects_retired_target_api(tmp_path):
     graph = Graph()
     add_source(graph, "renew_lease", ["def renew_lease(): return 'deadline'\n"])
     database = tmp_path / "graphician.db"
@@ -86,7 +86,7 @@ def test_query_context_tool_returns_source_and_leaves_legacy_target_api_availabl
     assert "renew_lease" in result["context_pack"][0]["content"]
     assert_budget(result, 500)
     legacy = tool_response(str(database), "context_pack", {"target": "file::app.py::renew_lease"})
-    assert "files" in legacy
+    assert "requires a query" in legacy["error"]
     from graphician.interfaces.transport.mcp import GraphicianMCP
 
     mcp = GraphicianMCP(str(database))

@@ -10,7 +10,7 @@ from typing import Any
 from ....core.edge import Confidence
 
 
-def bridge_nodes_json(graph, limit: int = 25) -> dict[str, Any]:
+def bridge_nodes_json(graph, limit: int = 25, *, timeout_ms: int = 5000) -> dict[str, Any]:
     """Find cross-community bridge nodes.
 
     Args:
@@ -20,8 +20,11 @@ def bridge_nodes_json(graph, limit: int = 25) -> dict[str, Any]:
     Returns:
         Bridge nodes with scores.
     """
-    # Detect communities via Leiden.
-    communities = _detect_communities(graph)
+    from ....analysis.communities.bounded import bounded_communities
+
+    communities, state = bounded_communities(graph, timeout_ms=timeout_ms)
+    if communities is None:
+        return {"operation": "bridge_nodes", "hits": [], "total": None, **state}
 
     # Find nodes connecting multiple communities
     node_comms: dict[int, set] = {}
@@ -58,6 +61,7 @@ def bridge_nodes_json(graph, limit: int = 25) -> dict[str, Any]:
         "operation": "bridge_nodes",
         "hits": bridges[:limit],
         "total": len(bridges),
+        **state,
     }
 
 

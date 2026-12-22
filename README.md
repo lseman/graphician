@@ -12,6 +12,13 @@ Graphician parses source code across multiple languages, builds a typed property
 
 ## Pipeline
 
+> **Modern-only runtime:** the bundled Rust extension is required. Retired Python/Numba
+> backends, polling, the unified MCP `graphician` tool, and old database migrations
+> have been removed. See [supported paths and breaking changes](docs/MODERN_ONLY_2026_12_21.md).
+> Older benchmark/changelog sections below describe the implementations measured
+> at the time; their fallback comparisons are historical, not runtime options.
+
+
 ![Graphician pipeline](https://raw.githubusercontent.com/lseman/graphician/master/static/graphician.svg)
 
 Source code is parsed by tree-sitter into an AST, assembled into a property graph, and exposed through a CLI or JSON tool API for structural analysis.
@@ -58,25 +65,44 @@ pipx install "graphician[embeddings,jedi]"
 The Claude Code and Codex plugin lives in [`plugins/graphician/`](plugins/graphician/).
 It bundles the MCP server configuration and the agent skills.
 
-| Provider | Setup |
-|----------|-------|
-| **Claude Code** | Install the plugin (see below) |
-| **Codex CLI** | Install the plugin (see below) |
-| **Pi (Agent)** | Use `plugins/graphician/skills/` and add to your AGENTS.md |
-| **Cursor / VS Code** | `graphician install --mcp` generates MCP configs |
+| Provider | MCP setup |
+|----------|-----------|
+| **Logician** | `graphician install --client logician --build` |
+| **Codex CLI** | `graphician install --client codex --build` |
+| **Claude Code** | `graphician install --client claude --build` |
+| **Cursor** | `graphician install --client cursor --build` |
+| **VS Code** | `graphician install --client vscode --build` |
+| **Pi (Agent)** | Use `plugins/graphician/skills/` and add guidance to your AGENTS.md |
 
 #### Quick Setup
 
 ```bash
-# 1. Install graphician
 pipx install graphician
+cd /path/to/your/project
 
-# 2. Build your first graph
-g graphician build /path/to/your/project
+# Build the project's index and register it as a Logician MCP server.
+graphician install --client logician --build
 
-# 3. Install MCP configs for a repository (auto-detects Pi/Claude/Cursor/VS Code)
-graphician install --mcp --agents --repo /path/to/your/project
+# Preview another registration without changing files.
+graphician install --client codex --dry-run
 ```
+
+Repeat `--client` to select several clients, or use `--client all`. `--mcp`
+selects only the project configs for Claude Code, Cursor and VS Code. Existing
+settings and other servers are preserved. A different existing server entry
+requires `--force`; an identical entry is left unchanged.
+
+Each registration serves one project's index. Logician and Codex registrations
+are user-wide; use `--name graphician-other` for an additional project's server.
+`--repo` selects another project and `--db` selects an existing index. The
+registered command pins this installation's Python environment and an absolute
+index path, so it works when the client starts in a different directory.
+
+MCP installation does not require Git and does not change hooks or AGENTS.md.
+Add `--agents` for a managed instructions block or `--hooks` for Git rebuild
+hooks. See [MCP installation](docs/MCP_INSTALL.md) for config paths, overrides,
+validation and examples. Plugin installation remains available below for bundled
+skills as well as MCP.
 
 #### Pi Integration
 
@@ -204,8 +230,8 @@ The budget counts each excerpt's serialized ASCII JSON record, including
 metadata, using bytes / 4 rounded up. The response envelope is excluded; this is
 an estimate rather than a model tokenizer. Source is the indexed snapshot, so
 rebuild after editing files. Extractors may omit indentation on a definition's
-first line. The existing `context_pack` interface with `target` continues to
-return its legacy neighborhood file list.
+first line. `context_pack` requires `query`; target-only file-list responses are
+no longer supported.
 
 ### Entity data-flow queries
 
@@ -797,9 +823,9 @@ Native (Rust/PyO3) vs. pure-Python implementations, measured on this repository:
 | Flow materialization | 0.358 s | 0.180 s | ~2.0x |
 | Native snapshot access (10K nodes / 30K edges, reused) | 42.072 ms (cold) | 20.919 ms | 2.01x |
 
-Native extraction is enabled for Rust, TypeScript, JavaScript, Java, and C++, with
-automatic fallback to the Python implementation (`GRAPHICIAN_NATIVE_EXTRACTORS=0`
-forces the fallback explicitly). The installed wheel loads as `cp311-abi3` across
+The bundled Rust extension is required for Python, Rust, TypeScript, JavaScript,
+Java, C++, and Go extraction and graph analysis. Missing or incompatible native
+code is an explicit error; there is no Python backend switch. The installed wheel loads as `cp311-abi3` across
 supported CPython versions.
 
 ### Coverage baseline

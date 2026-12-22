@@ -2,30 +2,9 @@
 
 import sqlite3
 
-import pytest
-
 from graphician.core import Graph, Node, NodeKind
 from graphician.interfaces.cli.response import tool_response_cached
-from graphician.persistence import sqlite_runtime
 from graphician.persistence.store import GraphStore
-
-
-@pytest.mark.parametrize("python_identity,native_identity,expected", [
-    (("3.50.0", 1234), ("3.50.0", 1234), True),
-    (("3.50.0", 1234), ("3.50.0", 5678), False),
-    (("3.50.0", 1234), ("3.51.0", 1234), False),
-    (None, ("3.50.0", 1234), False),
-    (("3.50.0", 1234), None, False),
-])
-def test_compatibility_requires_version_and_shared_runtime_address(monkeypatch, python_identity, native_identity, expected):
-    sqlite_runtime.native_sqlite_compatible.cache_clear()
-    monkeypatch.setattr(sqlite_runtime, "_python_sqlite_identity", lambda: python_identity)
-    monkeypatch.setattr(sqlite_runtime, "sqlite_runtime_identity",
-                        (lambda: native_identity) if native_identity is not None else None)
-    try:
-        assert sqlite_runtime.native_sqlite_compatible() is expected
-    finally:
-        sqlite_runtime.native_sqlite_compatible.cache_clear()
 
 
 def test_default_persistence_survives_simultaneous_python_handles(tmp_path):

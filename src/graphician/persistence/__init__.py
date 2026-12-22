@@ -47,10 +47,3 @@ __all__ = [
     "semantic_embedding",
     "validate_config",
 ]
-
-# Re-export type resolution from analysis for convenience
-try:
-    from graphician.analysis.type_resolution import resolve_type_placeholders  # noqa: F401
-    __all__.append("resolve_type_placeholders")
-except ImportError:
-    pass

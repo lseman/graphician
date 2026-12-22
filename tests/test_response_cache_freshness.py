@@ -7,15 +7,8 @@ import pytest
 
 from graphician.core import Graph, Node, NodeKind
 from graphician.interfaces.cli import response
-from graphician.persistence import store as persistence
+from graphician.interfaces.cli.response import cache
 from graphician.persistence.store import GraphStore
-
-
-@pytest.fixture(autouse=True)
-def one_sqlite_driver(monkeypatch):
-    """Isolate the cache protocol from separate native/Python SQLite handles."""
-    monkeypatch.setattr(persistence, "save_graph_sqlite", None)
-    monkeypatch.setattr(persistence, "load_graph_sqlite", None)
 
 
 def graph_with_nodes(count):
@@ -35,7 +28,6 @@ def status(database):
 
 
 def test_cached_query_observes_wal_commit_with_unchanged_main_database(tmp_path, monkeypatch):
-    monkeypatch.setattr(persistence, "save_graph_sqlite", None)
     database = tmp_path / "graph.db"
     save(database, 1)
     reader = sqlite3.connect(database)
@@ -115,8 +107,8 @@ def test_cache_eviction_releases_old_graph_and_keeps_recent_queries(tmp_path, mo
     import weakref
     from collections import OrderedDict
 
-    monkeypatch.setattr(response, "_CACHE_CAPACITY", 2)
-    monkeypatch.setattr(response, "_cache_data", OrderedDict())
+    monkeypatch.setattr(cache, "_CACHE_CAPACITY", 2)
+    monkeypatch.setattr(cache, "_cache_data", OrderedDict())
     databases = [tmp_path / f"graph{count}.db" for count in (1, 2, 3)]
     for count, database in enumerate(databases, 1):
         save(database, count)
@@ -149,11 +141,11 @@ def test_stale_graph_is_released_even_when_reloading_fails(tmp_path, monkeypatch
     import weakref
     from collections import OrderedDict
 
-    monkeypatch.setattr(response, "_cache_data", OrderedDict())
+    monkeypatch.setattr(cache, "_cache_data", OrderedDict())
     database = tmp_path / "graph.db"
     save(database, 1)
     assert status(database) == 1
-    reference = weakref.ref(response._load_cached(str(database)))
+    reference = weakref.ref(cache._load_cached(str(database)))
     save(database, 2)
 
     def unavailable(_store):

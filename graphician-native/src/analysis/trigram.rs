@@ -11,8 +11,7 @@ pub fn trigrams(text: &str) -> HashSet<String> {
         }
         return std::iter::once(text.to_string()).collect();
     }
-    text
-        .as_bytes()
+    text.as_bytes()
         .windows(3)
         .map(|w| String::from_utf8_lossy(w).into_owned())
         .collect()
@@ -115,10 +114,15 @@ mod tests {
     fn trigrams_extract_correctly() {
         assert_eq!(trigrams("").len(), 0);
         assert_eq!(trigrams("ab").len(), 1);
-        assert_eq!(trigrams("abc"), vec!["abc".to_string()].into_iter().collect());
+        assert_eq!(
+            trigrams("abc"),
+            vec!["abc".to_string()].into_iter().collect()
+        );
         assert_eq!(
             trigrams("abcd"),
-            vec!["abc".to_string(), "bcd".to_string()].into_iter().collect()
+            vec!["abc".to_string(), "bcd".to_string()]
+                .into_iter()
+                .collect()
         );
     }
 
@@ -134,8 +138,12 @@ mod tests {
         // "cache" has trigrams: cac, aca, che
         // The selective guard intentionally falls back for common grams.
         assert!(trigram_candidates(
-            texts.clone(), postings.clone(), vec!["cache".to_string()], 0.1
-        ).is_none());
+            texts.clone(),
+            postings.clone(),
+            vec!["cache".to_string()],
+            0.1
+        )
+        .is_none());
         let result = trigram_candidates(texts, postings, vec!["cache".to_string()], 1.0).unwrap();
         // Should match indices 0 and 1 (both contain "cache")
         assert_eq!(result.len(), 2);

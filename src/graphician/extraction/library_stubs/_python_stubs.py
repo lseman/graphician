@@ -807,7 +807,7 @@ _PYTHON_STUBS: dict[str, list[str]] = {
         "is_empty", "is_multigraph", "clear_edges",
     ],
 
-    # ── networkx (kept for backward compatibility) ──────────────────────
+    # ── networkx ──────────────────────
 
     "networkx": [
         "Graph", "DiGraph", "MultiGraph", "MultiDiGraph",

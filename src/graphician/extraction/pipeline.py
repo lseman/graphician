@@ -22,15 +22,14 @@ from pathlib import Path
 from pickle import PicklingError
 from typing import Any
 
-from .._extract import HAS_RUST
 from .._extract.python import extract_data_flow as _native_extract_data_flow
 from ..core.edge import Edge, EdgeKind
 from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import Node, NodeKind
+from ..core.source import source_snapshot
 from .call_resolution import _module_matches_source, resolve_call_placeholders
-from .data_flow import extract_data_flow as _python_extract_data_flow
 from .documents import extract_html, extract_markdown, resolve_mentions
 from .documents.svg import extract_svg
 from .fragments import FragmentCache, encode_fragment
@@ -41,7 +40,7 @@ from .manifests import extract_manifest
 from .parallel import MIN_FILES, extract_in_processes, worker_count
 from .type_resolution import resolve_type_placeholders
 
-extract_data_flow = _native_extract_data_flow if HAS_RUST else _python_extract_data_flow
+extract_data_flow = _native_extract_data_flow
 
 logger = logging.getLogger(__name__)
 
@@ -239,74 +238,37 @@ _GENERIC_RELATIONS = frozenset({"mentions", "describes"})
 
 def _dedicated_extractors() -> dict[Language, Any]:
     """Grammar-correct per-language extractors, replacing the generic walker."""
-    from .languages.parsers.cpp import extract_file as extract_cpp
-    from .languages.parsers.go import extract_file as extract_go
-    from .languages.parsers.java import extract_file as extract_java
-    from .languages.parsers.javascript import extract_file as extract_javascript
-    from .languages.parsers.python import extract_file as extract_python
-    from .languages.parsers.rust import extract_file as extract_rust
+    from .._extract.extractors import (
+        extract_cpp_file as native_cpp,
+    )
+    from .._extract.extractors import (
+        extract_go_file as native_go,
+    )
+    from .._extract.extractors import (
+        extract_java_file as native_java,
+    )
+    from .._extract.extractors import (
+        extract_javascript_file as native_javascript,
+    )
+    from .._extract.extractors import (
+        extract_rust_file as native_rust,
+    )
+    from .._extract.extractors import (
+        extract_typescript_file as native_typescript,
+    )
+    from .._extract.python import extract_python_file as extract_python
     from .languages.parsers.structural import GRAMMARS
     from .languages.parsers.structural import extract_file as extract_structural
-    from .languages.parsers.typescript import extract_file as extract_typescript
 
-    python_extractors = {
+    return {
         Language.PYTHON: extract_python,
-        Language.JAVASCRIPT: extract_javascript,
-        Language.TYPESCRIPT: extract_typescript,
-        Language.JAVA: extract_java,
-        Language.CPP: extract_cpp,
-        Language.RUST: extract_rust,
-        Language.GO: extract_go,
-    }
-
-    python_extractors.update({Language(name): extract_structural for name in GRAMMARS})
-
-    if not HAS_RUST or os.environ.get("GRAPHICIAN_NATIVE_EXTRACTORS", "1") == "0":
-        return python_extractors
-
-    from .._extract.extractors import extract_cpp_file as native_cpp
-    from .._extract.extractors import extract_go_file as native_go
-    from .._extract.extractors import extract_java_file as native_java
-    from .._extract.extractors import extract_javascript_file as native_javascript
-    from .._extract.extractors import extract_rust_file as native_rust
-    from .._extract.extractors import extract_typescript_file as native_typescript
-    native_extractors = {
         Language.JAVASCRIPT: native_javascript,
         Language.TYPESCRIPT: native_typescript,
         Language.JAVA: native_java,
         Language.CPP: native_cpp,
         Language.RUST: native_rust,
         Language.GO: native_go,
-    }
-
-    def with_fallback(language: Language):
-        native = native_extractors[language]
-        fallback = python_extractors[language]
-
-        def extract(path, graph, **kwargs):
-            fragment = Graph()
-            try:
-                native(path, fragment, **kwargs)
-            except Exception as exc:  # noqa: BLE001 -- native extractor raises backend-specific errors
-                logger.warning(
-                    "Native %s extraction failed for %s; using Python fallback: %s",
-                    language.value,
-                    path,
-                    exc,
-                )
-                fallback(path, graph, **kwargs)
-            else:
-                graph.merge(fragment)
-
-        return extract
-
-    return {
-        language: (
-            python_extractors[language]
-            if language not in native_extractors
-            else with_fallback(language)
-        )
-        for language in python_extractors
+        **{Language(name): extract_structural for name in GRAMMARS},
     }
 
 
@@ -343,6 +305,8 @@ class ExtractionPipeline:
         self._requested_workers = workers
         self.graph = Graph()
         self._file_hashes: dict[str, str] = {}  # path → sha256
+        self._source_inputs: dict[Path, bytes] = {}
+        self._known_hashes: dict[str, str] = {}
         self._cache: FragmentCache | None = None
 
     # ── File discovery ───────────────────────────────────────────────
@@ -436,8 +400,12 @@ class ExtractionPipeline:
         files = self.discover_files(root)
         logger.info("Discovered %d source files in %s", len(files), root)
 
-        self._process_files(files, root)
-        self._cache = None
+        try:
+            self._process_files(files, root)
+        finally:
+            self._cache = None
+            self._source_inputs.clear()
+            self._known_hashes.clear()
 
         # Post-extraction: resolve calls, resolve types, detect patterns, build flows
         self._resolve_calls()
@@ -486,12 +454,23 @@ class ExtractionPipeline:
         if cache is not None:
             for path in files:
                 name = path.relative_to(root).as_posix()
-                try:
-                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                except OSError:
+                # Fresh files have no cache entry to validate. Let the parser
+                # read them once instead of retaining the entire source tree.
+                if name not in cache.stored:
                     continue
+                raw = self._source_inputs.get(path)
+                digest = self._known_hashes.get(name)
+                if digest is None:
+                    try:
+                        if raw is None:
+                            raw = path.read_bytes()
+                        digest = hashlib.sha256(raw).hexdigest()
+                    except OSError:
+                        continue
                 if cache.has(name, digest):
                     saved[path] = (name, digest)
+                elif raw is not None:
+                    self._source_inputs[path] = raw
         fresh = self._extract_all([path for path in files if path not in saved], root)
         for path in files:
             if path in saved:
@@ -520,6 +499,7 @@ class ExtractionPipeline:
                 for result in extract_in_processes(
                     files, root, self.registry.languages, strict=self.strict, workers=workers,
                 ):
+                    self._source_inputs.pop(files[done], None)
                     yield result
                     done += 1
                 return
@@ -548,6 +528,8 @@ class ExtractionPipeline:
 
     def _extract_fragment(self, file_path: Path, *, root: Path) -> tuple[Graph, dict[str, str]]:
         fragment = ExtractionPipeline(self.registry, strict=self.strict, workers=1)
+        if file_path in self._source_inputs:
+            fragment._source_inputs[file_path] = self._source_inputs.pop(file_path)
         fragment._process_file(file_path, root)
         return fragment.graph, fragment._file_hashes
 
@@ -680,7 +662,9 @@ class ExtractionPipeline:
         """Parse a single file and extract symbols."""
         rel_path = file_path.relative_to(root)
         try:
-            raw = file_path.read_bytes()
+            raw = self._source_inputs.pop(file_path, None)
+            if raw is None:
+                raw = file_path.read_bytes()
         except (OSError, UnicodeError):
             if self.strict:
                 raise
@@ -716,11 +700,11 @@ class ExtractionPipeline:
         # correct symbol, call, import, and inheritance handling. Pass the
         # pipeline's path-qualified file key so equal stems in different
         # directories cannot collide when fragments are merged. The
-        # extractor reads the file itself, so the shared bytes above are
-        # used only for hashing and the generic fallback below.
+        # extractor consumes the same scoped bytes used for hashing.
         extractor = _DEDICATED_EXTRACTORS.get(spec.name)
         if extractor is not None:
-            extractor(file_path, self.graph, file_qn=file_key, source_path=rel_path)
+            with source_snapshot(file_path, raw):
+                extractor(file_path, self.graph, file_qn=file_key, source_path=rel_path)
             return
 
         source = raw.decode("utf-8") if self.strict else raw.decode("utf-8", errors="replace")

@@ -42,7 +42,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .._extract import plan_call_resolution
-from ..core.edge import Confidence, Edge, EdgeKind
+from ..core.edge import Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
@@ -534,7 +534,26 @@ def _receiver_type_for_edge(
     return result
 
 
+# These bindings are immutable during a resolution pass. Cache only within
+# that pass; node IDs and shadowing cannot be reused across graph generations.
+_ImportVisibility = tuple[list[tuple[str, str]], str | None]
+_VisibilityCache = dict[tuple[int, str], _ImportVisibility]
+
+
 def _visible_imports(
+    graph: Graph, source: NodeId, local: str,
+    imports: dict[tuple[str, str], list[tuple[str, str]]],
+    cache: _VisibilityCache | None = None,
+) -> _ImportVisibility:
+    if cache is None:
+        return _find_visible_imports(graph, source, local, imports)
+    key = (source.value, local)
+    if key not in cache:
+        cache[key] = _find_visible_imports(graph, source, local, imports)
+    return cache[key]
+
+
+def _find_visible_imports(
     graph: Graph, source: NodeId, local: str,
     imports: dict[tuple[str, str], list[tuple[str, str]]],
 ) -> tuple[list[tuple[str, str]], str | None]:
@@ -585,10 +604,11 @@ def _import_candidates(
     imports: dict[tuple[str, str], list[tuple[str, str]]],
     modules: ModuleResolver,
     edge: Edge | None = None,
+    visibility_cache: _VisibilityCache | None = None,
 ) -> list[NodeId] | None:
     if edge is not None and name in edge.properties.get("call_shadowed_bindings", []):
         return []
-    bindings, shadowed = _visible_imports(graph, source, name, imports)
+    bindings, shadowed = _visible_imports(graph, source, name, imports, visibility_cache)
     if shadowed is not None:
         local = graph.find_by_qname(shadowed + "::" + name)
         owner_id = graph.find_by_qname(shadowed)
@@ -628,12 +648,54 @@ def _receiver_parents(graph: Graph) -> dict[str, set[str]]:
     return parents
 
 
+class _ReceiverCandidateIndex:
+    """Narrow same-name candidates by receiver type and caller file.
+
+    Built lazily per method name for one immutable resolution snapshot. The
+    original candidate order is retained so resolution tie-breaking is unchanged.
+    """
+
+    def __init__(self, graph: Graph, definitions: dict[str, list[NodeId]]) -> None:
+        self.graph = graph
+        self.definitions = definitions
+        self.indexes: dict[str, tuple[dict[str, list[NodeId]], dict[str, list[NodeId]], dict[NodeId, int]]] = {}
+
+    def narrow(
+        self, name: str, candidates: list[NodeId], types: dict[str, int], source: str | None,
+    ) -> list[NodeId]:
+        # Native resolution supplies the fixed by-name list. Other candidate
+        # sequences retain the general path rather than being silently widened.
+        if candidates is not self.definitions.get(name):
+            return candidates
+        if name not in self.indexes:
+            by_type: dict[str, list[NodeId]] = {}
+            by_file: dict[str, list[NodeId]] = {}
+            rank: dict[NodeId, int] = {}
+            for position, candidate in enumerate(candidates):
+                node = self.graph.node(candidate)
+                if node is None:
+                    continue
+                owner = node.qualified_name.rsplit("::", 1)[0].rsplit("::", 1)[-1]
+                by_type.setdefault(owner, []).append(candidate)
+                if node.source_uri not in (None, "."):
+                    by_file.setdefault(node.source_uri, []).append(candidate)
+                rank.setdefault(candidate, position)
+            self.indexes[name] = by_type, by_file, rank
+        by_type, by_file, rank = self.indexes[name]
+        selected = {candidate for owner in types for candidate in by_type.get(owner, ())}
+        if source not in (None, "."):
+            selected.update(by_file.get(source, ()))
+        return sorted(selected, key=rank.__getitem__)
+
+
 def _receiver_candidates(
     graph: Graph, source: NodeId, edge: Edge, candidates: list[NodeId], name: str,
     receiver_type: str | None,
     imported_symbols: dict[tuple[str, str], list[tuple[str, str]]],
     parents: dict[str, set[str]],
     modules: ModuleResolver,
+    visibility_cache: _VisibilityCache | None = None,
+    candidate_index: _ReceiverCandidateIndex | None = None,
 ) -> list[NodeId] | None:
     """Constrain qualified calls before applying name and popularity heuristics.
 
@@ -653,7 +715,7 @@ def _receiver_candidates(
     root, _, suffix = receiver.partition(".")
     if root in edge.properties.get("call_shadowed_bindings", []):
         return []
-    bindings, shadowed = _visible_imports(graph, source, root, imported_symbols)
+    bindings, shadowed = _visible_imports(graph, source, root, imported_symbols, visibility_cache)
     root_types = {receiver_type} if receiver_type is not None and not bindings else set()
     javascript = Path(caller.source_uri or "").suffix in JS_SUFFIXES
     if javascript and shadowed is not None:
@@ -703,21 +765,27 @@ def _receiver_candidates(
                 distances[parent] = distances[current] + 1
                 pending.append(parent)
     static_owner = receiver.replace(".", "::")
-    for candidate in candidates:
+    receiver_candidates = (candidate_index.narrow(name, candidates, distances, caller.source_uri)
+                           if candidate_index is not None else candidates)
+    for candidate in receiver_candidates:
         node = graph.node(candidate)
         if node is None:
             continue
         owner = node.qualified_name.rsplit("::", 1)[0]
+        distance = distances.get(owner.rsplit("::", 1)[-1])
+        static = (node.source_uri == caller.source_uri and caller.source_uri not in (None, ".")
+                  and (owner == shadowed + "::" + static_owner if shadowed is not None
+                       else owner.endswith("::" + static_owner)))
+        # Ownership lookup is only needed for an otherwise eligible candidate.
+        # Most same-name methods belong to unrelated types or other files.
+        if distance is None and not static:
+            continue
         owner_id = graph.find_by_qname(owner)
         namespace = graph.node(owner_id) if owner_id is not None else None
         if namespace is not None and namespace.kind is NodeKind.MODULE and namespace.properties.get("is_namespace"):
             continue  # Type-name heuristics cannot override namespace binding/visibility.
-        distance = distances.get(owner.rsplit("::", 1)[-1])
         if distance is not None:
             typed_candidates.append((candidate, distance))
-        static = (node.source_uri == caller.source_uri and caller.source_uri not in (None, ".")
-                  and (owner == shadowed + "::" + static_owner if shadowed is not None
-                       else owner.endswith("::" + static_owner)))
         if static:
             allowed.append(candidate)
     nearest = min((distance for _, distance in typed_candidates), default=None)
@@ -732,9 +800,8 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
 
     caller_impl_ctx = _build_caller_impl_context(graph)
     by_name = _build_by_name(graph)
-    import_tokens = _build_import_tokens(graph)
-    imported_symbol_modules = _build_imported_symbol_modules(graph)
-    receiver_parents = _receiver_parents(graph)
+    candidate_index = _ReceiverCandidateIndex(graph, by_name)
+    import_tokens, imported_symbol_modules, receiver_parents = _take_shared_indexes(graph)
     modules = ModuleResolver(graph, by_name, imported_symbol_modules,
                              lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
     node_records = [
@@ -752,9 +819,14 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
     edge_records = []
     receiver_cache: dict[tuple[int, str], str | None] = {}
     let_maps: dict[int, dict[str, str]] = {}
+    visibility_cache: _VisibilityCache = {}
     constraints = []
-    for edge_id, source, target, edge in graph.edges():
-        target_node = graph.node(target)
+    for edge_id, source, target, edge in graph.edge_records():
+        # The planner reads CALLS only, including resolved calls for fan-in.
+        # Structural/import evidence already travels in the dedicated indexes.
+        if edge.kind != EdgeKind.CALLS:
+            continue
+        target_node = graph.node(NodeId(target))
         bare = (
             target_node.qualified_name[6:]
             if target_node is not None
@@ -764,24 +836,24 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
         scope = edge.properties.get("call_scope")
         receiver_type = (
             _receiver_type_for_edge(
-                graph, source, edge, caller_impl_ctx, receiver_cache, let_maps
+                graph, NodeId(source), edge, caller_impl_ctx, receiver_cache, let_maps
             )
             if bare and edge.kind == EdgeKind.CALLS
             else None
         )
         allowed = None
         if bare and edge.kind == EdgeKind.CALLS:
-            allowed = _receiver_candidates(graph, source, edge, by_name.get(bare, []), bare, receiver_type,
-                                           imported_symbol_modules, receiver_parents, modules)
+            allowed = _receiver_candidates(graph, NodeId(source), edge, by_name.get(bare, []), bare, receiver_type,
+                                           imported_symbol_modules, receiver_parents, modules, visibility_cache, candidate_index)
             if allowed is None:
-                allowed = _import_candidates(graph, source, bare, by_name, imported_symbol_modules, modules, edge=edge)
+                allowed = _import_candidates(graph, NodeId(source), bare, by_name, imported_symbol_modules, modules, edge=edge, visibility_cache=visibility_cache)
             if allowed is not None:
-                constraints.append((edge_id.value, [candidate.value for candidate in allowed]))
+                constraints.append((edge_id, [candidate.value for candidate in allowed]))
         edge_records.append(
             (
-                edge_id.value,
-                source.value,
-                target.value,
+                edge_id,
+                source,
+                target,
                 edge.kind.value,
                 edge.confidence.value,
                 scope if isinstance(scope, str) else None,
@@ -826,263 +898,33 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
 
 
 def resolve_call_placeholders(graph: Graph) -> int:
-    """Resolve call placeholders natively, retaining the Python fallback."""
-    if plan_call_resolution is not None:
-        try:
-            return _resolve_call_placeholders_native(graph)
-        except Exception:
-            logger.warning("Native call resolution failed; using Python fallback", exc_info=True)
-    return _resolve_call_placeholders_python(graph)
+    """Resolve call placeholders with the required native planner."""
+    return _resolve_call_placeholders_native(graph)
 
 
-def _resolve_call_placeholders_python(graph: Graph) -> int:
-    """Resolve ``call::name`` placeholder edges in the graph.
 
-    Returns the number of new resolved ``Calls`` edges added.
-    """
-    by_name = _build_by_name(graph)
-    import_tokens = _build_import_tokens(graph)
-    imported_symbol_modules = _build_imported_symbol_modules(graph)
-    receiver_parents = _receiver_parents(graph)
-    modules = ModuleResolver(graph, by_name, imported_symbol_modules,
-                             lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
-    caller_impl_ctx = _build_caller_impl_context(graph)
-    receiver_cache: dict[tuple[int, str], str | None] = {}
-    let_maps: dict[int, dict[str, str]] = {}
 
-    # Track existing call edges to avoid duplicates, and count CALLS
-    # fan-in per target in the same pass (tier 7 uses the aggregate).
-    existing_calls: set[tuple[int, int]] = set()
-    calls_fanin: dict[int, int] = {}
-    for _, src, dst, edge in graph.edges_of_kind(EdgeKind.CALLS):
-        if edge.confidence != Confidence.AMBIGUOUS:
-            existing_calls.add((src.value, dst.value))
-        calls_fanin[dst.value] = calls_fanin.get(dst.value, 0) + 1
 
-    additions: list[tuple[int, int, str, bool]] = []  # (src, dst, tag, structural)
-    stale_edges: list[EdgeId] = []  # edge IDs to remove
+def _take_shared_indexes(graph: Graph):
+    # A delta comparison owns this one-shot context. It contains strings only,
+    # never IDs from the other graph and is not retained after graph mutation.
+    shared = graph.__dict__.pop("_call_resolution_indexes", None)
+    if shared is not None:
+        return shared
+    return _build_import_tokens(graph), _build_imported_symbol_modules(graph), _receiver_parents(graph)
 
-    for edge_id, src_id, dst_id, edge in graph.edges_of_kind(EdgeKind.CALLS):
-        dst_node = graph.node(dst_id)
-        if dst_node is None:
-            continue
-        name = dst_node.qualified_name
-        if not name.startswith("call::"):
-            continue
-        bare = name[6:]
-        src_node = graph.node(src_id)
-        src_file = src_node.source_uri if src_node is not None else None
-        imported_bindings = (
-            imported_symbol_modules.get((src_file, bare), [])
-            if src_file is not None and not edge.properties.get("call_receiver")
-            else []
-        )
-        candidate_names = {bare, *(original for _, original in imported_bindings)}
-        candidates = [
-            candidate
-            for candidate_name in candidate_names
-            for candidate in by_name.get(candidate_name, [])
-        ]
-        candidates = list(dict.fromkeys(candidates))
-        receiver_type = _receiver_type_for_edge(
-            graph, src_id, edge, caller_impl_ctx, receiver_cache, let_maps
-        )
-        allowed = _receiver_candidates(graph, src_id, edge, candidates, bare, receiver_type,
-                                       imported_symbol_modules, receiver_parents, modules)
-        if allowed is None:
-            allowed = _import_candidates(graph, src_id, bare, by_name, imported_symbol_modules, modules, edge=edge)
-        if allowed is not None:
-            candidates = allowed
-        suppressed_name = (should_suppress_call_placeholder(bare)
-                           and not edge.properties.get("call_receiver") and allowed is None)
-        if not candidates:
-            if suppressed_name:
-                # Suppression applies only when the repository has no matching
-                # definition. Project APIs are allowed to use common names such
-                # as get, load, parse, add, and len.
-                stale_edges.append(edge_id)
-            # No project candidate at all — leave non-noise placeholders unresolved.
-            continue
 
-        # ── Tier 1: unique name ────────────────────────────────────
-        if len(candidates) == 1 and not suppressed_name:
-            stale_edges.append(edge_id)
-            cand = candidates[0]
-            if (src_id.value, cand.value) not in existing_calls:
-                additions.append((src_id.value, cand.value,
-                                  "binding" if allowed is not None else "unique_name",
-                                  allowed is None))
-            continue
+def share_resolution_indexes(old: Graph, new: Graph) -> None:
+    """Reuse immutable import/type evidence only when both snapshots agree."""
+    import json
 
-        # ── Tier 2: file-local ─────────────────────────────────────
-        if src_file is not None:
-            local: list[NodeId] = []
-            for cand in candidates:
-                cand_node = graph.node(cand)
-                if cand_node is not None and cand_node.source_uri == src_file:
-                    local.append(cand)
-            if len(local) == 1:
-                stale_edges.append(edge_id)
-                cand = local[0]
-                if (src_id.value, cand.value) not in existing_calls:
-                    additions.append((src_id.value, cand.value,
-                                      "binding" if allowed is not None else "file_local",
-                                      allowed is None))
-                continue
+    kinds = (EdgeKind.IMPORTS, EdgeKind.INHERITS, EdgeKind.IMPLEMENTS)
+    def signature(graph):
+        return [(graph.node(src).qualified_name, graph.node(dst).qualified_name,
+                 edge.kind, json.dumps(edge.properties, sort_keys=True))
+                for _, src, dst, edge in graph.edges_of_kind(*kinds)]
 
-        # ── Tier 3a/3b: scoped ─────────────────────────────────────
-        scope = edge.properties.get("call_scope")
-        if scope is not None:
-            scoped: list[NodeId] = []
-            for cand in candidates:
-                cand_node = graph.node(cand)
-                if cand_node is not None and scope in cand_node.qualified_name:
-                    scoped.append(cand)
-            if len(scoped) == 1:
-                stale_edges.append(edge_id)
-                cand = scoped[0]
-                if (src_id.value, cand.value) not in existing_calls:
-                    additions.append((src_id.value, cand.value, "scoped", False))
-                continue
-            if len(scoped) > 1:
-                caller_qn = src_node.qualified_name if src_node is not None else ""
-                def _cand_qn(c: NodeId) -> str:
-                    n = graph.node(c)
-                    return n.qualified_name if n is not None else ""
-                best = max(scoped, key=lambda c: common_prefix_len(
-                    caller_qn, _cand_qn(c)
-                ))
-                stale_edges.append(edge_id)
-                if (src_id.value, best.value) not in existing_calls:
-                    additions.append((src_id.value, best.value, "scoped_prefix", False))
-                continue
-
-        # ── Tier 4: receiver-based ─────────────────────────────────
-        impl_type = _receiver_type_for_edge(
-            graph, src_id, edge, caller_impl_ctx, receiver_cache, let_maps
-        )
-        if impl_type is not None:
-            # Narrow candidates whose qualified name has impl_type
-            # right before the method name.
-            receiver_candidates: list[NodeId] = []
-            for cand in candidates:
-                cand_node = graph.node(cand)
-                if cand_node is None:
-                    continue
-                qn = cand_node.qualified_name
-                parts = qn.split("::")
-                if len(parts) >= 2 and parts[-2] == impl_type:
-                    receiver_candidates.append(cand)
-            if len(receiver_candidates) == 1:
-                stale_edges.append(edge_id)
-                cand = receiver_candidates[0]
-                if (src_id.value, cand.value) not in existing_calls:
-                    additions.append((src_id.value, cand.value, "receiver", False))
-                continue
-
-        # ── Tier 5: import-scoped ──────────────────────────────────
-        if src_file is not None:
-            imported_by_name = [
-                candidate
-                for candidate in candidates
-                if (candidate_node := graph.node(candidate)) is not None
-                and candidate_node.source_uri is not None
-                and any(
-                    candidate_node.name == original_name
-                    and _module_matches_source(
-                        module, src_file, candidate_node.source_uri
-                    )
-                    for module, original_name in imported_bindings
-                )
-            ]
-            if len(imported_by_name) == 1:
-                stale_edges.append(edge_id)
-                candidate = imported_by_name[0]
-                if (src_id.value, candidate.value) not in existing_calls:
-                    additions.append(
-                        (src_id.value, candidate.value, "imported_symbol", False)
-                    )
-                continue
-
-        if src_file is not None and src_file in import_tokens:
-            tokens = import_tokens[src_file]
-            imported: list[NodeId] = []
-            for cand in candidates:
-                cand_node = graph.node(cand)
-                if cand_node is None or cand_node.source_uri is None:
-                    continue
-                stem = module_stem(cand_node.source_uri)
-                if stem is not None and stem.lower() in tokens:
-                    imported.append(cand)
-            if len(imported) == 1:
-                stale_edges.append(edge_id)
-                cand = imported[0]
-                if (src_id.value, cand.value) not in existing_calls:
-                    additions.append((src_id.value, cand.value, "import_scoped", False))
-                continue
-
-        # ── Tier 6: same-directory affinity ────────────────────────
-        if src_file is not None:
-            src_dir = Path(src_file).parent
-            if src_dir is not None:
-                same_dir: list[NodeId] = []
-                for cand in candidates:
-                    cand_node = graph.node(cand)
-                    if cand_node is None or cand_node.source_uri is None:
-                        continue
-                    cand_dir = Path(cand_node.source_uri).parent
-                    if cand_dir is not None and cand_dir == src_dir:
-                        same_dir.append(cand)
-                if len(same_dir) == 1:
-                    stale_edges.append(edge_id)
-                    cand = same_dir[0]
-                    if (src_id.value, cand.value) not in existing_calls:
-                        additions.append((src_id.value, cand.value, "same_dir", False))
-                    continue
-
-        # ── Tier 7: frequency prior ────────────────────────────────
-        if suppressed_name:
-            stale_edges.append(edge_id)
-            continue
-
-        scored = [(cand, calls_fanin.get(cand.value, 0)) for cand in candidates]
-
-        max_score = max((s for _, s in scored), default=0)
-        # Require: (1) at least 2 incoming calls to be considered
-        # popular enough, (2) winner must have at least 2x the
-        # runner-up to avoid picking stdlib functions that barely
-        # edge out project functions with the same name.
-        if max_score >= 2:
-            runners_up = [s for _, s in scored if s < max_score]
-            runner_up_score = max(runners_up, default=0)
-            if max_score >= runner_up_score * 2:
-                winners = [c for c, s in scored if s == max_score]
-                if len(winners) == 1:
-                    stale_edges.append(edge_id)
-                    if (src_id.value, winners[0].value) not in existing_calls:
-                        additions.append((src_id.value, winners[0].value, "freq_prior", False))
-
-    # Apply additions
-    count = len(additions)
-    for src_val, dst_val, tag, structural in additions:
-        edge = Edge.extracted(EdgeKind.CALLS) if structural else Edge.inferred(EdgeKind.CALLS, 0.7)
-        edge.properties["resolved_from"] = f"call_placeholder::{tag}"
-        graph.add_edge(NodeId(src_val), NodeId(dst_val), edge)
-
-    # Remove stale placeholder edges and orphaned call:: nodes.
-    if stale_edges:
-        graph.remove_edges_by_id(stale_edges)
-        # Remove orphaned call:: nodes.
-        to_remove: list[NodeId] = []
-        for nid, node in graph.nodes():
-            if node.qualified_name.startswith("call::"):
-                has_edges = any(
-                    True for _ in graph.out_neighbors(nid)
-                ) or any(True for _ in graph.in_neighbors(nid))
-                if not has_edges:
-                    to_remove.append(nid)
-        for nid in to_remove:
-            graph.remove_node(nid)
-
-    return count
-
+    if signature(old) == signature(new):
+        shared = _take_shared_indexes(old)
+        old.__dict__["_call_resolution_indexes"] = shared
+        new.__dict__["_call_resolution_indexes"] = shared

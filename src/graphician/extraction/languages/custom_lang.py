@@ -210,35 +210,35 @@ def _is_test_file_path(path: Path) -> bool:
 
 def _extract_python(path: Path, graph, lang_def: LanguageDef) -> None:
     """Python-specific extraction."""
-    from .parsers.python import extract_file as python_extract
+    from graphician._extract.python import extract_python_file as python_extract
     python_extract(path, graph)
 
 
 def _extract_typescript(path: Path, graph, lang_def: LanguageDef) -> None:
     """TypeScript/TSX extraction."""
-    from .parsers.typescript import extract_file as ts_extract
+    from graphician._extract.extractors import extract_typescript_file as ts_extract
     ts_extract(path, graph)
 
 
 def _extract_javascript(path: Path, graph, lang_def: LanguageDef) -> None:
     """JavaScript extraction."""
-    from .parsers.javascript import extract_file as js_extract
+    from graphician._extract.extractors import extract_javascript_file as js_extract
     js_extract(path, graph)
 
 
 def _extract_rust(path: Path, graph, lang_def: LanguageDef) -> None:
     """Rust extraction."""
-    from .parsers.rust import extract_file as rust_extract
+    from graphician._extract.extractors import extract_rust_file as rust_extract
     rust_extract(path, graph)
 
 
 def _extract_cpp(path: Path, graph, lang_def: LanguageDef) -> None:
     """C++ extraction."""
-    from .parsers.cpp import extract_file as cpp_extract
+    from graphician._extract.extractors import extract_cpp_file as cpp_extract
     cpp_extract(path, graph)
 
 
 def _extract_java(path: Path, graph, lang_def: LanguageDef) -> None:
     """Java extraction."""
-    from .parsers.java import extract_file as java_extract
+    from graphician._extract.extractors import extract_java_file as java_extract
     java_extract(path, graph)

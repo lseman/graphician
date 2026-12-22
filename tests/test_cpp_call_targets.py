@@ -2,11 +2,10 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("expression,name,receiver", [
     ("convert<int>()", "convert", None),
     ("service.save<int>()", "save", "service"),
@@ -19,11 +18,9 @@ from graphician.core import Graph
 ])
 def test_cpp_call_target_and_receiver(tmp_path, native, expression, name, receiver):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_cpp_file as extract
     else:
-        from graphician.extraction.languages.parsers.cpp import extract_file as extract
+        from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text("void run() { " + expression + "; }")
     graph = Graph()

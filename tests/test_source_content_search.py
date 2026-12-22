@@ -36,7 +36,7 @@ def test_search_tool_preserves_camel_case_source_query():
     graph = Graph()
     wanted = definition(graph, "perform", "def perform():\n    validatePaymentCredentials()")
     for params in ({"query": "  validatePaymentCredentials  "},
-                   {"target": "validatePaymentCredentials"}):
+                   {"query": "validatePaymentCredentials"}):
         result = handle_search(graph, params)
         assert result["hits"][0]["id"] == wanted.value
         assert "source_match" in result["hits"][0]["reasons"]

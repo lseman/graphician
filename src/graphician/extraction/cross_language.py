@@ -535,10 +535,8 @@ def _create_stub_node(graph: Graph, qname: str, dialect: str | None = None) -> N
     if existing is not None:
         return existing
 
-    # Registered targets carry authoritative dialect metadata. The inference
-    # fallback remains available for callers constructing legacy stub names.
     if dialect is None:
-        dialect = _infer_stub_dialect(type_name)
+        return None  # Registry metadata is required; never guess a language.
     if type_name.startswith(dialect + "::"):
         type_name = type_name[len(dialect) + 2:]
     source_uri = f"<{dialect}-stdlib:{type_name}>"
@@ -553,31 +551,6 @@ def _create_stub_node(graph: Graph, qname: str, dialect: str | None = None) -> N
     return graph.add_node(node)
 
 
-def _infer_stub_dialect(type_name: str) -> str:
-    """Infer the dialect of a stub type from its name."""
-    # Rust stdlib types often start with uppercase and have Rust naming
-    rust_indicators = {"Vec", "HashMap", "HashSet", "String", "Option", "Result",
-                       "Box", "Arc", "Mutex", "RwLock", "Path", "PathBuf", "Cow"}
-    if type_name in rust_indicators:
-        return "rust"
-
-    # C++ STL types
-    cpp_indicators = {"vector", "string", "map", "unordered_map", "set",
-                      "unordered_set", "shared_ptr", "unique_ptr", "iostream"}
-    if type_name.lower() in cpp_indicators:
-        return "cpp"
-
-    # JavaScript/Node types
-    js_indicators = {"Promise", "Map", "Set", "ArrayBuffer", "Error",
-                     "process", "console", "Buffer", "URL", "URLSearchParams"}
-    if type_name in js_indicators:
-        return "javascript"
-
-    # Default to Python for common types
-    return "python"
-
-
-# ── Integration helpers ──────────────────────────────────────────────────
 
 
 def enrich_with_cross_language_data(

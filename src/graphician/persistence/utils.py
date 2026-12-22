@@ -79,31 +79,26 @@ def graph_to_payload(graph: Graph) -> dict[str, Any]:
 
 
 def graph_from_payload(payload: dict[str, Any], *, search_names: bool = True) -> Graph:
-    """Deserialize a JSON-compatible payload dict to a Graph."""
-    graph = Graph(search_names=search_names)
-    for item in payload.get("nodes", []):
-        graph.add_node(Node(
-            kind=NodeKind(item["kind"]),
-            name=item["name"],
-            qualified_name=item["qualified_name"],
-            source_uri=item.get("source_uri"),
-            line_start=item.get("line_start"),
-            line_end=item.get("line_end"),
-            properties=item.get("properties", {}),
-            source_text=item.get("source_text"),
-            valid_from=item.get("valid_from"),
-            valid_to=item.get("valid_to"),
-        ))
-    for item in payload.get("edges", []):
-        source = graph.find_by_qname(item["source"])
-        target = graph.find_by_qname(item["target"])
-        if source is None or target is None:
-            continue
-        graph.add_edge(source, target, Edge(
-            kind=EdgeKind(item["kind"]),
-            confidence=Confidence(item["confidence"]),
-            properties=item.get("properties", {}),
-            valid_from=item.get("valid_from"),
-            valid_to=item.get("valid_to"),
-        ))
-    return graph
+    """Deserialize record order, multiplicity, and evidence into a fresh graph."""
+    names = {item["qualified_name"] for item in payload.get("nodes", [])}
+    nodes = (Node(
+        kind=NodeKind(item["kind"]),
+        name=item["name"],
+        qualified_name=item["qualified_name"],
+        source_uri=item.get("source_uri"),
+        line_start=item.get("line_start"),
+        line_end=item.get("line_end"),
+        properties=item.get("properties", {}),
+        source_text=item.get("source_text"),
+        valid_from=item.get("valid_from"),
+        valid_to=item.get("valid_to"),
+    ) for item in payload.get("nodes", []))
+    edges = ((item["source"], item["target"], Edge(
+        kind=EdgeKind(item["kind"]),
+        confidence=Confidence(item["confidence"]),
+        properties=item.get("properties", {}),
+        valid_from=item.get("valid_from"),
+        valid_to=item.get("valid_to"),
+    )) for item in payload.get("edges", [])
+       if item["source"] in names and item["target"] in names)
+    return Graph.from_records(nodes, edges, search_names=search_names)

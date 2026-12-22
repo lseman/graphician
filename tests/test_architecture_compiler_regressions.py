@@ -8,7 +8,6 @@ import sys
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.analysis.architecture import architecture_graph
 from graphician.analysis.communities import louvain
 from graphician.analysis.native import native_graph
@@ -70,7 +69,7 @@ def test_projection_cache_tracks_graph_edits_without_sharing_mutable_data():
     assert refreshed.find_by_qname("app::new") is not None
 
 
-@pytest.mark.skipif(not HAS_RUST, reason="native extension unavailable")
+@pytest.mark.skipif(not True, reason="native extension unavailable")
 def test_community_detection_retains_native_snapshot_between_queries():
     graph, _ = fixture_graph()
     assert graph._native_snapshot is None
@@ -93,8 +92,7 @@ def test_compiler_evidence_preserves_proofs_and_invalidates_confidence_cache():
     assert report.upgraded == 1
     assert report.unresolved == 1
     assert architecture_graph(graph) is not projection
-    if HAS_RUST:
-        assert native_graph(graph) is not snapshot
+    assert native_graph(graph) is not snapshot
     edge = next(edge for target, edge in graph.out_neighbors(ids[0]) if target == ids[1])
     assert edge.confidence == Confidence.EXTRACTED
     assert edge.properties["score"] == 1.0

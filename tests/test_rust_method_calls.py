@@ -2,20 +2,17 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("receiver", ["self", "service", "self.inner"])
 def test_rust_method_call_receivers(tmp_path, native, receiver):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_rust_file as extract
     else:
-        from graphician.extraction.languages.parsers.rust import extract_file as extract
+        from graphician._extract.extractors import extract_rust_file as extract
     path = tmp_path / "sample.rs"
     path.write_text(f"struct Api; impl Api {{ fn run(&self) {{ {receiver}.save(); }} }}")
     graph = Graph()
@@ -26,15 +23,13 @@ def test_rust_method_call_receivers(tmp_path, native, receiver):
     assert calls == [("file::sample::Api::run", "call::save", receiver)]
 
 
-@pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("native", [True])
+@pytest.mark.parametrize("engine", ["native"])
 def test_rust_self_method_call_resolves(tmp_path, native, engine):
-    if (native or engine == "native") and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     if native:
         from graphician._extract.extractors import extract_rust_file as extract
     else:
-        from graphician.extraction.languages.parsers.rust import extract_file as extract
+        from graphician._extract.extractors import extract_rust_file as extract
     path = tmp_path / "sample.rs"
     path.write_text("struct Api; impl Api { fn run(&self) { self.save(); } fn save(&self) {} }")
     graph = Graph()

@@ -1,0 +1,1218 @@
+{
+  "cases": [
+    {
+      "file": "urllib/parse.py",
+      "symbol": "_splitparams",
+      "line": 404,
+      "end_line": 411,
+      "source": "def _splitparams(url):\n    if '/'  in url:\n        i = url.find(';', url.rfind('/'))\n        if i < 0:\n            return url, ''\n    else:\n        i = url.find(';')\n    return url[:i], url[i+1:]",
+      "source_sha256": "e6af7f475262f1de335bb2e41e26adb94d6103977cf5fe1ddc430dc6a3b1623f",
+      "caller_file": "urllib/parse.py",
+      "caller": "urlparse"
+    },
+    {
+      "file": "urllib/parse.py",
+      "symbol": "_check_bracketed_host",
+      "line": 458,
+      "end_line": 465,
+      "source": "def _check_bracketed_host(hostname):\n    if hostname.startswith('v'):\n        if not re.match(r\"\\Av[a-fA-F0-9]+\\..+\\Z\", hostname):\n            raise ValueError(f\"IPvFuture address is invalid\")\n    else:\n        ip = ipaddress.ip_address(hostname) # Throws Value Error if not IPv6 or IPv4\n        if isinstance(ip, ipaddress.IPv4Address):\n            raise ValueError(f\"An IPv4 address cannot be in brackets\")",
+      "source_sha256": "e6af7f475262f1de335bb2e41e26adb94d6103977cf5fe1ddc430dc6a3b1623f",
+      "caller_file": "urllib/parse.py",
+      "caller": "_check_bracketed_netloc"
+    },
+    {
+      "file": "email/__init__.py",
+      "symbol": "message_from_string",
+      "line": 31,
+      "end_line": 37,
+      "source": "def message_from_string(s, *args, **kws):\n    \"\"\"Parse a string into a Message object model.\n\n    Optional _class and strict are passed to the Parser constructor.\n    \"\"\"\n    from email.parser import Parser\n    return Parser(*args, **kws).parsestr(s)",
+      "source_sha256": "e4f46e3414c4602c9abb8b404a45e84412fc49dbe38a3d163f9575132dc7c93e",
+      "caller_file": "urllib/request.py",
+      "caller": "noheaders"
+    }
+  ],
+  "runs": [
+    {
+      "tool": "graphician",
+      "repetition": 0,
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/modern-only.db",
+        "mcp-server"
+      ],
+      "environment": {},
+      "ready_ms": 62.23573299939744,
+      "advertised_tools": [
+        "search_graph",
+        "callers_of",
+        "callees_of",
+        "paths_between",
+        "impact_analysis",
+        "traverse_graph",
+        "detect_changes",
+        "risk_assessment",
+        "architecture_overview",
+        "communities",
+        "god_nodes",
+        "bridge_nodes",
+        "hub_nodes",
+        "dependency_cycles",
+        "articulation_points",
+        "dead_code",
+        "large_functions",
+        "status",
+        "diagnostics",
+        "gaps",
+        "knowledge_gaps",
+        "surprise_scoring",
+        "counterfactual",
+        "motifs",
+        "patterns",
+        "dedup",
+        "rename_preview",
+        "core_decomposition",
+        "flows",
+        "affected_flows",
+        "test_coverage",
+        "export_graphml",
+        "minimal_context",
+        "data_flow_slice",
+        "statement_slice",
+        "context_pack",
+        "find_related",
+        "suggested_questions"
+      ],
+      "rows": [
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "_splitparams",
+            "limit": 10
+          },
+          "ms": 490.2512980042957,
+          "bytes": 1286,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 18040,\n      \"qualified_name\": \"file::urllib/parse.py::_splitparams\",\n      \"name\": \"_splitparams\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"line_start\": 404,\n      \"line_end\": 411,\n      \"score\": 0.032787,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    }\n  ],\n  \"total\": 1,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 1,\n        \"total\": 1,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "_splitparams",
+            "token_budget": 1200
+          },
+          "ms": 1.5194109873846173,
+          "bytes": 2880,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::urllib/parse.py::_splitparams\",\n      \"kind\": \"function\",\n      \"name\": \"_splitparams\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def _splitparams(url):\\n    if '/'  in url:\\n        i = url.find(';', url.rfind('/'))\\n        if i < 0:\\n            return url, ''\\n    else:\\n        i = url.find(';')\\n    return url[:i], url[i+1:]\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 116,\n      \"line_start\": 404,\n      \"line_end\": 411,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::urllib/parse.py::urlparse\",\n      \"kind\": \"function\",\n      \"name\": \"urlparse\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def urlparse(url, scheme='', allow_fragments=True):\\n    \\\"\\\"\\\"Parse a URL into 6 components:\\n    <scheme>://<netloc>/<path>;<params>?<query>#<fragment>\\n\\n    The result is a named 6-tuple with fields corresponding to the\\n    above. It is either a ParseResult or ParseResultBytes object,\\n    depending on the type of the url parameter.\\n\\n    The username, password, hostname, and port sub-components of netloc\\n    can also be accessed as attributes of the returned object.\\n\\n    The scheme argument provides the default value of the scheme\\n    component when no scheme is found in url.\\n\\n    If allow_fragments is False, no attempt is made to separate the\\n    fragment component from the previous component, which can be either\\n    path or query.\\n\\n    Note that % escapes are not expanded.\\n    \\\"\\\"\\\"\\n    url, scheme, _coerce_result = _coerce_args(url, scheme)\\n    splitresult = urlsplit(url, scheme, allow_fragments)\\n    scheme, netloc, url, query, fragment = splitresult\\n    if scheme in uses_params and ';' in url:\\n        url, params = _splitparams(url)\\n    else:\\n        params = ''\\n    result = ParseResult(scheme, netloc, url, params, query, fragment)\\n    return _coerce_result(result)\",\n      \"evidence\": [\n        \"in:calls:file::urllib/parse.py::_splitparams\"\n      ],\n      \"token_count\": 376,\n      \"line_start\": 374,\n      \"line_end\": 402,\n      \"source_truncated\": false\n    }\n  ],\n  \"total_tokens\": 492,\n  \"total_items\": 2,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::urllib/parse.py::_splitparams",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.5854100163560361,
+          "bytes": 3959,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::urllib/parse.py::_splitparams\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py::urlparse\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::http/cookiejar.py::request_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"http/cookiejar.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mimetypes.py::MimeTypes::guess_type\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mimetypes.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urljoin\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urldefrag\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::request_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::HTTPRedirectHandler::http_error_302\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::HTTPDigestAuthHandler::http_error_401\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FancyURLopener::redirect_internal\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RobotFileParser::set_url\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RobotFileParser::can_fetch\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RuleLine::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::xml/dom/xmlbuilder.py::DOMEntityResolver::resolveEntity\",\n      \"kind\": \"method\",\n      \"source_uri\": \"xml/dom/xmlbuilder.py\"\n    }\n  ],\n  \"total\": 14,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 14,\n        \"total\": 14,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "limit": 10
+          },
+          "ms": 34.11826500087045,
+          "bytes": 4417,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 18044,\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_host\",\n      \"name\": \"_check_bracketed_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"line_start\": 458,\n      \"line_end\": 465,\n      \"score\": 0.032787,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    },\n    {\n      \"id\": 8324,\n      \"qualified_name\": \"file::imaplib.py::IMAP4::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"imaplib.py\",\n      \"line_start\": 467,\n      \"line_end\": 472,\n      \"score\": 0.016129,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12466,\n      \"qualified_name\": \"file::pdb.py::_ScriptTarget::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 136,\n      \"line_end\": 145,\n      \"score\": 0.015873,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12471,\n      \"qualified_name\": \"file::pdb.py::_ModuleTarget::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 167,\n      \"line_end\": 175,\n      \"score\": 0.015625,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14700,\n      \"qualified_name\": \"file::tabnanny.py::check\",\n      \"name\": \"check\",\n      \"kind\": \"function\",\n      \"source_uri\": \"tabnanny.py\",\n      \"line_start\": 72,\n      \"line_end\": 135,\n      \"score\": 0.015385,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 16022,\n      \"qualified_name\": \"file::tkinter/tix.py::Form::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tkinter/tix.py\",\n      \"line_start\": 243,\n      \"line_end\": 244,\n      \"score\": 0.015152,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14874,\n      \"qualified_name\": \"file::tarfile.py::TarFile::_check\",\n      \"name\": \"_check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tarfile.py\",\n      \"line_start\": 2864,\n      \"line_end\": 2871,\n      \"score\": 0.014925,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14977,\n      \"qualified_name\": \"file::tempfile.py::SpooledTemporaryFile::_check\",\n      \"name\": \"_check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tempfile.py\",\n      \"line_start\": 711,\n      \"line_end\": 715,\n      \"score\": 0.014706,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14222,\n      \"qualified_name\": \"file::ssl.py::SSLContext::hostname_checks_common_name\",\n      \"name\": \"hostname_checks_common_name\",\n      \"kind\": \"method\",\n      \"source_uri\": \"ssl.py\",\n      \"line_start\": 577,\n      \"line_end\": 579,\n      \"score\": 0.014493,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14223,\n      \"qualified_name\": \"file::ssl.py::SSLContext::hostname_checks_common_name@582\",\n      \"name\": \"hostname_checks_common_name\",\n      \"kind\": \"method\",\n      \"source_uri\": \"ssl.py\",\n      \"line_start\": 582,\n      \"line_end\": 586,\n      \"score\": 0.014286,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    }\n  ],\n  \"total\": 10,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 10,\n        \"total\": 10,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "token_budget": 1200
+          },
+          "ms": 7.176484010415152,
+          "bytes": 6329,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_host\",\n      \"kind\": \"function\",\n      \"name\": \"_check_bracketed_host\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def _check_bracketed_host(hostname):\\n    if hostname.startswith('v'):\\n        if not re.match(r\\\"\\\\Av[a-fA-F0-9]+\\\\..+\\\\Z\\\", hostname):\\n            raise ValueError(f\\\"IPvFuture address is invalid\\\")\\n    else:\\n        ip = ipaddress.ip_address(hostname) # Throws Value Error if not IPv6 or IPv4\\n        if isinstance(ip, ipaddress.IPv4Address):\\n            raise ValueError(f\\\"An IPv4 address cannot be in brackets\\\")\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 176,\n      \"line_start\": 458,\n      \"line_end\": 465,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::imaplib.py::IMAP4::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"imaplib.py\",\n      \"content\": \"def check(self):\\n        \\\"\\\"\\\"Checkpoint mailbox on server.\\n\\n        (typ, [data]) = <instance>.check()\\n        \\\"\\\"\\\"\\n        return self._simple_command('CHECK')\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 103,\n      \"line_start\": 467,\n      \"line_end\": 472,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::pdb.py::_ScriptTarget::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"pdb.py\",\n      \"content\": \"def check(self):\\n        if not os.path.exists(self):\\n            print('Error:', self.orig, 'does not exist')\\n            sys.exit(1)\\n        if os.path.isdir(self):\\n            print('Error:', self.orig, 'is a directory')\\n            sys.exit(1)\\n\\n        # Replace pdb's dir with script's dir in front of module search path.\\n        sys.path[0] = os.path.dirname(self)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 156,\n      \"line_start\": 136,\n      \"line_end\": 145,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tabnanny.py::check\",\n      \"kind\": \"function\",\n      \"name\": \"check\",\n      \"source_uri\": \"tabnanny.py\",\n      \"content\": \"def check(file):\\n    \\\"\\\"\\\"check(file_or_dir)\\n\\n    If file_or_dir is a directory and not a symbolic link, then recursively\\n    descend the directory tree named by file_or_dir, checking all .py files\\n    along the way. If file_or_dir is an ordinary Python source file, it is\\n    checked for whitespace related problems. The diagnostic messages are\\n    written to standard output using the print statement.\\n    \\\"\\\"\\\"\\n\\n    if os.path.isdir(file) and not os.path.islink(file):\\n        if verbose:\\n            print(\\\"%r: listing directory\\\" % (file,))\\n        names = os.listdir(file)\\n        for name in names:\\n            fullname = os.path.join(file, name)\\n            if (os.path.isdir(fullname) and\\n                not os.path.islink(fullname) or\\n                os.path.normcase(name[-3:]) == \\\".py\\\"):\\n                check(fullname)\\n        return\\n\\n    try:\\n        f = tokenize.open(file)\\n    except OSError as msg:\\n        errprint(\\\"%r: I/O Error: %s\\\" % (file, msg))\\n        return\\n\\n    if verbose > 1:\\n        print(\\\"checking %r ...\\\" % file)\\n\\n    try:\\n        process_tokens(tokenize.generate_tokens(f.readline))\\n\\n    except tokenize.TokenError as msg:\\n        errprint(\\\"%r: Token Error: %s\\\" % (file, msg))\\n        return\\n\\n    except IndentationError as msg:\\n        errprint(\\\"%r: Indentation Error: %s\\\" % (file, msg))\\n        return\\n\\n    except SyntaxError as msg:\\n        errprint(\\\"%r: Syntax Error: %s\\\" % (file, msg))\\n        return\\n\\n    except NannyNag as nag:\\n        badline = nag.get_lineno()\\n        line = nag.get_line()\\n        if verbose:\\n            print(\\\"%r: *** Line %d: trouble in tab city! ***\\\" % (file, badline))\\n            print(\\\"offending line: %r\\\" % (line,))\\n            print(nag.get_msg())\\n        else:\\n            if ' ' in file: file = '\\\"' + file + '\\\"'\\n            if filename_only: print(file)\\n            else: print(file, badline, repr(line))\\n        return\\n\\n    finally:\\n        f.close()\\n\\n    if verbose:\\n        print(\\\"%r: Clean bill of health.\\\" % (file,))\",\n      \"evidence\": [\n        \"search_match\",\n        \"in:calls:file::tabnanny.py::check\",\n        \"out:calls:file::tabnanny.py::check\"\n      ],\n      \"token_count\": 598,\n      \"line_start\": 72,\n      \"line_end\": 135,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tkinter/tix.py::Form::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"tkinter/tix.py\",\n      \"content\": \"def check(self):\\n        return self.tk.call('tixForm', 'check', self._w)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 81,\n      \"line_start\": 243,\n      \"line_end\": 244,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tarfile.py::TarFile::_check\",\n      \"kind\": \"method\",\n      \"name\": \"_check\",\n      \"source_uri\": \"tarfile.py\",\n      \"content\": \"def _check(self, mode=None):\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 70,\n      \"line_start\": 2864,\n      \"line_end\": 2864,\n      \"source_truncated\": true\n    }\n  ],\n  \"total_tokens\": 1184,\n  \"total_items\": 6,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::urllib/parse.py::_check_bracketed_host",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.5052339984104037,
+          "bytes": 1564,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::urllib/parse.py::_check_bracketed_host\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_netloc\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urlsplit\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    }\n  ],\n  \"total\": 3,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 3,\n        \"total\": 3,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "message_from_string",
+            "limit": 10
+          },
+          "ms": 24.15500601637177,
+          "bytes": 4348,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 5158,\n      \"qualified_name\": \"file::email/__init__.py::message_from_string\",\n      \"name\": \"message_from_string\",\n      \"kind\": \"function\",\n      \"source_uri\": \"email/__init__.py\",\n      \"line_start\": 31,\n      \"line_end\": 37,\n      \"score\": 0.030282,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    },\n    {\n      \"id\": 5749,\n      \"qualified_name\": \"file::email/message.py\",\n      \"name\": \"message\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/message.py\",\n      \"line_start\": 1,\n      \"line_end\": 1216,\n      \"score\": 0.016393,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 5876,\n      \"qualified_name\": \"file::email/mime/message.py\",\n      \"name\": \"message\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/mime/message.py\",\n      \"line_start\": 1,\n      \"line_end\": 34,\n      \"score\": 0.016129,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12497,\n      \"qualified_name\": \"file::pdb.py::Pdb::message\",\n      \"name\": \"message\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 569,\n      \"line_end\": 570,\n      \"score\": 0.015873,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 5759,\n      \"qualified_name\": \"file::email/message.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"email/message.py\",\n      \"line_start\": 141,\n      \"line_end\": 984,\n      \"score\": 0.015625,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 15932,\n      \"qualified_name\": \"file::tkinter/messagebox.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"tkinter/messagebox.py\",\n      \"line_start\": 61,\n      \"line_end\": 64,\n      \"score\": 0.015385,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 8883,\n      \"qualified_name\": \"file::importlib/metadata/_adapters.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"importlib/metadata/_adapters.py\",\n      \"line_start\": 19,\n      \"line_end\": 89,\n      \"score\": 0.015152,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 10729,\n      \"qualified_name\": \"file::mailbox.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"mailbox.py\",\n      \"line_start\": 1494,\n      \"line_end\": 1528,\n      \"score\": 0.014925,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 15612,\n      \"qualified_name\": \"file::tkinter/__init__.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"tkinter/__init__.py\",\n      \"line_start\": 3505,\n      \"line_end\": 3509,\n      \"score\": 0.014706,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14415,\n      \"qualified_name\": \"file::string.py\",\n      \"name\": \"string\",\n      \"kind\": \"file\",\n      \"source_uri\": \"string.py\",\n      \"line_start\": 1,\n      \"line_end\": 310,\n      \"score\": 0.014493,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    }\n  ],\n  \"total\": 10,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 10,\n        \"total\": 10,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "message_from_string",
+            "token_budget": 1200
+          },
+          "ms": 14.570636994903907,
+          "bytes": 6002,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::email/__init__.py::message_from_string\",\n      \"kind\": \"function\",\n      \"name\": \"message_from_string\",\n      \"source_uri\": \"email/__init__.py\",\n      \"content\": \"def message_from_string(s, *args, **kws):\\n    \\\"\\\"\\\"Parse a string into a Message object model.\\n\\n    Optional _class and strict are passed to the Parser constructor.\\n    \\\"\\\"\\\"\\n    from email.parser import Parser\\n    return Parser(*args, **kws).parsestr(s)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 135,\n      \"line_start\": 31,\n      \"line_end\": 37,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::email/message.py\",\n      \"kind\": \"file\",\n      \"name\": \"message\",\n      \"source_uri\": \"email/message.py\",\n      \"content\": \"\\n\\nclass Message:\\n    \\\"\\\"\\\"Basic message object.\\n\\n    A message object is defined as something that has a bunch of RFC 2822\\n    headers and a payload.  It may optionally have an envelope header\\n    (a.k.a. Unix-From or From_ header).  If the message is a container (i.e. a\\n    multipart or a message/rfc822), then the payload is a list of Message\\n    objects, otherwise it is a string.\\n\\n    Message objects implement part of the `mapping' interface, which assumes\\n    there is exactly one occurrence of the header per message.  Some headers\\n    do in fact appear multiple times (e.g. Received) and for those headers,\\n    you must use the explicit API to set or get all the headers.  Not all of\\n    the mapping methods are implemented.\\n    \\\"\\\"\\\"\\n    def __init__(self, policy=compat32):\\n        self.policy = policy\\n        self._headers = []\\n        self._unixfrom = None\\n        self._payload = None\\n        self._charset = None\\n        # Defaults for multipart messages\\n        self.preamble = self.epilogue = None\\n        self.defects = []\\n        # Default content type\\n        self._default_type = 'text/plain'\\n\\n    def __str__(self):\\n        \\\"\\\"\\\"Return the entire formatted message as a string.\\n        \\\"\\\"\\\"\\n        return self.as_string()\\n\\n    def as_string(self, unixfrom=False, maxheaderlen=0, policy=None):\\n        \\\"\\\"\\\"Return the entire formatted message as a string.\\n\\n        Optional 'unixfrom', when true, means include the Unix From_ envelope\\n        header.  For backward compatibility reasons, if maxheaderlen is\\n        not specified it defaults to 0, so you must override it explicitly\\n        if you want a different maxheaderlen.  'policy' is passed to the\\n        Generator instance used to serialize the message; if it is not\\n        specified the policy associated with the message instance is used.\\n\\n        If the message object contains binary data that is not encoded\\n        according to RFC standards, the non-compliant data will be replaced by\\n        unicode \\\"unknown character\\\" code points.\\n        \\\"\\\"\\\"\\n        from email.generator import Generator\\n        policy = self.policy if policy is None else policy\\n        fp = StringIO()\\n        g = Generator(fp,\\n                      mangle_from_=False,\\n                      maxheaderlen=maxheaderlen,\\n                      policy=policy)\\n        g.flatten(self, unixfrom=unixfrom)\\n        return fp.getvalue()\\n\\n    def __bytes__(self):\\n        \\\"\\\"\\\"Return the entire formatted message as a bytes object.\\n        \\\"\\\"\\\"\\n        return self.as_bytes()\\n\\n    def as_bytes(self, unixfrom=False, policy=None):\\n        \\\"\\\"\\\"Return the entire formatted message as a bytes object.\\n\\n        Optional 'unixfrom', when true, means include the Unix From_ envelope\\n        header.  'policy' is passed to the BytesGenerator instance used to\\n        serialize the message; if not specified the policy associated with\\n        the message instance is used.\\n        \\\"\\\"\\\"\\n        from email.generator import BytesGenerator\\n        policy = self.policy if policy is None else policy\\n        fp = BytesIO()\\n        g = BytesGenerator(fp, mangle_from_=False, policy=policy)\\n        g.flatten(self, unixfrom=unixfrom)\\n        return fp.getvalue()\\n\\n    def is_multipart(self):\\n        \\\"\\\"\\\"Return True if the message consists of multiple parts.\\\"\\\"\\\"\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 911,\n      \"line_start\": 139,\n      \"line_end\": 218,\n      \"source_truncated\": true\n    },\n    {\n      \"qualified_name\": \"file::email/mime/message.py\",\n      \"kind\": \"file\",\n      \"name\": \"message\",\n      \"source_uri\": \"email/mime/message.py\",\n      \"content\": \"class MIMEMessage(MIMENonMultipart):\\n    \\\"\\\"\\\"Class representing message/* MIME documents.\\\"\\\"\\\"\\n\\n    def __init__(self, _msg, _subtype='rfc822', *, policy=None):\\n        \\\"\\\"\\\"Create a message/* type MIME document.\\n\\n        _msg is a message object and must be an instance of Message, or a\\n        derived class of Message, otherwise a TypeError is raised.\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 154,\n      \"line_start\": 13,\n      \"line_end\": 20,\n      \"source_truncated\": true\n    }\n  ],\n  \"total_tokens\": 1200,\n  \"total_items\": 3,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::email/__init__.py::message_from_string",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.5483919812832028,
+          "bytes": 5974,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::email/__init__.py::message_from_string\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::email/__init__.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/__init__.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::importlib/metadata/__init__.py::Distribution::metadata\",\n      \"kind\": \"method\",\n      \"source_uri\": \"importlib/metadata/__init__.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::mailbox.py::Message::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler::open_local_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::FTPHandler::ftp_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::DataHandler::data_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_local_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_ftp\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_data\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::noheaders\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::importlib/metadata/__init__.py::Distribution\",\n      \"kind\": \"class\",\n      \"source_uri\": \"importlib/metadata/__init__.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::MaildirMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::_mboxMMDFMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::MHMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::BabylMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler::file_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FTPHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::DataHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::retrieve\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/request.py\"\n    }\n  ],\n  \"total\": 24,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 24,\n        \"total\": 24,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "_splitparams",
+            "limit": 10
+          },
+          "ms": 0.5971789942122996,
+          "bytes": 1287,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 18040,\n      \"qualified_name\": \"file::urllib/parse.py::_splitparams\",\n      \"name\": \"_splitparams\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"line_start\": 404,\n      \"line_end\": 411,\n      \"score\": 0.032787,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    }\n  ],\n  \"total\": 1,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 1,\n        \"total\": 1,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "_splitparams",
+            "token_budget": 1200
+          },
+          "ms": 0.6621050124522299,
+          "bytes": 2881,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 13,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::urllib/parse.py::_splitparams\",\n      \"kind\": \"function\",\n      \"name\": \"_splitparams\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def _splitparams(url):\\n    if '/'  in url:\\n        i = url.find(';', url.rfind('/'))\\n        if i < 0:\\n            return url, ''\\n    else:\\n        i = url.find(';')\\n    return url[:i], url[i+1:]\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 116,\n      \"line_start\": 404,\n      \"line_end\": 411,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::urllib/parse.py::urlparse\",\n      \"kind\": \"function\",\n      \"name\": \"urlparse\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def urlparse(url, scheme='', allow_fragments=True):\\n    \\\"\\\"\\\"Parse a URL into 6 components:\\n    <scheme>://<netloc>/<path>;<params>?<query>#<fragment>\\n\\n    The result is a named 6-tuple with fields corresponding to the\\n    above. It is either a ParseResult or ParseResultBytes object,\\n    depending on the type of the url parameter.\\n\\n    The username, password, hostname, and port sub-components of netloc\\n    can also be accessed as attributes of the returned object.\\n\\n    The scheme argument provides the default value of the scheme\\n    component when no scheme is found in url.\\n\\n    If allow_fragments is False, no attempt is made to separate the\\n    fragment component from the previous component, which can be either\\n    path or query.\\n\\n    Note that % escapes are not expanded.\\n    \\\"\\\"\\\"\\n    url, scheme, _coerce_result = _coerce_args(url, scheme)\\n    splitresult = urlsplit(url, scheme, allow_fragments)\\n    scheme, netloc, url, query, fragment = splitresult\\n    if scheme in uses_params and ';' in url:\\n        url, params = _splitparams(url)\\n    else:\\n        params = ''\\n    result = ParseResult(scheme, netloc, url, params, query, fragment)\\n    return _coerce_result(result)\",\n      \"evidence\": [\n        \"in:calls:file::urllib/parse.py::_splitparams\"\n      ],\n      \"token_count\": 376,\n      \"line_start\": 374,\n      \"line_end\": 402,\n      \"source_truncated\": false\n    }\n  ],\n  \"total_tokens\": 492,\n  \"total_items\": 2,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::urllib/parse.py::_splitparams",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.47491499572061,
+          "bytes": 3960,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 14,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::urllib/parse.py::_splitparams\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py::urlparse\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::http/cookiejar.py::request_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"http/cookiejar.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mimetypes.py::MimeTypes::guess_type\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mimetypes.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urljoin\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urldefrag\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::request_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::HTTPRedirectHandler::http_error_302\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::HTTPDigestAuthHandler::http_error_401\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FancyURLopener::redirect_internal\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RobotFileParser::set_url\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RobotFileParser::can_fetch\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/robotparser.py::RuleLine::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/robotparser.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::xml/dom/xmlbuilder.py::DOMEntityResolver::resolveEntity\",\n      \"kind\": \"method\",\n      \"source_uri\": \"xml/dom/xmlbuilder.py\"\n    }\n  ],\n  \"total\": 14,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 14,\n        \"total\": 14,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "limit": 10
+          },
+          "ms": 3.587021987186745,
+          "bytes": 4418,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 15,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 18044,\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_host\",\n      \"name\": \"_check_bracketed_host\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"line_start\": 458,\n      \"line_end\": 465,\n      \"score\": 0.032787,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    },\n    {\n      \"id\": 8324,\n      \"qualified_name\": \"file::imaplib.py::IMAP4::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"imaplib.py\",\n      \"line_start\": 467,\n      \"line_end\": 472,\n      \"score\": 0.016129,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12466,\n      \"qualified_name\": \"file::pdb.py::_ScriptTarget::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 136,\n      \"line_end\": 145,\n      \"score\": 0.015873,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12471,\n      \"qualified_name\": \"file::pdb.py::_ModuleTarget::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 167,\n      \"line_end\": 175,\n      \"score\": 0.015625,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14700,\n      \"qualified_name\": \"file::tabnanny.py::check\",\n      \"name\": \"check\",\n      \"kind\": \"function\",\n      \"source_uri\": \"tabnanny.py\",\n      \"line_start\": 72,\n      \"line_end\": 135,\n      \"score\": 0.015385,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 16022,\n      \"qualified_name\": \"file::tkinter/tix.py::Form::check\",\n      \"name\": \"check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tkinter/tix.py\",\n      \"line_start\": 243,\n      \"line_end\": 244,\n      \"score\": 0.015152,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14874,\n      \"qualified_name\": \"file::tarfile.py::TarFile::_check\",\n      \"name\": \"_check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tarfile.py\",\n      \"line_start\": 2864,\n      \"line_end\": 2871,\n      \"score\": 0.014925,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14977,\n      \"qualified_name\": \"file::tempfile.py::SpooledTemporaryFile::_check\",\n      \"name\": \"_check\",\n      \"kind\": \"method\",\n      \"source_uri\": \"tempfile.py\",\n      \"line_start\": 711,\n      \"line_end\": 715,\n      \"score\": 0.014706,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14222,\n      \"qualified_name\": \"file::ssl.py::SSLContext::hostname_checks_common_name\",\n      \"name\": \"hostname_checks_common_name\",\n      \"kind\": \"method\",\n      \"source_uri\": \"ssl.py\",\n      \"line_start\": 577,\n      \"line_end\": 579,\n      \"score\": 0.014493,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14223,\n      \"qualified_name\": \"file::ssl.py::SSLContext::hostname_checks_common_name@582\",\n      \"name\": \"hostname_checks_common_name\",\n      \"kind\": \"method\",\n      \"source_uri\": \"ssl.py\",\n      \"line_start\": 582,\n      \"line_end\": 586,\n      \"score\": 0.014286,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    }\n  ],\n  \"total\": 10,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 10,\n        \"total\": 10,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "token_budget": 1200
+          },
+          "ms": 7.218223006930202,
+          "bytes": 6330,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 16,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_host\",\n      \"kind\": \"function\",\n      \"name\": \"_check_bracketed_host\",\n      \"source_uri\": \"urllib/parse.py\",\n      \"content\": \"def _check_bracketed_host(hostname):\\n    if hostname.startswith('v'):\\n        if not re.match(r\\\"\\\\Av[a-fA-F0-9]+\\\\..+\\\\Z\\\", hostname):\\n            raise ValueError(f\\\"IPvFuture address is invalid\\\")\\n    else:\\n        ip = ipaddress.ip_address(hostname) # Throws Value Error if not IPv6 or IPv4\\n        if isinstance(ip, ipaddress.IPv4Address):\\n            raise ValueError(f\\\"An IPv4 address cannot be in brackets\\\")\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 176,\n      \"line_start\": 458,\n      \"line_end\": 465,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::imaplib.py::IMAP4::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"imaplib.py\",\n      \"content\": \"def check(self):\\n        \\\"\\\"\\\"Checkpoint mailbox on server.\\n\\n        (typ, [data]) = <instance>.check()\\n        \\\"\\\"\\\"\\n        return self._simple_command('CHECK')\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 103,\n      \"line_start\": 467,\n      \"line_end\": 472,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::pdb.py::_ScriptTarget::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"pdb.py\",\n      \"content\": \"def check(self):\\n        if not os.path.exists(self):\\n            print('Error:', self.orig, 'does not exist')\\n            sys.exit(1)\\n        if os.path.isdir(self):\\n            print('Error:', self.orig, 'is a directory')\\n            sys.exit(1)\\n\\n        # Replace pdb's dir with script's dir in front of module search path.\\n        sys.path[0] = os.path.dirname(self)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 156,\n      \"line_start\": 136,\n      \"line_end\": 145,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tabnanny.py::check\",\n      \"kind\": \"function\",\n      \"name\": \"check\",\n      \"source_uri\": \"tabnanny.py\",\n      \"content\": \"def check(file):\\n    \\\"\\\"\\\"check(file_or_dir)\\n\\n    If file_or_dir is a directory and not a symbolic link, then recursively\\n    descend the directory tree named by file_or_dir, checking all .py files\\n    along the way. If file_or_dir is an ordinary Python source file, it is\\n    checked for whitespace related problems. The diagnostic messages are\\n    written to standard output using the print statement.\\n    \\\"\\\"\\\"\\n\\n    if os.path.isdir(file) and not os.path.islink(file):\\n        if verbose:\\n            print(\\\"%r: listing directory\\\" % (file,))\\n        names = os.listdir(file)\\n        for name in names:\\n            fullname = os.path.join(file, name)\\n            if (os.path.isdir(fullname) and\\n                not os.path.islink(fullname) or\\n                os.path.normcase(name[-3:]) == \\\".py\\\"):\\n                check(fullname)\\n        return\\n\\n    try:\\n        f = tokenize.open(file)\\n    except OSError as msg:\\n        errprint(\\\"%r: I/O Error: %s\\\" % (file, msg))\\n        return\\n\\n    if verbose > 1:\\n        print(\\\"checking %r ...\\\" % file)\\n\\n    try:\\n        process_tokens(tokenize.generate_tokens(f.readline))\\n\\n    except tokenize.TokenError as msg:\\n        errprint(\\\"%r: Token Error: %s\\\" % (file, msg))\\n        return\\n\\n    except IndentationError as msg:\\n        errprint(\\\"%r: Indentation Error: %s\\\" % (file, msg))\\n        return\\n\\n    except SyntaxError as msg:\\n        errprint(\\\"%r: Syntax Error: %s\\\" % (file, msg))\\n        return\\n\\n    except NannyNag as nag:\\n        badline = nag.get_lineno()\\n        line = nag.get_line()\\n        if verbose:\\n            print(\\\"%r: *** Line %d: trouble in tab city! ***\\\" % (file, badline))\\n            print(\\\"offending line: %r\\\" % (line,))\\n            print(nag.get_msg())\\n        else:\\n            if ' ' in file: file = '\\\"' + file + '\\\"'\\n            if filename_only: print(file)\\n            else: print(file, badline, repr(line))\\n        return\\n\\n    finally:\\n        f.close()\\n\\n    if verbose:\\n        print(\\\"%r: Clean bill of health.\\\" % (file,))\",\n      \"evidence\": [\n        \"search_match\",\n        \"in:calls:file::tabnanny.py::check\",\n        \"out:calls:file::tabnanny.py::check\"\n      ],\n      \"token_count\": 598,\n      \"line_start\": 72,\n      \"line_end\": 135,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tkinter/tix.py::Form::check\",\n      \"kind\": \"method\",\n      \"name\": \"check\",\n      \"source_uri\": \"tkinter/tix.py\",\n      \"content\": \"def check(self):\\n        return self.tk.call('tixForm', 'check', self._w)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 81,\n      \"line_start\": 243,\n      \"line_end\": 244,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::tarfile.py::TarFile::_check\",\n      \"kind\": \"method\",\n      \"name\": \"_check\",\n      \"source_uri\": \"tarfile.py\",\n      \"content\": \"def _check(self, mode=None):\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 70,\n      \"line_start\": 2864,\n      \"line_end\": 2864,\n      \"source_truncated\": true\n    }\n  ],\n  \"total_tokens\": 1184,\n  \"total_items\": 6,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::urllib/parse.py::_check_bracketed_host",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.4604659916367382,
+          "bytes": 1565,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 17,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::urllib/parse.py::_check_bracketed_host\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/parse.py::_check_bracketed_netloc\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/parse.py::urlsplit\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/parse.py\"\n    }\n  ],\n  \"total\": 3,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 3,\n        \"total\": 3,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "search",
+          "tool": "search_graph",
+          "arguments": {
+            "query": "message_from_string",
+            "limit": 10
+          },
+          "ms": 3.5251360095571727,
+          "bytes": 4349,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 18,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"search\",\n  \"hits\": [\n    {\n      \"id\": 5158,\n      \"qualified_name\": \"file::email/__init__.py::message_from_string\",\n      \"name\": \"message_from_string\",\n      \"kind\": \"function\",\n      \"source_uri\": \"email/__init__.py\",\n      \"line_start\": 31,\n      \"line_end\": 37,\n      \"score\": 0.030282,\n      \"reasons\": [\n        \"name_match\",\n        \"bm25_match\"\n      ]\n    },\n    {\n      \"id\": 5749,\n      \"qualified_name\": \"file::email/message.py\",\n      \"name\": \"message\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/message.py\",\n      \"line_start\": 1,\n      \"line_end\": 1216,\n      \"score\": 0.016393,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 5876,\n      \"qualified_name\": \"file::email/mime/message.py\",\n      \"name\": \"message\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/mime/message.py\",\n      \"line_start\": 1,\n      \"line_end\": 34,\n      \"score\": 0.016129,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 12497,\n      \"qualified_name\": \"file::pdb.py::Pdb::message\",\n      \"name\": \"message\",\n      \"kind\": \"method\",\n      \"source_uri\": \"pdb.py\",\n      \"line_start\": 569,\n      \"line_end\": 570,\n      \"score\": 0.015873,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 5759,\n      \"qualified_name\": \"file::email/message.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"email/message.py\",\n      \"line_start\": 141,\n      \"line_end\": 984,\n      \"score\": 0.015625,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 15932,\n      \"qualified_name\": \"file::tkinter/messagebox.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"tkinter/messagebox.py\",\n      \"line_start\": 61,\n      \"line_end\": 64,\n      \"score\": 0.015385,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 8883,\n      \"qualified_name\": \"file::importlib/metadata/_adapters.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"importlib/metadata/_adapters.py\",\n      \"line_start\": 19,\n      \"line_end\": 89,\n      \"score\": 0.015152,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 10729,\n      \"qualified_name\": \"file::mailbox.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"mailbox.py\",\n      \"line_start\": 1494,\n      \"line_end\": 1528,\n      \"score\": 0.014925,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 15612,\n      \"qualified_name\": \"file::tkinter/__init__.py::Message\",\n      \"name\": \"Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"tkinter/__init__.py\",\n      \"line_start\": 3505,\n      \"line_end\": 3509,\n      \"score\": 0.014706,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    },\n    {\n      \"id\": 14415,\n      \"qualified_name\": \"file::string.py\",\n      \"name\": \"string\",\n      \"kind\": \"file\",\n      \"source_uri\": \"string.py\",\n      \"line_start\": 1,\n      \"line_end\": 310,\n      \"score\": 0.014493,\n      \"reasons\": [\n        \"name_match\"\n      ]\n    }\n  ],\n  \"total\": 10,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"hits\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 10,\n        \"total\": 10,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around a matched symbol\"\n      },\n      {\n        \"tool\": \"impact_analysis\",\n        \"suggestion\": \"Check the blast radius of a matched symbol\"\n      },\n      {\n        \"tool\": \"paths_between\",\n        \"suggestion\": \"Find call paths between a matched symbol and another\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "source",
+          "tool": "context_pack",
+          "arguments": {
+            "query": "message_from_string",
+            "token_budget": 1200
+          },
+          "ms": 14.493961003609002,
+          "bytes": 6002,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 19,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"context_pack\",\n  \"context_pack\": [\n    {\n      \"qualified_name\": \"file::email/__init__.py::message_from_string\",\n      \"kind\": \"function\",\n      \"name\": \"message_from_string\",\n      \"source_uri\": \"email/__init__.py\",\n      \"content\": \"def message_from_string(s, *args, **kws):\\n    \\\"\\\"\\\"Parse a string into a Message object model.\\n\\n    Optional _class and strict are passed to the Parser constructor.\\n    \\\"\\\"\\\"\\n    from email.parser import Parser\\n    return Parser(*args, **kws).parsestr(s)\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 135,\n      \"line_start\": 31,\n      \"line_end\": 37,\n      \"source_truncated\": false\n    },\n    {\n      \"qualified_name\": \"file::email/message.py\",\n      \"kind\": \"file\",\n      \"name\": \"message\",\n      \"source_uri\": \"email/message.py\",\n      \"content\": \"\\n\\nclass Message:\\n    \\\"\\\"\\\"Basic message object.\\n\\n    A message object is defined as something that has a bunch of RFC 2822\\n    headers and a payload.  It may optionally have an envelope header\\n    (a.k.a. Unix-From or From_ header).  If the message is a container (i.e. a\\n    multipart or a message/rfc822), then the payload is a list of Message\\n    objects, otherwise it is a string.\\n\\n    Message objects implement part of the `mapping' interface, which assumes\\n    there is exactly one occurrence of the header per message.  Some headers\\n    do in fact appear multiple times (e.g. Received) and for those headers,\\n    you must use the explicit API to set or get all the headers.  Not all of\\n    the mapping methods are implemented.\\n    \\\"\\\"\\\"\\n    def __init__(self, policy=compat32):\\n        self.policy = policy\\n        self._headers = []\\n        self._unixfrom = None\\n        self._payload = None\\n        self._charset = None\\n        # Defaults for multipart messages\\n        self.preamble = self.epilogue = None\\n        self.defects = []\\n        # Default content type\\n        self._default_type = 'text/plain'\\n\\n    def __str__(self):\\n        \\\"\\\"\\\"Return the entire formatted message as a string.\\n        \\\"\\\"\\\"\\n        return self.as_string()\\n\\n    def as_string(self, unixfrom=False, maxheaderlen=0, policy=None):\\n        \\\"\\\"\\\"Return the entire formatted message as a string.\\n\\n        Optional 'unixfrom', when true, means include the Unix From_ envelope\\n        header.  For backward compatibility reasons, if maxheaderlen is\\n        not specified it defaults to 0, so you must override it explicitly\\n        if you want a different maxheaderlen.  'policy' is passed to the\\n        Generator instance used to serialize the message; if it is not\\n        specified the policy associated with the message instance is used.\\n\\n        If the message object contains binary data that is not encoded\\n        according to RFC standards, the non-compliant data will be replaced by\\n        unicode \\\"unknown character\\\" code points.\\n        \\\"\\\"\\\"\\n        from email.generator import Generator\\n        policy = self.policy if policy is None else policy\\n        fp = StringIO()\\n        g = Generator(fp,\\n                      mangle_from_=False,\\n                      maxheaderlen=maxheaderlen,\\n                      policy=policy)\\n        g.flatten(self, unixfrom=unixfrom)\\n        return fp.getvalue()\\n\\n    def __bytes__(self):\\n        \\\"\\\"\\\"Return the entire formatted message as a bytes object.\\n        \\\"\\\"\\\"\\n        return self.as_bytes()\\n\\n    def as_bytes(self, unixfrom=False, policy=None):\\n        \\\"\\\"\\\"Return the entire formatted message as a bytes object.\\n\\n        Optional 'unixfrom', when true, means include the Unix From_ envelope\\n        header.  'policy' is passed to the BytesGenerator instance used to\\n        serialize the message; if not specified the policy associated with\\n        the message instance is used.\\n        \\\"\\\"\\\"\\n        from email.generator import BytesGenerator\\n        policy = self.policy if policy is None else policy\\n        fp = BytesIO()\\n        g = BytesGenerator(fp, mangle_from_=False, policy=policy)\\n        g.flatten(self, unixfrom=unixfrom)\\n        return fp.getvalue()\\n\\n    def is_multipart(self):\\n        \\\"\\\"\\\"Return True if the message consists of multiple parts.\\\"\\\"\\\"\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 911,\n      \"line_start\": 139,\n      \"line_end\": 218,\n      \"source_truncated\": true\n    },\n    {\n      \"qualified_name\": \"file::email/mime/message.py\",\n      \"kind\": \"file\",\n      \"name\": \"message\",\n      \"source_uri\": \"email/mime/message.py\",\n      \"content\": \"class MIMEMessage(MIMENonMultipart):\\n    \\\"\\\"\\\"Class representing message/* MIME documents.\\\"\\\"\\\"\\n\\n    def __init__(self, _msg, _subtype='rfc822', *, policy=None):\\n        \\\"\\\"\\\"Create a message/* type MIME document.\\n\\n        _msg is a message object and must be an instance of Message, or a\\n        derived class of Message, otherwise a TypeError is raised.\\n\",\n      \"evidence\": [\n        \"search_match\"\n      ],\n      \"token_count\": 154,\n      \"line_start\": 13,\n      \"line_end\": 20,\n      \"source_truncated\": true\n    }\n  ],\n  \"total_tokens\": 1200,\n  \"total_items\": 3,\n  \"budget\": 1200,\n  \"token_estimator\": \"Per-record ASCII JSON bytes / 4 rounded up; envelope excluded\",\n  \"token_budget_scope\": \"context_pack records, including metadata and token_count\",\n  \"source_scope\": \"indexed snapshot; line ranges identify returned content\",\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500\n  }\n}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "impact",
+          "tool": "impact_analysis",
+          "arguments": {
+            "target": "file::email/__init__.py::message_from_string",
+            "direction": "in",
+            "max_hops": 2
+          },
+          "ms": 0.536941981408745,
+          "bytes": 5974,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "result": {
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\n  \"operation\": \"impact\",\n  \"target\": \"file::email/__init__.py::message_from_string\",\n  \"impacted\": [\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::email/__init__.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"email/__init__.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::importlib/metadata/__init__.py::Distribution::metadata\",\n      \"kind\": \"method\",\n      \"source_uri\": \"importlib/metadata/__init__.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::mailbox.py::Message::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler::open_local_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::FTPHandler::ftp_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::DataHandler::data_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_local_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_ftp\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_data\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 1.0,\n      \"distance\": 1,\n      \"qualified_name\": \"file::urllib/request.py::noheaders\",\n      \"kind\": \"function\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::importlib/metadata/__init__.py::Distribution\",\n      \"kind\": \"class\",\n      \"source_uri\": \"importlib/metadata/__init__.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::Message\",\n      \"kind\": \"class\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::MaildirMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::_mboxMMDFMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::MHMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::mailbox.py::BabylMessage::__init__\",\n      \"kind\": \"method\",\n      \"source_uri\": \"mailbox.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FileHandler::file_open\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::FTPHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::DataHandler\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener\",\n      \"kind\": \"class\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::retrieve\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py::URLopener::open_file\",\n      \"kind\": \"method\",\n      \"source_uri\": \"urllib/request.py\"\n    },\n    {\n      \"score\": 0.5,\n      \"distance\": 2,\n      \"qualified_name\": \"file::urllib/request.py\",\n      \"kind\": \"file\",\n      \"source_uri\": \"urllib/request.py\"\n    }\n  ],\n  \"total\": 24,\n  \"guardrails\": {\n    \"response_limit\": 50,\n    \"offset\": 0,\n    \"hard_limit\": 500,\n    \"pagination\": {\n      \"impacted\": {\n        \"offset\": 0,\n        \"limit\": 50,\n        \"returned\": 24,\n        \"total\": 24,\n        \"has_more\": false\n      }\n    }\n  },\n  \"_hints\": {\n    \"next_steps\": [\n      {\n        \"tool\": \"search_graph\",\n        \"suggestion\": \"Find symbols related to an impacted node\"\n      },\n      {\n        \"tool\": \"traverse_graph\",\n        \"suggestion\": \"Walk the call graph around an impacted node\"\n      },\n      {\n        \"tool\": \"test_coverage\",\n        \"suggestion\": \"Check test coverage for impacted nodes\"\n      }\n    ]\n  }\n}"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "workflows": [
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 492.35611900803633
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 41.79998300969601
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 39.27403499255888
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 1.7341990023851395
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 11.265710985753685
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 18.55603899457492
+        }
+      ],
+      "peak_rss_kib": 168996,
+      "unsolicited": []
+    },
+    {
+      "tool": "codegraph",
+      "repetition": 0,
+      "command": [
+        "/home/seman/.codegraph/versions/v1.6.2/node",
+        "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+        "serve",
+        "--mcp",
+        "--path",
+        "/tmp/graphician-index-speed-2026-12-21/codegraph-source",
+        "--no-watch",
+        "--no-telemetry"
+      ],
+      "environment": {
+        "CODEGRAPH_NO_DAEMON": "1",
+        "CODEGRAPH_NO_WATCH": "1",
+        "CODEGRAPH_TELEMETRY": "0",
+        "CODEGRAPH_MCP_TOOLS": "search,node,impact"
+      },
+      "ready_ms": 136.9149859820027,
+      "advertised_tools": [
+        "codegraph_search",
+        "codegraph_impact",
+        "codegraph_node"
+      ],
+      "rows": [
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "_splitparams",
+            "limit": 10
+          },
+          "ms": 37.84222001559101,
+          "bytes": 164,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**_splitparams** (function)\nurllib/parse.py:404\n`(url)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "_splitparams",
+            "file": "urllib/parse.py",
+            "includeCode": true
+          },
+          "ms": 4.5091740030329674,
+          "bytes": 546,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**_splitparams** (function)\n\n**Location:** urllib/parse.py:404\n**Signature:** `(url)`\n\n```python\n404\tdef _splitparams(url):\n405\t    if '/'  in url:\n406\t        i = url.find(';', url.rfind('/'))\n407\t        if i < 0:\n408\t            return url, ''\n409\t    else:\n410\t        i = url.find(';')\n411\t    return url[:i], url[i+1:]\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Called by \u2190** urlparse (urllib/parse.py:398)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "_splitparams",
+            "file": "urllib/parse.py",
+            "depth": 2
+          },
+          "ms": 1.2441949802450836,
+          "bytes": 481,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"_splitparams\" affects 14 symbols**\n\n**urllib/parse.py:**\n_splitparams:404, urlparse:374, urldefrag:628, urljoin:559\n\n**urllib/request.py:**\nrequest_host:297, http_error_302:687, redirect_internal:2196, http_error_401:1232, request.py:1\n\n**http/cookiejar.py:**\nrequest_host:620\n\n**urllib/robotparser.py:**\nset_url:55, can_fetch:156, __init__:220\n\n**mimetypes.py:**\nguess_type:105\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "limit": 10
+          },
+          "ms": 2.965464984299615,
+          "bytes": 178,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**_check_bracketed_host** (function)\nurllib/parse.py:458\n`(hostname)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "_check_bracketed_host",
+            "file": "urllib/parse.py",
+            "includeCode": true
+          },
+          "ms": 0.7326820050366223,
+          "bytes": 962,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**_check_bracketed_host** (function)\n\n**Location:** urllib/parse.py:458\n**Signature:** `(hostname)`\n\nValid bracketed hosts are defined in\nhttps://www.rfc-editor.org/rfc/rfc3986#page-49 and https://url.spec.whatwg.org/\n\n```python\n458\tdef _check_bracketed_host(hostname):\n459\t    if hostname.startswith('v'):\n460\t        if not re.match(r\"\\Av[a-fA-F0-9]+\\..+\\Z\", hostname):\n461\t            raise ValueError(f\"IPvFuture address is invalid\")\n462\t    else:\n463\t        ip = ipaddress.ip_address(hostname) # Throws Value Error if not IPv6 or IPv4\n464\t        if isinstance(ip, ipaddress.IPv4Address):\n465\t            raise ValueError(f\"An IPv4 address cannot be in brackets\")\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Calls \u2192** ip_address (ipaddress.py:28)\n**Called by \u2190** _check_bracketed_netloc (urllib/parse.py:454)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "_check_bracketed_host",
+            "file": "urllib/parse.py",
+            "depth": 2
+          },
+          "ms": 0.536641979124397,
+          "bytes": 224,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"_check_bracketed_host\" affects 3 symbols**\n\n**urllib/parse.py:**\n_check_bracketed_host:458, _check_bracketed_netloc:439, urlsplit:470\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "message_from_string",
+            "limit": 10
+          },
+          "ms": 0.9206219983752817,
+          "bytes": 184,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**message_from_string** (function)\nemail/__init__.py:31\n`(s, *args, **kws)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "message_from_string",
+            "file": "email/__init__.py",
+            "includeCode": true
+          },
+          "ms": 0.6312269833870232,
+          "bytes": 994,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**message_from_string** (function)\n\n**Location:** email/__init__.py:31\n**Signature:** `(s, *args, **kws)`\n\n```python\n31\tdef message_from_string(s, *args, **kws):\n32\t    \"\"\"Parse a string into a Message object model.\n33\t\n34\t    Optional _class and strict are passed to the Parser constructor.\n35\t    \"\"\"\n36\t    from email.parser import Parser\n37\t    return Parser(*args, **kws).parsestr(s)\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Calls \u2192** parsestr (email/parser.py:56), Parser (email/parser.py:16)\n**Called by \u2190** noheaders (urllib/request.py:2419), data_open (urllib/request.py:1672), ftp_open (urllib/request.py:1580), __init__ (mailbox.py:1506), open_data (urllib/request.py:2159), open_local_file (urllib/request.py:2046), metadata (importlib/metadata/__init__.py:452), open_ftp (urllib/request.py:2118), open_local_file (urllib/request.py:1510)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "message_from_string",
+            "file": "email/__init__.py",
+            "depth": 2
+          },
+          "ms": 0.5650210077874362,
+          "bytes": 522,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"message_from_string\" affects 17 symbols**\n\n**email/__init__.py:**\nmessage_from_string:31\n\n**urllib/request.py:**\nnoheaders:2415, data_open:1643, ftp_open:1533, open_data:2123, open_local_file:2033, retrieve:1827, open_file:2024, open_ftp:2065, open_local_file:1499, file_open:1477\n\n**mailbox.py:**\n__init__:1497, __init__:1834, __init__:1536, __init__:1762, __init__:1645\n\n**importlib/metadata/__init__.py:**\nmetadata:437\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "_splitparams",
+            "limit": 10
+          },
+          "ms": 0.5454010097309947,
+          "bytes": 165,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**_splitparams** (function)\nurllib/parse.py:404\n`(url)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "_splitparams",
+            "file": "urllib/parse.py",
+            "includeCode": true
+          },
+          "ms": 0.4435569862835109,
+          "bytes": 547,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 13,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**_splitparams** (function)\n\n**Location:** urllib/parse.py:404\n**Signature:** `(url)`\n\n```python\n404\tdef _splitparams(url):\n405\t    if '/'  in url:\n406\t        i = url.find(';', url.rfind('/'))\n407\t        if i < 0:\n408\t            return url, ''\n409\t    else:\n410\t        i = url.find(';')\n411\t    return url[:i], url[i+1:]\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Called by \u2190** urlparse (urllib/parse.py:398)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "_splitparams",
+            "file": "urllib/parse.py",
+            "depth": 2
+          },
+          "ms": 0.3633309970609844,
+          "bytes": 482,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 14,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"_splitparams\" affects 14 symbols**\n\n**urllib/parse.py:**\n_splitparams:404, urlparse:374, urldefrag:628, urljoin:559\n\n**urllib/request.py:**\nrequest_host:297, http_error_302:687, redirect_internal:2196, http_error_401:1232, request.py:1\n\n**http/cookiejar.py:**\nrequest_host:620\n\n**urllib/robotparser.py:**\nset_url:55, can_fetch:156, __init__:220\n\n**mimetypes.py:**\nguess_type:105\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "_check_bracketed_host",
+            "limit": 10
+          },
+          "ms": 0.4986040003132075,
+          "bytes": 179,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 15,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**_check_bracketed_host** (function)\nurllib/parse.py:458\n`(hostname)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "_check_bracketed_host",
+            "file": "urllib/parse.py",
+            "includeCode": true
+          },
+          "ms": 0.40364800952374935,
+          "bytes": 963,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 16,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**_check_bracketed_host** (function)\n\n**Location:** urllib/parse.py:458\n**Signature:** `(hostname)`\n\nValid bracketed hosts are defined in\nhttps://www.rfc-editor.org/rfc/rfc3986#page-49 and https://url.spec.whatwg.org/\n\n```python\n458\tdef _check_bracketed_host(hostname):\n459\t    if hostname.startswith('v'):\n460\t        if not re.match(r\"\\Av[a-fA-F0-9]+\\..+\\Z\", hostname):\n461\t            raise ValueError(f\"IPvFuture address is invalid\")\n462\t    else:\n463\t        ip = ipaddress.ip_address(hostname) # Throws Value Error if not IPv6 or IPv4\n464\t        if isinstance(ip, ipaddress.IPv4Address):\n465\t            raise ValueError(f\"An IPv4 address cannot be in brackets\")\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Calls \u2192** ip_address (ipaddress.py:28)\n**Called by \u2190** _check_bracketed_netloc (urllib/parse.py:454)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "_check_bracketed_host",
+            "file": "urllib/parse.py",
+            "depth": 2
+          },
+          "ms": 0.28633500915020704,
+          "bytes": 225,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 17,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"_check_bracketed_host\" affects 3 symbols**\n\n**urllib/parse.py:**\n_check_bracketed_host:458, _check_bracketed_netloc:439, urlsplit:470\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "search",
+          "tool": "codegraph_search",
+          "arguments": {
+            "query": "message_from_string",
+            "limit": 10
+          },
+          "ms": 0.6167280080262572,
+          "bytes": 185,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 18,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Search Results (1 found)**\n\n**message_from_string** (function)\nemail/__init__.py:31\n`(s, *args, **kws)`\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "source",
+          "tool": "codegraph_node",
+          "arguments": {
+            "symbol": "message_from_string",
+            "file": "email/__init__.py",
+            "includeCode": true
+          },
+          "ms": 0.3854100068565458,
+          "bytes": 994,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 19,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**message_from_string** (function)\n\n**Location:** email/__init__.py:31\n**Signature:** `(s, *args, **kws)`\n\n```python\n31\tdef message_from_string(s, *args, **kws):\n32\t    \"\"\"Parse a string into a Message object model.\n33\t\n34\t    Optional _class and strict are passed to the Parser constructor.\n35\t    \"\"\"\n36\t    from email.parser import Parser\n37\t    return Parser(*args, **kws).parsestr(s)\n```\n**Trail \u2014 codegraph_node any of these to follow it (no Read needed)**\n**Calls \u2192** parsestr (email/parser.py:56), Parser (email/parser.py:16)\n**Called by \u2190** noheaders (urllib/request.py:2419), data_open (urllib/request.py:1672), ftp_open (urllib/request.py:1580), __init__ (mailbox.py:1506), open_data (urllib/request.py:2159), open_local_file (urllib/request.py:2046), metadata (importlib/metadata/__init__.py:452), open_ftp (urllib/request.py:2118), open_local_file (urllib/request.py:1510)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "role": "impact",
+          "tool": "codegraph_impact",
+          "arguments": {
+            "symbol": "message_from_string",
+            "file": "email/__init__.py",
+            "depth": 2
+          },
+          "ms": 0.34017200232483447,
+          "bytes": 522,
+          "response": {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**Impact: \"message_from_string\" affects 17 symbols**\n\n**email/__init__.py:**\nmessage_from_string:31\n\n**urllib/request.py:**\nnoheaders:2415, data_open:1643, ftp_open:1533, open_data:2123, open_local_file:2033, retrieve:1827, open_file:2024, open_ftp:2065, open_local_file:1499, file_open:1477\n\n**mailbox.py:**\n__init__:1497, __init__:1834, __init__:1536, __init__:1762, __init__:1645\n\n**importlib/metadata/__init__.py:**\nmetadata:437\n"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "workflows": [
+        {
+          "iteration": 0,
+          "symbol": "_splitparams",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 43.59558899886906
+        },
+        {
+          "iteration": 0,
+          "symbol": "_check_bracketed_host",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 4.234788968460634
+        },
+        {
+          "iteration": 0,
+          "symbol": "message_from_string",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 2.116869989549741
+        },
+        {
+          "iteration": 1,
+          "symbol": "_splitparams",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 1.35228899307549
+        },
+        {
+          "iteration": 1,
+          "symbol": "_check_bracketed_host",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 1.188587018987164
+        },
+        {
+          "iteration": 1,
+          "symbol": "message_from_string",
+          "checks": {
+            "protocol_success": true,
+            "search_target": true,
+            "source_target": true,
+            "source_fidelity": true,
+            "known_caller": true
+          },
+          "valid": true,
+          "request_sum_ms": 1.3423100172076374
+        }
+      ],
+      "peak_rss_kib": 92044,
+      "unsolicited": []
+    }
+  ],
+  "manifest_sha256": "f11a60776b74ef1079f23b00ea7081b1f2bb3e939028d2a26f10c7345f43bec6",
+  "graphician_db_sha256": "c85d9e9346d32e88f58f1b848ac452a0a4d25f1213274f49cf3688f1b5387804",
+  "codegraph_cli_sha256": "b14eb08626a388330eb259dfb6936db7d6b1b03bf7a0a78f0fe6bc360689c053",
+  "codegraph_commit": "6b9839fe13e62d8ea2836f49dbd043b0ef05b398",
+  "node_version": "v24.16.0",
+  "limitations": [
+    "Three deterministic Python evidence tasks, not autonomous agent success or overall recall",
+    "Node source with a trail and budgeted context packs have different output contracts",
+    "Prepared indexes, warm OS caches, direct stdio; watchers/daemon disabled for CodeGraph",
+    "Handshake and first workflow separated from warm request timings",
+    "Failed checks remain in raw runs and are excluded from successful workflow medians"
+  ],
+  "summary": {
+    "graphician": {
+      "valid_workflows": 6,
+      "total_workflows": 6,
+      "ready_median_ms": 62.23573299939744,
+      "peak_rss_median_kib": 168996,
+      "first_workflow_ms": 492.35611900803633,
+      "_splitparams_warm_ms": 1.7341990023851395,
+      "_check_bracketed_host_warm_ms": 11.265710985753685,
+      "message_from_string_warm_ms": 18.55603899457492
+    },
+    "codegraph": {
+      "valid_workflows": 6,
+      "total_workflows": 6,
+      "ready_median_ms": 136.9149859820027,
+      "peak_rss_median_kib": 92044,
+      "first_workflow_ms": 43.59558899886906,
+      "_splitparams_warm_ms": 1.35228899307549,
+      "_check_bracketed_host_warm_ms": 1.188587018987164,
+      "message_from_string_warm_ms": 1.3423100172076374
+    }
+  }
+}

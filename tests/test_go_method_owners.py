@@ -2,20 +2,17 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("receiver", ["Box", "*Box", "Box[T]", "*Box[T]"])
 @pytest.mark.parametrize("type_first", [False, True])
 def test_go_methods_have_distinct_receiver_owners(tmp_path, native, receiver, type_first):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
 
     declaration = "type Box[T any] struct {}\n" if "[" in receiver else "type Box struct {}\n"
     methods = f"func (b {receiver}) Save() {{ Work() }}\nfunc (o Other) Save() {{ OtherWork() }}\n"

@@ -5,6 +5,11 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from graphician._extract.extractors import extract_cpp_file as extract_cpp
+from graphician._extract.extractors import extract_java_file as extract_java
+from graphician._extract.extractors import extract_javascript_file as extract_javascript
+from graphician._extract.extractors import extract_typescript_file as extract_typescript
+from graphician._extract.python import extract_python_file as extract_python
 from graphician.core.graph import Graph
 from graphician.core.node import NodeKind
 from graphician.extraction.languages.parsers.base import (
@@ -13,11 +18,6 @@ from graphician.extraction.languages.parsers.base import (
     _is_test_name,
     _should_suppress_call,
 )
-from graphician.extraction.languages.parsers.cpp import extract_file as extract_cpp
-from graphician.extraction.languages.parsers.java import extract_file as extract_java
-from graphician.extraction.languages.parsers.javascript import extract_file as extract_javascript
-from graphician.extraction.languages.parsers.python import extract_file as extract_python
-from graphician.extraction.languages.parsers.typescript import extract_file as extract_typescript
 
 
 class _MockNode:

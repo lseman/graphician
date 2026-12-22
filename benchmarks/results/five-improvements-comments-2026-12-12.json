@@ -1,0 +1,262 @@
+{
+  "packages": {
+    "before": "/tmp/graphician-five-improvements-baseline",
+    "after": "/home/seman/logician/ecosystem/graphician/src"
+  },
+  "builds": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "build",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 5982.422049011802,
+      "peak_rss_kib": 199808,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/build-before.stdout",
+      "variant": "before",
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 43274240
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "build",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6401.828041009139,
+      "peak_rss_kib": 206952,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/build-after.stdout",
+      "variant": "after",
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46071808
+    }
+  ],
+  "updates": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1535.2818800020032,
+      "peak_rss_kib": 161332,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-0-before.stdout",
+      "variant": "before",
+      "iteration": 0,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1569.9268380121794,
+      "peak_rss_kib": 163292,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-0-after.stdout",
+      "variant": "after",
+      "iteration": 0,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1007.7245369902812,
+      "peak_rss_kib": 153732,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-1-after.stdout",
+      "variant": "after",
+      "iteration": 1,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 996.7719349951949,
+      "peak_rss_kib": 150592,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-1-before.stdout",
+      "variant": "before",
+      "iteration": 1,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1003.6840790126007,
+      "peak_rss_kib": 153548,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-2-before.stdout",
+      "variant": "before",
+      "iteration": 2,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1018.3520949794911,
+      "peak_rss_kib": 154312,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-2-after.stdout",
+      "variant": "after",
+      "iteration": 2,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1019.5084479928482,
+      "peak_rss_kib": 153224,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-3-after.stdout",
+      "variant": "after",
+      "iteration": 3,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 989.964294974925,
+      "peak_rss_kib": 152804,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-3-before.stdout",
+      "variant": "before",
+      "iteration": 3,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/before.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1003.2418710179627,
+      "peak_rss_kib": 150580,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-4-before.stdout",
+      "variant": "before",
+      "iteration": 4,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-five-release-bodies/after.db",
+        "update",
+        "/tmp/graphician-five-release-bodies/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1010.7766939909197,
+      "peak_rss_kib": 154068,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-five-release-bodies/update-4-after.stdout",
+      "variant": "after",
+      "iteration": 4,
+      "graph_sha256": "ab0793645faa73def7f3f351092280a7f05db8fe3818336fcd069094f5421fd5"
+    }
+  ],
+  "all_graphs_equal": true,
+  "edit_kind": "comment",
+  "identity": {
+    "base_commit": "5ce62c73888d7f783f80ba6bc68e49c01e24eaad",
+    "baseline_python_sha256": "8bcc0095cb744680fa986f321bb07739200c0f292ed458d6ccf94c2f31a8f077",
+    "candidate_python_sha256": "fdf860bbf698e91c699d548ae50c32864a32df9dbb9db501b9d401c7e05fb54f",
+    "python": "3.14.10 (main, Dec  8 2026, 09:00:28) [GCC 16.2.1 20261122]",
+    "platform": "Linux-7.3.8-x86_64-with-glibc2.44",
+    "native_available": true,
+    "native_sha256": "48c4520896013dd3ef6be3bf5341ad89be4ef1136bd5185b7a6a8ef685dbea87",
+    "manifest_sha256": "9201ee87f9181ed8eb86e11018922eafeb7f26baae3d9ead10bd9e043e47e527"
+  }
+}

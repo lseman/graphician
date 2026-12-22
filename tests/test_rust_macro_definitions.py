@@ -2,21 +2,18 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("native", [True])
+@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("has_function", [False, True])
 def test_rust_macro_namespace_and_resolution(tmp_path, native, engine, has_function):
-    if (native or engine == "native") and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     if native:
         from graphician._extract.extractors import extract_rust_file as extract
     else:
-        from graphician.extraction.languages.parsers.rust import extract_file as extract
+        from graphician._extract.extractors import extract_rust_file as extract
     definition = "macro_rules! work { () => { 1 }; }"
     path = tmp_path / "sample.rs"
     path.write_text(definition + (" fn work() {}" if has_function else "")

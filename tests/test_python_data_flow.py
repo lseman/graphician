@@ -295,7 +295,6 @@ def test_external_chained_assignment_still_records_its_local_target():
 def test_native_adapter_uses_shared_python_semantics_even_when_native_is_available(monkeypatch):
     from graphician._extract import python as adapter
 
-    monkeypatch.setattr(adapter, "HAS_RUST", True)
 
     def old_native(*args, **kwargs):
         raise AssertionError("Python flow must not use the old native heuristic")

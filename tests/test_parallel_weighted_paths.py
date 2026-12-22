@@ -2,17 +2,14 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.analysis import native as native_module
 from graphician.analysis.paths import PathQuery, find_top_paths
 from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("filter_kind", [False, True])
 def test_weighted_path_reports_the_edge_used_for_its_cost(monkeypatch, native, filter_kind):
-    if native and not HAS_RUST:
-        pytest.skip("native graph unavailable")
     if not native:
         monkeypatch.setattr(native_module, "native_graph", lambda _: None)
     graph = Graph()
@@ -30,11 +27,9 @@ def test_weighted_path_reports_the_edge_used_for_its_cost(monkeypatch, native, f
     assert path.edges[0][1] == pytest.approx(0.8)
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("sparse_ids", [False, True])
 def test_path_diversity_is_independent_of_node_id_layout(monkeypatch, native, sparse_ids):
-    if native and not HAS_RUST:
-        pytest.skip("native graph unavailable")
     if not native:
         monkeypatch.setattr(native_module, "native_graph", lambda _: None)
     graph = Graph()

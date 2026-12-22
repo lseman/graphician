@@ -1,13 +1,12 @@
 //! High-performance Python code extraction using tree-sitter Rust bindings.
 pub mod analysis;
 pub mod graph;
-pub mod persistence;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use rayon::prelude::*;
 use serde_json::json;
-use tree_sitter::{Node};
+use tree_sitter::Node;
 
 /// Safe text extraction from a tree-sitter node via byte-slicing.
 pub fn node_text<'a>(node: &Node<'a>, source: &'a [u8]) -> &'a [u8] {
@@ -55,7 +54,9 @@ fn python_base_reference(node: &Node, source: &[u8]) -> Option<String> {
                 parts.reverse();
                 return Some(parts.join("."));
             }
-            "parenthesized_expression" if node.named_child_count() == 1 => current = node.named_child(0),
+            "parenthesized_expression" if node.named_child_count() == 1 => {
+                current = node.named_child(0)
+            }
             _ => return None,
         }
     }
@@ -63,7 +64,9 @@ fn python_base_reference(node: &Node, source: &[u8]) -> Option<String> {
 }
 
 fn is_protocol_class(bases: Option<&Node>, source: &[u8]) -> bool {
-    let Some(bases) = bases else { return false; };
+    let Some(bases) = bases else {
+        return false;
+    };
     for base in bases.children(&mut bases.walk()) {
         if let Some(name) = python_base_reference(&base, source) {
             if matches!(name.rsplit('.').next(), Some("Protocol" | "ABC")) {
@@ -75,7 +78,9 @@ fn is_protocol_class(bases: Option<&Node>, source: &[u8]) -> bool {
 }
 
 fn is_typeddict_class(bases: Option<&Node>, source: &[u8]) -> bool {
-    let Some(bases) = bases else { return false; };
+    let Some(bases) = bases else {
+        return false;
+    };
     for base in bases.children(&mut bases.walk()) {
         if let Some(name) = python_base_reference(&base, source) {
             if name.rsplit('.').next() == Some("TypedDict") {
@@ -208,6 +213,7 @@ pub struct CallPlaceholder {
     caller_qn: String,
     callee_qn: String,
     receiver: Option<String>,
+    scope: Option<String>,
     shadowed_bindings: Vec<String>,
 }
 
@@ -425,7 +431,11 @@ pub fn should_suppress(name: &str) -> bool {
 pub fn parse_quality_properties(root: Node) -> Vec<(String, String)> {
     let mut samples = Vec::new();
     let mut count = 0usize;
-    let mut pending = if root.has_error() { vec![root] } else { Vec::new() };
+    let mut pending = if root.has_error() {
+        vec![root]
+    } else {
+        Vec::new()
+    };
     while let Some(node) = pending.pop() {
         if node.kind() == "ERROR" || node.is_missing() {
             count += 1;
@@ -440,12 +450,20 @@ pub fn parse_quality_properties(root: Node) -> Vec<(String, String)> {
             }
         }
         let children: Vec<_> = node.children(&mut node.walk()).collect();
-        pending.extend(children.into_iter().rev().filter(|child| child.has_error() || child.is_missing()));
+        pending.extend(
+            children
+                .into_iter()
+                .rev()
+                .filter(|child| child.has_error() || child.is_missing()),
+        );
     }
     vec![
         ("parse_has_errors".to_string(), root.has_error().to_string()),
         ("parse_error_count".to_string(), count.to_string()),
-        ("parse_error_samples".to_string(), json!(samples).to_string()),
+        (
+            "parse_error_samples".to_string(),
+            json!(samples).to_string(),
+        ),
     ]
 }
 
@@ -496,28 +514,51 @@ fn emit_imports(root: &Node, source: &[u8], file_qn: &str, result: &mut Extracti
             ancestor = parent.parent();
         }
         scope.reverse();
-        let owner = if scope.is_empty() { file_qn.to_string() }
-                    else { format!("{}::{}", file_qn, scope.join("::")) };
+        let owner = if scope.is_empty() {
+            file_qn.to_string()
+        } else {
+            format!("{}::{}", file_qn, scope.join("::"))
+        };
         let from = node.child_by_field_name("module_name");
         let mut records = Vec::new();
         let mut names = std::collections::BTreeMap::new();
         for child in node.named_children(&mut cursor) {
-            if Some(child) == from || child.kind() == "comment" { continue; }
+            if Some(child) == from || child.kind() == "comment" {
+                continue;
+            }
             let (name, alias) = if child.kind() == "aliased_import" {
-                (child.child_by_field_name("name"), child.child_by_field_name("alias"))
+                (
+                    child.child_by_field_name("name"),
+                    child.child_by_field_name("alias"),
+                )
             } else if matches!(child.kind(), "dotted_name" | "identifier") {
                 (Some(child), None)
-            } else { continue; };
-            let Some(name) = name else { continue; };
+            } else {
+                continue;
+            };
+            let Some(name) = name else {
+                continue;
+            };
             let original = node_text_str(&name, source);
             if from.is_some() {
-                let local = alias.map(|alias| node_text_str(&alias, source)).unwrap_or_else(|| original.clone());
+                let local = alias
+                    .map(|alias| node_text_str(&alias, source))
+                    .unwrap_or_else(|| original.clone());
                 names.insert(local, original);
             } else {
-                let local = alias.map(|alias| node_text_str(&alias, source))
+                let local = alias
+                    .map(|alias| node_text_str(&alias, source))
                     .unwrap_or_else(|| original.split('.').next().unwrap_or(&original).to_string());
-                let module = if alias.is_some() { original.clone() } else { local.clone() };
-                records.push((module, original, std::collections::BTreeMap::from([(local, "*".to_string())])));
+                let module = if alias.is_some() {
+                    original.clone()
+                } else {
+                    local.clone()
+                };
+                records.push((
+                    module,
+                    original,
+                    std::collections::BTreeMap::from([(local, "*".to_string())]),
+                ));
             }
         }
         if let Some(module) = from {
@@ -527,16 +568,26 @@ fn emit_imports(root: &Node, source: &[u8], file_qn: &str, result: &mut Extracti
         for (module, loaded, bindings) in records {
             let qname = format!("module::{}", loaded);
             result.nodes.push(ExtractedNode {
-                kind: "module".to_string(), qualified_name: qname.clone(), name: loaded.clone(),
-                source_uri: None, line_start: 0, line_end: 0, source_text: None,
+                kind: "module".to_string(),
+                qualified_name: qname.clone(),
+                name: loaded.clone(),
+                source_uri: None,
+                line_start: 0,
+                line_end: 0,
+                source_text: None,
                 properties: vec![("dialect".to_string(), "python".to_string())],
             });
             result.edges.push(ExtractedEdge {
-                src_qn: owner.clone(), dst_qn: qname, kind: "imports".to_string(),
-                conf_class: "extracted".to_string(), confidence: 1.0,
-                properties: vec![("module_path".to_string(), module),
+                src_qn: owner.clone(),
+                dst_qn: qname,
+                kind: "imports".to_string(),
+                conf_class: "extracted".to_string(),
+                confidence: 1.0,
+                properties: vec![
+                    ("module_path".to_string(), module),
                     ("loaded_module".to_string(), loaded),
-                    ("imported_symbols".to_string(), json!(bindings).to_string())],
+                    ("imported_symbols".to_string(), json!(bindings).to_string()),
+                ],
             });
         }
     }
@@ -546,20 +597,33 @@ fn python_call_shadowed_bindings(node: Node, source: &[u8]) -> Vec<String> {
     let mut bindings = std::collections::BTreeSet::new();
     let mut parent = node.parent();
     while let Some(scope) = parent {
-        if matches!(scope.kind(), "list_comprehension" | "set_comprehension"
-            | "dictionary_comprehension" | "generator_expression") {
-            let clauses: Vec<_> = scope.named_children(&mut scope.walk())
-                .filter(|child| child.kind() == "for_in_clause").collect();
-            let first = clauses.first().and_then(|clause| clause.child_by_field_name("right"));
+        if matches!(
+            scope.kind(),
+            "list_comprehension"
+                | "set_comprehension"
+                | "dictionary_comprehension"
+                | "generator_expression"
+        ) {
+            let clauses: Vec<_> = scope
+                .named_children(&mut scope.walk())
+                .filter(|child| child.kind() == "for_in_clause")
+                .collect();
+            let first = clauses
+                .first()
+                .and_then(|clause| clause.child_by_field_name("right"));
             let in_first = first.is_some_and(|iterable| {
-                iterable.start_byte() <= node.start_byte() && node.start_byte() < iterable.end_byte()
+                iterable.start_byte() <= node.start_byte()
+                    && node.start_byte() < iterable.end_byte()
             });
             if !in_first {
                 for clause in clauses {
-                    let mut pending: Vec<_> = clause.child_by_field_name("left").into_iter().collect();
+                    let mut pending: Vec<_> =
+                        clause.child_by_field_name("left").into_iter().collect();
                     while let Some(pattern) = pending.pop() {
                         match pattern.kind() {
-                            "identifier" => { bindings.insert(node_text_str(&pattern, source)); }
+                            "identifier" => {
+                                bindings.insert(node_text_str(&pattern, source));
+                            }
                             "attribute" | "subscript" => {}
                             _ => pending.extend(pattern.named_children(&mut pattern.walk())),
                         }
@@ -635,6 +699,7 @@ fn emit_calls(
                             caller_qn: caller_qn.to_string(),
                             callee_qn,
                             receiver,
+                            scope: None,
                             shadowed_bindings: python_call_shadowed_bindings(child, source),
                         });
                     }
@@ -714,12 +779,29 @@ fn walk_scope(
                 result,
                 None,
             ),
-            "block" | "if_statement" | "elif_clause" | "else_clause" | "try_statement"
-            | "except_clause" | "except_group_clause" | "finally_clause" | "with_statement"
-            | "for_statement" | "while_statement" | "match_statement" | "case_clause" => {
+            "block"
+            | "if_statement"
+            | "elif_clause"
+            | "else_clause"
+            | "try_statement"
+            | "except_clause"
+            | "except_group_clause"
+            | "finally_clause"
+            | "with_statement"
+            | "for_statement"
+            | "while_statement"
+            | "match_statement"
+            | "case_clause" => {
                 walk_scope(
-                    &child, file_qn, path, parent_qn, scope, parent_is_class,
-                    file_is_test, source, result,
+                    &child,
+                    file_qn,
+                    path,
+                    parent_qn,
+                    scope,
+                    parent_is_class,
+                    file_is_test,
+                    source,
+                    result,
                 );
             }
             _ => {}
@@ -778,7 +860,8 @@ fn handle_class(
     }
     let node_lines = (node.start_position().row + 1) as usize;
     let node_end = (node.end_position().row + 1) as usize;
-    let source_text = truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
+    let source_text =
+        truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
     result.nodes.push(ExtractedNode {
         kind: kind.to_string(),
         qualified_name: qn.clone(),
@@ -828,7 +911,10 @@ fn handle_class(
     }
     if let Some(body) = body {
         emit_calls(
-            &body, source, &qn, result,
+            &body,
+            source,
+            &qn,
+            result,
             &["function_definition", "class_definition", "lambda"],
         );
         walk_scope(
@@ -867,10 +953,12 @@ fn handle_function(
     };
     let is_test = file_is_test || is_test_name(&name);
     let child_scope: Vec<String> = scope.iter().cloned().chain(Some(name.clone())).collect();
-    let qn = format!("{}::{}", file_qn, child_scope.join("::"));
+    let mut qn = format!("{}::{}", file_qn, child_scope.join("::"));
     let mut props: Vec<(String, String)> = Vec::new();
     let is_declaration = provided_decorators.is_some_and(|decorators| {
-        decorators.iter().any(|decorator| decorator.rsplit('.').next() == Some("overload"))
+        decorators
+            .iter()
+            .any(|decorator| decorator.rsplit('.').next() == Some("overload"))
     });
     props.push(("is_declaration".to_string(), is_declaration.to_string()));
     if let Some(decs) = provided_decorators {
@@ -893,7 +981,44 @@ fn handle_function(
     };
     let node_lines = (node.start_position().row + 1) as usize;
     let node_end = (node.end_position().row + 1) as usize;
-    let source_text = truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
+    let source_text =
+        truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
+    if let Some(index) = result
+        .nodes
+        .iter()
+        .position(|existing| existing.qualified_name == qn)
+    {
+        let existing = &mut result.nodes[index];
+        let prior_declaration = existing
+            .properties
+            .iter()
+            .any(|(key, value)| key == "is_declaration" && value == "true");
+        if prior_declaration && !is_declaration {
+            let old_identity = format!("{}@{}", qn, existing.line_start);
+            existing
+                .properties
+                .push(("canonical_qname".into(), qn.clone()));
+            existing
+                .properties
+                .push(("declaration_variant".into(), "true".into()));
+            existing
+                .properties
+                .push(("overload_signature".into(), "true".into()));
+            existing.qualified_name = old_identity.clone();
+            for edge in &mut result.edges {
+                if edge.dst_qn == qn && edge.kind == "defines" {
+                    edge.dst_qn = old_identity.clone();
+                }
+            }
+        } else {
+            props.push(("canonical_qname".into(), qn.clone()));
+            props.push(("declaration_variant".into(), "true".into()));
+            if is_declaration {
+                props.push(("overload_signature".into(), "true".into()));
+            }
+            qn = format!("{}@{}", qn, node_lines);
+        }
+    }
     result.nodes.push(ExtractedNode {
         kind,
         qualified_name: qn.clone(),
@@ -970,11 +1095,17 @@ fn extract_python(
         line_start: 0,
         line_end: source.split(|&b| b == b'\n').count() as usize,
         source_text: Some(String::from_utf8_lossy(source).into_owned()),
-        properties: vec![("dialect".to_string(), "python".to_string())].into_iter().chain(parse_quality_properties(root)).collect(),
+        properties: vec![("dialect".to_string(), "python".to_string())]
+            .into_iter()
+            .chain(parse_quality_properties(root))
+            .collect(),
     });
     emit_imports(&root, source, &file_qn_full, &mut result);
     emit_calls(
-        &root, source, &file_qn_full, &mut result,
+        &root,
+        source,
+        &file_qn_full,
+        &mut result,
         &["function_definition", "class_definition", "lambda"],
     );
     let file_is_test =
@@ -1047,6 +1178,7 @@ fn extract_python_file(source: &[u8], file_path: &str, file_qn: &str) -> PyResul
             dict.set_item("callee_qn", &call.callee_qn)?;
             dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
             dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
+            dict.set_item("scope", &call.scope)?;
             calls_list.append(dict)?;
         }
         let output = PyDict::new(py);
@@ -1083,14 +1215,21 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
         .iter()
         .map(|item| {
             let dict = item.downcast::<PyDict>()?;
-            let path = dict.get_item("path")?
+            let path = dict
+                .get_item("path")?
                 .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("batch item requires path"))?
                 .extract::<String>()?;
-            let source = dict.get_item("source")?
-                .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("batch item requires source"))?
+            let source = dict
+                .get_item("source")?
+                .ok_or_else(|| {
+                    pyo3::exceptions::PyValueError::new_err("batch item requires source")
+                })?
                 .extract::<Vec<u8>>()?;
-            let qname = dict.get_item("file_qn")?.map(|value| value.extract::<String>())
-                .transpose()?.unwrap_or_else(|| format!("file::{}", path));
+            let qname = dict
+                .get_item("file_qn")?
+                .map(|value| value.extract::<String>())
+                .transpose()?
+                .unwrap_or_else(|| format!("file::{}", path));
             Ok((path, source, qname))
         })
         .collect::<PyResult<_>>()?;
@@ -1172,6 +1311,7 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
             dict.set_item("callee_qn", &call.callee_qn)?;
             dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
             dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
+            dict.set_item("scope", &call.scope)?;
             calls_list.append(dict)?;
         }
         let output = PyDict::new(py);
@@ -1185,414 +1325,6 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
 pub mod extractors;
 use extractors::{cpp, go, java, javascript, rust, typescript};
 
-// ============================================================================
-// Data Flow Edge Extraction
-// ============================================================================
-
-/// Represents a data flow edge between two named nodes.
-#[derive(Debug, Clone)]
-struct DataFlowEdge {
-    source_id: u64,
-    target_id: u64,
-    source_kind: String,
-    target_kind: String,
-    source_name: String,
-    target_name: String,
-    flow_type: String,
-    source_line: String,
-}
-
-/// Extract data flow edges from a function/method body.
-///
-/// Scans the source text for assignment patterns, parameter usage,
-/// and return statements. Emits DataFlow edges between variables
-/// and between variables and their containing function.
-///
-/// Returns a list of DataFlowEdge dicts for the Python wrapper.
-#[pyfunction]
-#[pyo3(signature = (source_text, function_id, params=None))]
-fn extract_data_flow(
-    py: Python,
-    source_text: &str,
-    function_id: u64,
-    params: Option<&Bound<'_, PyAny>>,
-) -> PyResult<PyObject> {
-    let params_list: Vec<String> = match params {
-        Some(pl) => {
-            let list = pl.downcast::<PyList>().map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                    "params must be a list: {}",
-                    e
-                ))
-            })?;
-            list.iter()
-                .map(|p| p.extract::<String>().unwrap_or_default())
-                .collect()
-        }
-        None => extract_params(source_text),
-    };
-
-    let edges: Vec<DataFlowEdge> = {
-        let mut edges = extract_assignments(source_text, function_id, &params_list);
-        edges.extend(extract_return_flow(source_text, function_id, &params_list));
-        edges
-    };
-
-    // Convert to Python list of dicts
-    let edges_list = PyList::empty(py);
-    for edge in &edges {
-        let dict = PyDict::new(py);
-        dict.set_item("source_id", edge.source_id)?;
-        dict.set_item("target_id", edge.target_id)?;
-        dict.set_item("source_kind", &edge.source_kind)?;
-        dict.set_item("target_kind", &edge.target_kind)?;
-        dict.set_item("source_name", &edge.source_name)?;
-        dict.set_item("target_name", &edge.target_name)?;
-        dict.set_item("flow_type", &edge.flow_type)?;
-        dict.set_item("source_text", &edge.source_line)?;
-        edges_list.append(dict)?;
-    }
-
-    let output = PyDict::new(py);
-    output.set_item("edges", edges_list)?;
-    output.set_item("count", edges.len())?;
-    Ok(output.into_any().unbind().into())
-}
-
-/// Extract assignment edges: `let/var/mut x = expr` or `x = expr`.
-fn extract_assignments(
-    source_text: &str,
-    function_id: u64,
-    params: &[String],
-) -> Vec<DataFlowEdge> {
-    let mut edges = Vec::new();
-    let lines: Vec<&str> = source_text.lines().collect();
-
-    for line in lines.iter() {
-        let trimmed = line.trim();
-
-        // Skip comments
-        if trimmed.starts_with("//") || trimmed.starts_with("#") || trimmed.starts_with("/*") {
-            continue;
-        }
-
-        // Pattern: `let [mut] var: Type = expr` or `let [mut] var = expr`
-        // or `var = expr` (reassignment)
-        if let Some((var_name, expr)) = parse_assignment(trimmed) {
-            if var_name.is_empty() || var_name.starts_with('_') {
-                continue;
-            }
-
-            let var_qn = format!("var::{}::{}", function_id, var_name);
-            let var_id = format_qn_to_id(&var_qn);
-
-            // Emit DataFlow from params if the expression references them
-            for param in params {
-                if expr.contains(param.as_str()) {
-                    let param_qn = format!("param::{}::{}", function_id, param);
-                    let param_id = format_qn_to_id(&param_qn);
-                    edges.push(DataFlowEdge {
-                        source_id: param_id,
-                        target_id: var_id,
-                        source_kind: "param".to_string(),
-                        target_kind: "variable".to_string(),
-                        source_name: param.clone(),
-                        target_name: var_name.clone(),
-                        flow_type: "param_flow".to_string(),
-                        source_line: trimmed.to_string(),
-                    });
-                }
-            }
-
-            // Emit DataFlow from the containing function to the variable
-            edges.push(DataFlowEdge {
-                source_id: function_id,
-                target_id: var_id,
-                source_kind: "function".to_string(),
-                target_kind: "variable".to_string(),
-                source_name: format!("func::{}", function_id),
-                target_name: var_name.clone(),
-                flow_type: "assignment".to_string(),
-                source_line: trimmed.to_string(),
-            });
-        }
-    }
-
-    edges
-}
-
-/// Parse an assignment from a line of code.
-/// Returns (variable_name, expression) or None.
-/// Handles: let/var/mut x = expr, x = expr, self.field = expr
-fn parse_assignment(line: &str) -> Option<(String, String)> {
-    let mut s = line.trim().to_string();
-
-    // Strip leading `self.` for Python field assignments
-    if s.starts_with("self.") {
-        s = s[5..].to_string();
-    }
-
-    // Strip `let ` prefix
-    if s.starts_with("let ") {
-        s = s[4..].to_string();
-    }
-
-    // Strip `mut ` prefix (Rust) — after `let` so `let mut x` works
-    if s.starts_with("mut ") {
-        s = s[4..].to_string();
-    }
-
-    // Find the equals sign
-    let eq_pos = s.find('=')?;
-    let before_eq = s[..eq_pos].trim();
-    let after_eq = s[eq_pos + 1..].trim();
-
-    // Handle `var: Type` — strip everything after ':'
-    let var_name = if let Some(colon_pos) = before_eq.find(':') {
-        before_eq[..colon_pos].trim().to_string()
-    } else {
-        before_eq.to_string()
-    };
-
-    if var_name.is_empty() || var_name.starts_with('_') {
-        return None;
-    }
-
-    Some((var_name, after_eq.to_string()))
-}
-
-/// Extract return value flow: `return expr` where expr references a known node.
-fn extract_return_flow(
-    source_text: &str,
-    function_id: u64,
-    params: &[String],
-) -> Vec<DataFlowEdge> {
-    let mut edges = Vec::new();
-    let lines: Vec<&str> = source_text.lines().collect();
-
-    for line in lines.iter() {
-        let trimmed = line.trim();
-
-        // Skip comments
-        if trimmed.starts_with("//") || trimmed.starts_with("#") {
-            continue;
-        }
-
-        // Match: `return expr`, `return expr,` (tuple), `return Some(expr)`
-        if let Some(return_expr) = parse_return(trimmed) {
-            if return_expr.is_empty() {
-                continue;
-            }
-
-            let return_qn = format!("return::{}", function_id);
-            let return_id = format_qn_to_id(&return_qn);
-
-            // Check if return value references a parameter
-            for param in params {
-                if return_expr.contains(param.as_str()) {
-                    let param_qn = format!("param::{}::{}", function_id, param);
-                    let param_id = format_qn_to_id(&param_qn);
-                    edges.push(DataFlowEdge {
-                        source_id: param_id,
-                        target_id: return_id,
-                        source_kind: "param".to_string(),
-                        target_kind: "return_value".to_string(),
-                        source_name: param.clone(),
-                        target_name: "return_value".to_string(),
-                        flow_type: "return_flow".to_string(),
-                        source_line: trimmed.to_string(),
-                    });
-                }
-            }
-
-            // Emit DataFlow from function to its return value
-            edges.push(DataFlowEdge {
-                source_id: function_id,
-                target_id: return_id,
-                source_kind: "function".to_string(),
-                target_kind: "return_value".to_string(),
-                source_name: format!("func::{}", function_id),
-                target_name: "return_value".to_string(),
-                flow_type: "return_flow".to_string(),
-                source_line: trimmed.to_string(),
-            });
-        }
-    }
-
-    edges
-}
-
-/// Parse a return statement, extracting the expression after `return`.
-fn parse_return(line: &str) -> Option<String> {
-    let trimmed = line.trim();
-
-    // Match `return expr`, `return expr;`, `return (expr)`
-    if trimmed.starts_with("return ") || trimmed.starts_with("return\t") {
-        let after = &trimmed[7..]; // skip "return "
-        let expr = after.trim_end_matches(';').trim();
-        Some(expr.to_string())
-    } else if trimmed == "return" {
-        Some(String::new())
-    } else {
-        None
-    }
-}
-
-/// Convert a qualified name to a deterministic ID for tracking.
-fn format_qn_to_id(qn: &str) -> u64 {
-    // Simple hash-based ID for tracking variable nodes
-    let mut hash: u64 = 0;
-    for byte in qn.bytes() {
-        hash = hash.wrapping_mul(31).wrapping_add(byte as u64);
-    }
-    hash
-}
-
-/// Build a parameter list from a function's source text.
-/// Extracts parameter names from function signatures.
-pub fn extract_params(source_text: &str) -> Vec<String> {
-    let mut params = Vec::new();
-
-    // Find the function signature (first line with `fn` or `def`)
-    for line in source_text.lines() {
-        let trimmed = line.trim();
-
-        // Rust: `fn name(args) {` or `fn name(&self, args) {`
-        if trimmed.starts_with("fn ") || trimmed.starts_with("pub fn ") {
-            if let Some(args) = extract_rust_params(trimmed) {
-                params.extend(args);
-            }
-            break;
-        }
-
-        // Python: `def name(args):`
-        if trimmed.starts_with("def ") || trimmed.starts_with("async def ") {
-            if let Some(args) = extract_python_params(trimmed) {
-                params.extend(args);
-            }
-            break;
-        }
-
-        // TypeScript/JS: `function name(args)` or class methods
-        if trimmed.starts_with("function ")
-            || trimmed.starts_with("public ")
-            || trimmed.starts_with("private ")
-            || trimmed.starts_with("protected ")
-        {
-            if let Some(args) = extract_ts_params(trimmed) {
-                params.extend(args);
-            }
-            break;
-        }
-    }
-
-    params
-}
-
-fn extract_rust_params(line: &str) -> Option<Vec<String>> {
-    let paren_start = line.find('(')?;
-    let paren_end = line.find(')')?;
-    let args = &line[paren_start + 1..paren_end];
-
-    let mut params = Vec::new();
-    for arg in args.split(',') {
-        let arg = arg.trim();
-        if arg.is_empty() || arg == "self" || arg == "&self" || arg == "&mut self" {
-            continue;
-        }
-        let name = arg
-            .split([':', '='])
-            .next()
-            .unwrap_or(arg)
-            .trim()
-            .to_string();
-        let name = name
-            .strip_prefix("&mut ")
-            .or_else(|| name.strip_prefix("&"))
-            .unwrap_or(&name)
-            .trim()
-            .to_string();
-        if !name.is_empty() && !name.starts_with('_') {
-            params.push(name);
-        }
-    }
-
-    if params.is_empty() {
-        None
-    } else {
-        Some(params)
-    }
-}
-
-fn extract_python_params(line: &str) -> Option<Vec<String>> {
-    let paren_start = line.find('(')?;
-    let paren_end = line.find(')')?;
-    let args = &line[paren_start + 1..paren_end];
-
-    let mut params = Vec::new();
-    for arg in args.split(',') {
-        let arg = arg.trim();
-        if arg.is_empty() || arg == "self" || arg == "cls" {
-            continue;
-        }
-        let name = arg
-            .split([':', '='])
-            .next()
-            .unwrap_or(arg)
-            .trim()
-            .to_string();
-        let name = name.trim().to_string();
-        if !name.is_empty() && !name.starts_with('_') {
-            params.push(name);
-        }
-    }
-
-    if params.is_empty() {
-        None
-    } else {
-        Some(params)
-    }
-}
-
-fn extract_ts_params(line: &str) -> Option<Vec<String>> {
-    let paren_start = line.find('(')?;
-    let paren_end = line.find(')')?;
-    let args = &line[paren_start + 1..paren_end];
-
-    let mut params = Vec::new();
-    for arg in args.split(',') {
-        let arg = arg.trim();
-        if arg.is_empty() {
-            continue;
-        }
-        let name = arg
-            .split([':', '='])
-            .next()
-            .unwrap_or(arg)
-            .trim()
-            .to_string();
-        let name = name
-            .strip_prefix("public ")
-            .or_else(|| name.strip_prefix("private "))
-            .or_else(|| name.strip_prefix("protected "))
-            .unwrap_or(&name)
-            .trim()
-            .to_string();
-        let name = name.strip_suffix('?').unwrap_or(&name).trim().to_string();
-        if name == "this" || name.is_empty() || name.starts_with('_') {
-            continue;
-        }
-        params.push(name);
-    }
-
-    if params.is_empty() {
-        None
-    } else {
-        Some(params)
-    }
-}
-
-// Community detection — re-exported from analysis::core
 pub use analysis::core::{
     community_detection_infomap, community_detection_leiden, community_detection_louvain,
     CommunityOptions,
@@ -1602,7 +1334,6 @@ pub use analysis::core::{
 fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(extract_python_file, m)?)?;
     m.add_function(wrap_pyfunction!(extract_python_files, m)?)?;
-    m.add_function(wrap_pyfunction!(extract_data_flow, m)?)?;
     m.add_function(wrap_pyfunction!(rust::extract_rust_file, m)?)?;
     m.add_function(wrap_pyfunction!(typescript::extract_typescript_file, m)?)?;
     m.add_function(wrap_pyfunction!(javascript::extract_javascript_file, m)?)?;
@@ -1614,9 +1345,18 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(community_detection_louvain, m)?)?;
     m.add_function(wrap_pyfunction!(community_detection_leiden, m)?)?;
     m.add_function(wrap_pyfunction!(community_detection_infomap, m)?)?;
-    m.add_function(wrap_pyfunction!(analysis::core::community_detection_louvain_from_native, m)?)?;
-    m.add_function(wrap_pyfunction!(analysis::core::community_detection_leiden_from_native, m)?)?;
-    m.add_function(wrap_pyfunction!(analysis::core::community_detection_infomap_from_native, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        analysis::core::community_detection_louvain_from_native,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        analysis::core::community_detection_leiden_from_native,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        analysis::core::community_detection_infomap_from_native,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(analysis::dedup::dedup_candidate_pairs, m)?)?;
     m.add_function(wrap_pyfunction!(analysis::search::fuzzy_score_matrix, m)?)?;
     m.add_function(wrap_pyfunction!(analysis::trigram::build_trigram_index, m)?)?;
@@ -1629,13 +1369,6 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
         analysis::resolution::plan_call_resolution,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(persistence::save_graph_sqlite, m)?)?;
-    m.add_function(wrap_pyfunction!(
-        persistence::save_graph_incremental_sqlite,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(persistence::load_graph_sqlite, m)?)?;
-    m.add_function(wrap_pyfunction!(persistence::sqlite_runtime_identity, m)?)?;
     m.add_class::<CommunityOptions>()?;
     m.add_class::<graph::NativeGraph>()?;
     m.add(
@@ -1648,6 +1381,35 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_python_bindings_keep_call_ownership() {
+        let source = b"if enabled:\n    def run(): first()\nelse:\n    def run(): second()\n";
+        let result = extract_python(source, "app.py", "file::app").unwrap();
+        assert!(result
+            .calls
+            .iter()
+            .any(|call| call.caller_qn == "file::app::run" && call.callee_qn == "call::first"));
+        assert!(result
+            .calls
+            .iter()
+            .any(|call| call.caller_qn == "file::app::run@4" && call.callee_qn == "call::second"));
+    }
+
+    #[test]
+    fn python_overloads_keep_all_source_locations() {
+        let source = b"@overload\ndef run(x: int): ...\n@overload\ndef run(x: str): ...\ndef run(x): return x\n";
+        let result = extract_python(source, "app.py", "file::app").unwrap();
+        let definitions: Vec<_> = result
+            .nodes
+            .iter()
+            .filter(|node| node.name == "run")
+            .collect();
+        assert_eq!(definitions.len(), 3);
+        assert!(definitions
+            .iter()
+            .any(|node| node.qualified_name == "file::app::run" && node.line_start == 5));
+    }
 
     #[test]
     fn source_text_retains_single_line_definitions() {

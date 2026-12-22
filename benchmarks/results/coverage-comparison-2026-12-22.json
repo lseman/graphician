@@ -1,0 +1,1799 @@
+{
+  "date": "2026-12-22",
+  "workspace": "/tmp/graphician-coverage-2026-12-22-e6i8ou76",
+  "scorer": "benchmarks/compare_alternatives.py::score",
+  "scorer_sha256": "231f8313d5cfc467bf73b68bf679bab084178fad2f5d88465922b821e2f23b8d",
+  "python_version": "3.12.14",
+  "graphician_source_sha256": "da3573cf9c60fb783505996a2ccba02fd9770f5acccf3b5ce330529236c96b5b",
+  "graphician_same_source_as_latest_performance_report": true,
+  "codegraph_commit": "6b9839fe13e62d8ea2836f49dbd043b0ef05b398",
+  "graphify_version": "0.9.65",
+  "controlled_source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+  "stdlib_source_sha256": "a58d3eb3f16616d2b89ca897f145c0230506f2c939e5a6e5401cb7c8f34a0275",
+  "fresh": {
+    "graphician": {
+      "controlled": {
+        "tool": "graphician",
+        "command": [
+          "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+          "-m",
+          "graphician",
+          "--db",
+          "/tmp/graphician-coverage-2026-12-22-e6i8ou76/controlled/graphician/output/graphician.db",
+          "build",
+          "/tmp/graphician-coverage-2026-12-22-e6i8ou76/controlled/graphician/source"
+        ],
+        "returncode": 0,
+        "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+        "coverage": {
+          "symbol_covered": 75,
+          "symbol_total": 75,
+          "symbol_recall": 1.0,
+          "logical_symbols_covered": 75,
+          "logical_symbols_total": 75,
+          "files_covered": 21,
+          "files_total": 21,
+          "breakdown": {
+            "language": {
+              "cpp": {
+                "covered": 5,
+                "total": 5
+              },
+              "csharp": {
+                "covered": 6,
+                "total": 6
+              },
+              "go": {
+                "covered": 5,
+                "total": 5
+              },
+              "java": {
+                "covered": 6,
+                "total": 6
+              },
+              "javascript": {
+                "covered": 8,
+                "total": 8
+              },
+              "kotlin": {
+                "covered": 5,
+                "total": 5
+              },
+              "lua": {
+                "covered": 3,
+                "total": 3
+              },
+              "php": {
+                "covered": 5,
+                "total": 5
+              },
+              "python": {
+                "covered": 7,
+                "total": 7
+              },
+              "ruby": {
+                "covered": 5,
+                "total": 5
+              },
+              "rust": {
+                "covered": 5,
+                "total": 5
+              },
+              "swift": {
+                "covered": 5,
+                "total": 5
+              },
+              "typescript": {
+                "covered": 10,
+                "total": 10
+              }
+            },
+            "group": {
+              "breadth": {
+                "covered": 29,
+                "total": 29
+              },
+              "shared": {
+                "covered": 39,
+                "total": 39
+              },
+              "variants": {
+                "covered": 7,
+                "total": 7
+              }
+            }
+          },
+          "calls": {
+            "true_positive": 19,
+            "false_positive": 0,
+            "false_negative": 0
+          },
+          "inheritance_covered": 10,
+          "inheritance_total": 10,
+          "call_checks": [],
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "missing_symbols": [],
+          "missing_logical_symbols": [],
+          "missing_edges": [],
+          "unexpected_labeled_calls": [],
+          "unmatched_node_examples": [
+            {
+              "id": "35",
+              "path": "",
+              "name": "./basic.js",
+              "line": null,
+              "kind": "module",
+              "qualified_name": "module::./basic.js"
+            },
+            {
+              "id": "60",
+              "path": "",
+              "name": ".basic",
+              "line": null,
+              "kind": "module",
+              "qualified_name": "module::.basic"
+            },
+            {
+              "id": "88",
+              "path": "",
+              "name": "./basic",
+              "line": null,
+              "kind": "module",
+              "qualified_name": "module::./basic"
+            }
+          ]
+        }
+      },
+      "stdlib": {
+        "symbol_covered": 16970,
+        "symbol_total": 16973,
+        "symbol_recall": 0.9998232486890944,
+        "logical_symbols_covered": 16841,
+        "logical_symbols_total": 16841,
+        "files_covered": 602,
+        "files_total": 602,
+        "breakdown": {
+          "language": {
+            "python": {
+              "covered": 16970,
+              "total": 16973
+            }
+          },
+          "group": {
+            "real": {
+              "covered": 16970,
+              "total": 16973
+            }
+          }
+        },
+        "calls": null,
+        "inheritance_covered": 0,
+        "inheritance_total": 0,
+        "call_checks": [],
+        "labeled_direct_call_checks": {
+          "positive_total": 0,
+          "recovered_positive": 0,
+          "negative_total": 0,
+          "false_positive": 0,
+          "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+        },
+        "missing_symbols": [
+          "file::multiprocessing/context.py::SpawnContext",
+          "file::multiprocessing/context.py::SpawnProcess",
+          "file::multiprocessing/heap.py::Arena"
+        ],
+        "missing_logical_symbols": [],
+        "missing_edges": [],
+        "unexpected_labeled_calls": null,
+        "unmatched_node_examples": [
+          {
+            "id": "7",
+            "path": "",
+            "name": "repr",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::repr"
+          },
+          {
+            "id": "13",
+            "path": "",
+            "name": "main",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::main"
+          },
+          {
+            "id": "19",
+            "path": "",
+            "name": "subprocess",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::subprocess"
+          },
+          {
+            "id": "20",
+            "path": "",
+            "name": "contextlib",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::contextlib"
+          },
+          {
+            "id": "21",
+            "path": "",
+            "name": "os",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::os"
+          },
+          {
+            "id": "22",
+            "path": "",
+            "name": "sysconfig",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::sysconfig"
+          },
+          {
+            "id": "23",
+            "path": "",
+            "name": "sys",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::sys"
+          },
+          {
+            "id": "31",
+            "path": "",
+            "name": "read",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::read"
+          },
+          {
+            "id": "32",
+            "path": "",
+            "name": "open",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::open"
+          },
+          {
+            "id": "33",
+            "path": "",
+            "name": "getpid",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::getpid"
+          },
+          {
+            "id": "34",
+            "path": "",
+            "name": "format",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::format"
+          },
+          {
+            "id": "35",
+            "path": "",
+            "name": "split",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::split"
+          },
+          {
+            "id": "36",
+            "path": "",
+            "name": "strip",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::strip"
+          },
+          {
+            "id": "37",
+            "path": "",
+            "name": "decode",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::decode"
+          },
+          {
+            "id": "38",
+            "path": "",
+            "name": "ValueError",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::ValueError"
+          },
+          {
+            "id": "40",
+            "path": "",
+            "name": "warnings",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::warnings"
+          },
+          {
+            "id": "41",
+            "path": "",
+            "name": "abc",
+            "line": null,
+            "kind": "module",
+            "qualified_name": "module::abc"
+          },
+          {
+            "id": "98",
+            "path": "",
+            "name": "GenericAlias",
+            "line": null,
+            "kind": "class",
+            "qualified_name": "type::GenericAlias"
+          },
+          {
+            "id": "156",
+            "path": "",
+            "name": "Mapping",
+            "line": null,
+            "kind": "class",
+            "qualified_name": "type::Mapping"
+          },
+          {
+            "id": "175",
+            "path": "",
+            "name": "Sequence",
+            "line": null,
+            "kind": "class",
+            "qualified_name": "type::Sequence"
+          },
+          {
+            "id": "187",
+            "path": "",
+            "name": "register",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::register"
+          },
+          {
+            "id": "188",
+            "path": "",
+            "name": "type",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::type"
+          },
+          {
+            "id": "189",
+            "path": "",
+            "name": "items",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::items"
+          },
+          {
+            "id": "190",
+            "path": "",
+            "name": "values",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::values"
+          },
+          {
+            "id": "191",
+            "path": "",
+            "name": "keys",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::keys"
+          },
+          {
+            "id": "192",
+            "path": "",
+            "name": "iter",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::iter"
+          },
+          {
+            "id": "193",
+            "path": "",
+            "name": "set",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::set"
+          },
+          {
+            "id": "194",
+            "path": "",
+            "name": "classmethod",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::classmethod"
+          },
+          {
+            "id": "195",
+            "path": "",
+            "name": "with_traceback",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::with_traceback"
+          },
+          {
+            "id": "196",
+            "path": "",
+            "name": "typ",
+            "line": null,
+            "kind": "function",
+            "qualified_name": "call::typ"
+          }
+        ]
+      }
+    },
+    "codegraph": {
+      "controlled": {
+        "tool": "codegraph",
+        "command": [
+          "/home/seman/.codegraph/versions/v1.6.2/node",
+          "/home/seman/logician/ecosystem/graphician/repos/codegraph/dist/bin/codegraph.js",
+          "init",
+          "--yes",
+          "/tmp/graphician-coverage-2026-12-22-e6i8ou76/controlled/codegraph/source"
+        ],
+        "returncode": 0,
+        "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+        "coverage": {
+          "symbol_covered": 74,
+          "symbol_total": 75,
+          "symbol_recall": 0.9866666666666667,
+          "logical_symbols_covered": 74,
+          "logical_symbols_total": 75,
+          "files_covered": 20,
+          "files_total": 21,
+          "breakdown": {
+            "language": {
+              "cpp": {
+                "covered": 5,
+                "total": 5
+              },
+              "csharp": {
+                "covered": 6,
+                "total": 6
+              },
+              "go": {
+                "covered": 5,
+                "total": 5
+              },
+              "java": {
+                "covered": 6,
+                "total": 6
+              },
+              "javascript": {
+                "covered": 8,
+                "total": 8
+              },
+              "kotlin": {
+                "covered": 5,
+                "total": 5
+              },
+              "lua": {
+                "covered": 3,
+                "total": 3
+              },
+              "php": {
+                "covered": 5,
+                "total": 5
+              },
+              "python": {
+                "covered": 6,
+                "total": 7
+              },
+              "ruby": {
+                "covered": 5,
+                "total": 5
+              },
+              "rust": {
+                "covered": 5,
+                "total": 5
+              },
+              "swift": {
+                "covered": 5,
+                "total": 5
+              },
+              "typescript": {
+                "covered": 10,
+                "total": 10
+              }
+            },
+            "group": {
+              "breadth": {
+                "covered": 29,
+                "total": 29
+              },
+              "shared": {
+                "covered": 39,
+                "total": 39
+              },
+              "variants": {
+                "covered": 6,
+                "total": 7
+              }
+            }
+          },
+          "calls": {
+            "true_positive": 19,
+            "false_positive": 0,
+            "false_negative": 0
+          },
+          "inheritance_covered": 10,
+          "inheritance_total": 10,
+          "call_checks": [],
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "missing_symbols": [
+            "variants/stubs.pyi::stub_api"
+          ],
+          "missing_logical_symbols": [
+            "variants/stubs.pyi::stub_api"
+          ],
+          "missing_edges": [],
+          "unexpected_labeled_calls": [],
+          "unmatched_node_examples": [
+            {
+              "id": "import:430b143aea61ba12f07252e36590edd2",
+              "path": "javascript/imported.js",
+              "name": "./basic.js",
+              "line": 1,
+              "kind": "import",
+              "qualified_name": "./basic.js"
+            },
+            {
+              "id": "import:a5ef195afd17cde7ae2f29fe016a9730",
+              "path": "python/imported.py",
+              "name": ".basic",
+              "line": 1,
+              "kind": "import",
+              "qualified_name": ".basic"
+            },
+            {
+              "id": "import:2c56ae7f574a4a7f74f799aa2dd10005",
+              "path": "typescript/imported.ts",
+              "name": "./basic",
+              "line": 1,
+              "kind": "import",
+              "qualified_name": "./basic"
+            }
+          ]
+        }
+      },
+      "stdlib": {
+        "symbol_covered": 16950,
+        "symbol_total": 16973,
+        "symbol_recall": 0.9986449066163907,
+        "logical_symbols_covered": 16819,
+        "logical_symbols_total": 16841,
+        "files_covered": 600,
+        "files_total": 602,
+        "breakdown": {
+          "language": {
+            "python": {
+              "covered": 16950,
+              "total": 16973
+            }
+          },
+          "group": {
+            "real": {
+              "covered": 16950,
+              "total": 16973
+            }
+          }
+        },
+        "calls": null,
+        "inheritance_covered": 0,
+        "inheritance_total": 0,
+        "call_checks": [],
+        "labeled_direct_call_checks": {
+          "positive_total": 0,
+          "recovered_positive": 0,
+          "negative_total": 0,
+          "false_positive": 0,
+          "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+        },
+        "missing_symbols": [
+          "file::venv/__init__.py::EnvBuilder",
+          "file::venv/__init__.py::EnvBuilder::__init__",
+          "file::venv/__init__.py::EnvBuilder::_call_new_python",
+          "file::venv/__init__.py::EnvBuilder::_same_path",
+          "file::venv/__init__.py::EnvBuilder::_setup_pip",
+          "file::venv/__init__.py::EnvBuilder::_venv_path",
+          "file::venv/__init__.py::EnvBuilder::clear_directory",
+          "file::venv/__init__.py::EnvBuilder::create",
+          "file::venv/__init__.py::EnvBuilder::create_configuration",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories::create_if_needed",
+          "file::venv/__init__.py::EnvBuilder::install_scripts",
+          "file::venv/__init__.py::EnvBuilder::post_setup",
+          "file::venv/__init__.py::EnvBuilder::replace_variables",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_bat",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_ps1",
+          "file::venv/__init__.py::EnvBuilder::setup_python",
+          "file::venv/__init__.py::EnvBuilder::setup_scripts",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy@247",
+          "file::venv/__init__.py::EnvBuilder::upgrade_dependencies",
+          "file::venv/__init__.py::create",
+          "file::venv/__init__.py::main"
+        ],
+        "missing_logical_symbols": [
+          "file::venv/__init__.py::EnvBuilder",
+          "file::venv/__init__.py::EnvBuilder::__init__",
+          "file::venv/__init__.py::EnvBuilder::_call_new_python",
+          "file::venv/__init__.py::EnvBuilder::_same_path",
+          "file::venv/__init__.py::EnvBuilder::_setup_pip",
+          "file::venv/__init__.py::EnvBuilder::_venv_path",
+          "file::venv/__init__.py::EnvBuilder::clear_directory",
+          "file::venv/__init__.py::EnvBuilder::create",
+          "file::venv/__init__.py::EnvBuilder::create_configuration",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories::create_if_needed",
+          "file::venv/__init__.py::EnvBuilder::install_scripts",
+          "file::venv/__init__.py::EnvBuilder::post_setup",
+          "file::venv/__init__.py::EnvBuilder::replace_variables",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_bat",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_ps1",
+          "file::venv/__init__.py::EnvBuilder::setup_python",
+          "file::venv/__init__.py::EnvBuilder::setup_scripts",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy",
+          "file::venv/__init__.py::EnvBuilder::upgrade_dependencies",
+          "file::venv/__init__.py::create",
+          "file::venv/__init__.py::main"
+        ],
+        "missing_edges": [],
+        "unexpected_labeled_calls": null,
+        "unmatched_node_examples": [
+          {
+            "id": "variable:e087647b8efb67f4cb816051c06017de",
+            "path": "__future__.py",
+            "name": "all_feature_names",
+            "line": 50,
+            "kind": "variable",
+            "qualified_name": "all_feature_names"
+          },
+          {
+            "id": "variable:3506203f512173ae6d0813288d5ee561",
+            "path": "__future__.py",
+            "name": "__all__",
+            "line": 63,
+            "kind": "variable",
+            "qualified_name": "__all__"
+          },
+          {
+            "id": "variable:7df7d800f15500457c17a15b4fdfce92",
+            "path": "__future__.py",
+            "name": "CO_NESTED",
+            "line": 69,
+            "kind": "variable",
+            "qualified_name": "CO_NESTED"
+          },
+          {
+            "id": "variable:88aaf8be45da84a761df2bbb75d3913f",
+            "path": "__future__.py",
+            "name": "CO_GENERATOR_ALLOWED",
+            "line": 70,
+            "kind": "variable",
+            "qualified_name": "CO_GENERATOR_ALLOWED"
+          },
+          {
+            "id": "variable:554130591a16f3f68fa2874b2c041c1b",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_DIVISION",
+            "line": 71,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_DIVISION"
+          },
+          {
+            "id": "variable:094df62819a81527c1c5dded50c37ded",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_ABSOLUTE_IMPORT",
+            "line": 72,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_ABSOLUTE_IMPORT"
+          },
+          {
+            "id": "variable:a322d2146250c7e43454572d623d1597",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_WITH_STATEMENT",
+            "line": 73,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_WITH_STATEMENT"
+          },
+          {
+            "id": "variable:8267801f609b40f4751206602dc84956",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_PRINT_FUNCTION",
+            "line": 74,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_PRINT_FUNCTION"
+          },
+          {
+            "id": "variable:5aa94560e81c653311db378819f02ada",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_UNICODE_LITERALS",
+            "line": 75,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_UNICODE_LITERALS"
+          },
+          {
+            "id": "variable:8404750388933598b2c195b21d8b341f",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_BARRY_AS_BDFL",
+            "line": 76,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_BARRY_AS_BDFL"
+          },
+          {
+            "id": "variable:890a20ec0e804e46e7c19652c43f5285",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_GENERATOR_STOP",
+            "line": 77,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_GENERATOR_STOP"
+          },
+          {
+            "id": "variable:939f01ee2f6103822a7b4f61c6f84c9d",
+            "path": "__future__.py",
+            "name": "CO_FUTURE_ANNOTATIONS",
+            "line": 78,
+            "kind": "variable",
+            "qualified_name": "CO_FUTURE_ANNOTATIONS"
+          },
+          {
+            "id": "variable:8fc983a91f79d066f7745741d313f926",
+            "path": "__future__.py",
+            "name": "nested_scopes",
+            "line": 109,
+            "kind": "variable",
+            "qualified_name": "nested_scopes"
+          },
+          {
+            "id": "variable:73bb1b3ce3394b9cd6c9ba3b91607c85",
+            "path": "__future__.py",
+            "name": "generators",
+            "line": 113,
+            "kind": "variable",
+            "qualified_name": "generators"
+          },
+          {
+            "id": "variable:7bf08097bc2496177d73bd4a95f2ebbc",
+            "path": "__future__.py",
+            "name": "division",
+            "line": 117,
+            "kind": "variable",
+            "qualified_name": "division"
+          },
+          {
+            "id": "variable:0f90032bc669c6b587bde961ecae8864",
+            "path": "__future__.py",
+            "name": "absolute_import",
+            "line": 121,
+            "kind": "variable",
+            "qualified_name": "absolute_import"
+          },
+          {
+            "id": "variable:3d294b764c34ce3ff07eeb0de3d78421",
+            "path": "__future__.py",
+            "name": "with_statement",
+            "line": 125,
+            "kind": "variable",
+            "qualified_name": "with_statement"
+          },
+          {
+            "id": "variable:39c8a01473dac9e69dd40494a74e6f20",
+            "path": "__future__.py",
+            "name": "print_function",
+            "line": 129,
+            "kind": "variable",
+            "qualified_name": "print_function"
+          },
+          {
+            "id": "variable:23bd84804dc979abe8608fd024b53815",
+            "path": "__future__.py",
+            "name": "unicode_literals",
+            "line": 133,
+            "kind": "variable",
+            "qualified_name": "unicode_literals"
+          },
+          {
+            "id": "variable:9bd7bfdf1de9d38c741c34653bf35430",
+            "path": "__future__.py",
+            "name": "barry_as_FLUFL",
+            "line": 137,
+            "kind": "variable",
+            "qualified_name": "barry_as_FLUFL"
+          },
+          {
+            "id": "variable:7629068dd81f45b5b8c4937b22f6e6b1",
+            "path": "__future__.py",
+            "name": "generator_stop",
+            "line": 141,
+            "kind": "variable",
+            "qualified_name": "generator_stop"
+          },
+          {
+            "id": "variable:52581be8564d8ee20715287c02e7181b",
+            "path": "__future__.py",
+            "name": "annotations",
+            "line": 145,
+            "kind": "variable",
+            "qualified_name": "annotations"
+          },
+          {
+            "id": "variable:8f00bb2dc88d595379b3afad5513a487",
+            "path": "__hello__.py",
+            "name": "initialized",
+            "line": 1,
+            "kind": "variable",
+            "qualified_name": "initialized"
+          },
+          {
+            "id": "variable:fbe4b3682f0ede0c345e55be1f1062d7",
+            "path": "__phello__/__init__.py",
+            "name": "initialized",
+            "line": 1,
+            "kind": "variable",
+            "qualified_name": "initialized"
+          },
+          {
+            "id": "variable:c95166c69143f2bf146f8f15dde48130",
+            "path": "__phello__/spam.py",
+            "name": "initialized",
+            "line": 1,
+            "kind": "variable",
+            "qualified_name": "initialized"
+          },
+          {
+            "id": "import:267230a180e397cc83afe8cba14eb16b",
+            "path": "_aix_support.py",
+            "name": "sys",
+            "line": 3,
+            "kind": "import",
+            "qualified_name": "sys"
+          },
+          {
+            "id": "import:9a1c8f5c9740a653917d5e20b6349790",
+            "path": "_aix_support.py",
+            "name": "sysconfig",
+            "line": 4,
+            "kind": "import",
+            "qualified_name": "sysconfig"
+          },
+          {
+            "id": "import:207c04031204675968cb0454168e35db",
+            "path": "_collections_abc.py",
+            "name": "abc",
+            "line": 35,
+            "kind": "import",
+            "qualified_name": "abc"
+          },
+          {
+            "id": "import:2a53bdcfb9836b2cbdd0d16d54da1772",
+            "path": "_collections_abc.py",
+            "name": "sys",
+            "line": 36,
+            "kind": "import",
+            "qualified_name": "sys"
+          },
+          {
+            "id": "variable:34bde222814d03cf1db266f68a109d1e",
+            "path": "_collections_abc.py",
+            "name": "GenericAlias",
+            "line": 38,
+            "kind": "variable",
+            "qualified_name": "GenericAlias"
+          }
+        ]
+      }
+    },
+    "graphify": {
+      "controlled": {
+        "tool": "graphify",
+        "command": [
+          "/home/seman/.local/bin/graphify",
+          "extract",
+          "/tmp/graphician-coverage-2026-12-22-e6i8ou76/controlled/graphify/source",
+          "--code-only",
+          "--no-cluster",
+          "--out",
+          "/tmp/graphician-coverage-2026-12-22-e6i8ou76/controlled/graphify/output",
+          "--max-workers",
+          "1"
+        ],
+        "returncode": 0,
+        "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+        "coverage": {
+          "symbol_covered": 74,
+          "symbol_total": 75,
+          "symbol_recall": 0.9866666666666667,
+          "logical_symbols_covered": 74,
+          "logical_symbols_total": 75,
+          "files_covered": 20,
+          "files_total": 21,
+          "breakdown": {
+            "language": {
+              "cpp": {
+                "covered": 5,
+                "total": 5
+              },
+              "csharp": {
+                "covered": 6,
+                "total": 6
+              },
+              "go": {
+                "covered": 5,
+                "total": 5
+              },
+              "java": {
+                "covered": 6,
+                "total": 6
+              },
+              "javascript": {
+                "covered": 8,
+                "total": 8
+              },
+              "kotlin": {
+                "covered": 5,
+                "total": 5
+              },
+              "lua": {
+                "covered": 3,
+                "total": 3
+              },
+              "php": {
+                "covered": 5,
+                "total": 5
+              },
+              "python": {
+                "covered": 6,
+                "total": 7
+              },
+              "ruby": {
+                "covered": 5,
+                "total": 5
+              },
+              "rust": {
+                "covered": 5,
+                "total": 5
+              },
+              "swift": {
+                "covered": 5,
+                "total": 5
+              },
+              "typescript": {
+                "covered": 10,
+                "total": 10
+              }
+            },
+            "group": {
+              "breadth": {
+                "covered": 29,
+                "total": 29
+              },
+              "shared": {
+                "covered": 39,
+                "total": 39
+              },
+              "variants": {
+                "covered": 6,
+                "total": 7
+              }
+            }
+          },
+          "calls": {
+            "true_positive": 19,
+            "false_positive": 0,
+            "false_negative": 0
+          },
+          "inheritance_covered": 10,
+          "inheritance_total": 10,
+          "call_checks": [],
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "missing_symbols": [
+            "variants/stubs.pyi::stub_api"
+          ],
+          "missing_logical_symbols": [
+            "variants/stubs.pyi::stub_api"
+          ],
+          "missing_edges": [],
+          "unexpected_labeled_calls": [],
+          "unmatched_node_examples": [
+            {
+              "id": "int",
+              "path": "",
+              "name": "Int",
+              "line": null,
+              "kind": "symbol",
+              "raw_label": "Int"
+            }
+          ]
+        }
+      },
+      "stdlib": {
+        "symbol_covered": 16763,
+        "symbol_total": 16973,
+        "symbol_recall": 0.9876274082366111,
+        "logical_symbols_covered": 16763,
+        "logical_symbols_total": 16841,
+        "files_covered": 571,
+        "files_total": 602,
+        "breakdown": {
+          "language": {
+            "python": {
+              "covered": 16763,
+              "total": 16973
+            }
+          },
+          "group": {
+            "real": {
+              "covered": 16763,
+              "total": 16973
+            }
+          }
+        },
+        "calls": null,
+        "inheritance_covered": 0,
+        "inheritance_total": 0,
+        "call_checks": [],
+        "labeled_direct_call_checks": {
+          "positive_total": 0,
+          "recovered_positive": 0,
+          "negative_total": 0,
+          "false_positive": 0,
+          "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+        },
+        "missing_symbols": [
+          "file::_pydatetime.py::datetime::fromtimestamp",
+          "file::_pyio.py::IOBase::readline::nreadahead",
+          "file::asyncio/base_events.py::_set_nodelay",
+          "file::asyncio/futures.py::Future::_log_traceback",
+          "file::asyncio/timeouts.py::timeout",
+          "file::codeop.py::Compile",
+          "file::csv.py::DictReader::fieldnames",
+          "file::csv.py::Sniffer::sniff::dialect",
+          "file::ctypes/__init__.py::CDLL::__init__::_FuncPtr",
+          "file::ctypes/__init__.py::CFUNCTYPE::CFunctionType",
+          "file::ctypes/__init__.py::PYFUNCTYPE::CFunctionType",
+          "file::ctypes/__init__.py::WINFUNCTYPE::WinFunctionType",
+          "file::ctypes/__init__.py::py_object",
+          "file::ctypes/util.py::_get_soname",
+          "file::ctypes/util.py::find_library",
+          "file::ctypes/util.py::find_library@209",
+          "file::ctypes/util.py::find_library@268",
+          "file::ctypes/util.py::find_library@72",
+          "file::dataclasses.py::field",
+          "file::doctest.py::DocTestSuite",
+          "file::email/_policybase.py::Compat32::_fold",
+          "file::email/policy.py::EmailPolicy::_fold",
+          "file::functools.py::_lru_cache_wrapper::wrapper",
+          "file::functools.py::_lru_cache_wrapper::wrapper@554",
+          "file::functools.py::cmp_to_key::K",
+          "file::getopt.py::_",
+          "file::importlib/_bootstrap.py::ModuleSpec::cached",
+          "file::importlib/_bootstrap.py::ModuleSpec::has_location",
+          "file::importlib/_bootstrap.py::_WeakValueDictionary::__init__::KeyedRef",
+          "file::importlib/_bootstrap_external.py::_make_relax_case::_relax_case",
+          "file::importlib/_bootstrap_external.py::_path_isabs",
+          "file::importlib/_bootstrap_external.py::_path_join",
+          "file::importlib/metadata/__init__.py::distribution",
+          "file::importlib/metadata/_meta.py::PackageMetadata::get",
+          "file::importlib/metadata/_meta.py::PackageMetadata::get_all",
+          "file::importlib/resources/_common.py::_",
+          "file::importlib/resources/_common.py::_@81",
+          "file::importlib/resources/_common.py::_@86",
+          "file::inspect.py::Signature::from_callable",
+          "file::inspect.py::_signature_fromstr::RewriteSymbolics",
+          "file::inspect.py::isgetsetdescriptor",
+          "file::inspect.py::ismemberdescriptor",
+          "file::inspect.py::signature",
+          "file::json/scanner.py::py_make_scanner::scan_once",
+          "file::lib2to3/pytree.py::Leaf::prefix",
+          "file::lib2to3/pytree.py::Node::prefix",
+          "file::locale.py::getpreferredencoding",
+          "file::locale.py::localeconv",
+          "file::locale.py::setlocale",
+          "file::logging/__init__.py::LoggerAdapter::manager",
+          "file::logging/__init__.py::Manager::disable",
+          "file::logging/__init__.py::_register_at_fork_reinit_lock",
+          "file::logging/config.py::listen::ConfigSocketReceiver",
+          "file::logging/config.py::listen::ConfigStreamHandler",
+          "file::logging/config.py::listen::Server",
+          "file::logging/config.py::listen::Server::__init__",
+          "file::mimetypes.py::MimeTypes::_read_windows_registry",
+          "file::multiprocessing/connection.py::Connection::_close",
+          "file::multiprocessing/connection.py::Pipe",
+          "file::multiprocessing/connection.py::rebuild_connection",
+          "file::multiprocessing/connection.py::reduce_connection",
+          "file::multiprocessing/connection.py::wait",
+          "file::multiprocessing/context.py::BaseContext::reducer",
+          "file::multiprocessing/context.py::SpawnContext",
+          "file::multiprocessing/context.py::SpawnProcess",
+          "file::multiprocessing/context.py::SpawnProcess::_Popen",
+          "file::multiprocessing/context.py::SpawnProcess::_after_fork",
+          "file::multiprocessing/dummy/__init__.py::Value::value",
+          "file::multiprocessing/heap.py::Arena",
+          "file::multiprocessing/heap.py::Arena::__init__",
+          "file::multiprocessing/process.py::BaseProcess::authkey",
+          "file::multiprocessing/process.py::BaseProcess::daemon",
+          "file::multiprocessing/process.py::BaseProcess::name",
+          "file::multiprocessing/reduction.py::_rebuild_socket",
+          "file::multiprocessing/reduction.py::_reduce_socket",
+          "file::multiprocessing/reduction.py::recv_handle",
+          "file::multiprocessing/reduction.py::send_handle",
+          "file::multiprocessing/sharedctypes.py::Synchronized",
+          "file::multiprocessing/synchronize.py::Barrier::_count",
+          "file::multiprocessing/synchronize.py::Barrier::_state",
+          "file::ntpath.py::abspath",
+          "file::ntpath.py::isdevdrive",
+          "file::ntpath.py::isjunction",
+          "file::ntpath.py::normcase",
+          "file::ntpath.py::realpath",
+          "file::operator.py::attrgetter::__init__::func",
+          "file::operator.py::itemgetter::__init__::func",
+          "file::os.py::_fwalk",
+          "file::pathlib.py::WindowsPath::__new__",
+          "file::platform.py::_wmi_query",
+          "file::platform.py::processor",
+          "file::pydoc.py::HTMLDoc::docclass::HorizontalRule",
+          "file::pydoc.py::TextDoc::docclass::HorizontalRule",
+          "file::pydoc.py::_start_server::DocHandler",
+          "file::pydoc.py::_start_server::DocServer",
+          "file::pydoc.py::_start_server::ServerThread",
+          "file::pydoc.py::_start_server::ServerThread::__init__",
+          "file::pydoc.py::_url_handler::_HTMLDoc",
+          "file::pydoc.py::cli::BadUsage",
+          "file::pydoc.py::doc",
+          "file::shutil.py::_copyxattr",
+          "file::shutil.py::_rmtree_islink",
+          "file::shutil.py::copystat::lookup",
+          "file::shutil.py::disk_usage",
+          "file::shutil.py::rmtree::onexc",
+          "file::shutil.py::rmtree::onexc@736",
+          "file::shutil.py::rmtree::onexc@740",
+          "file::socket.py::socket::_sendfile_use_sendfile",
+          "file::socket.py::socket::get_inheritable",
+          "file::socket.py::socket::set_inheritable",
+          "file::ssl.py::SSLContext::_msg_callback",
+          "file::ssl.py::SSLContext::hostname_checks_common_name",
+          "file::ssl.py::SSLContext::hostname_checks_common_name@582",
+          "file::ssl.py::SSLContext::maximum_version",
+          "file::ssl.py::SSLContext::minimum_version",
+          "file::ssl.py::SSLContext::options",
+          "file::ssl.py::SSLContext::verify_flags",
+          "file::ssl.py::SSLContext::verify_mode",
+          "file::ssl.py::SSLObject::context",
+          "file::ssl.py::SSLObject::session",
+          "file::ssl.py::SSLSocket::context",
+          "file::ssl.py::SSLSocket::session",
+          "file::subprocess.py::CalledProcessError::stdout",
+          "file::subprocess.py::Popen::_communicate",
+          "file::subprocess.py::Popen::_execute_child",
+          "file::subprocess.py::Popen::_get_handles",
+          "file::subprocess.py::Popen::_internal_poll",
+          "file::subprocess.py::Popen::_wait",
+          "file::subprocess.py::Popen::send_signal",
+          "file::subprocess.py::Popen::terminate",
+          "file::subprocess.py::Popen::universal_newlines",
+          "file::subprocess.py::TimeoutExpired::stdout",
+          "file::subprocess.py::_cleanup",
+          "file::tarfile.py::TarInfo::_frombuf",
+          "file::tarfile.py::TarInfo::_fromtarfile",
+          "file::tarfile.py::TarInfo::linkpath",
+          "file::tarfile.py::TarInfo::path",
+          "file::tempfile.py::TemporaryDirectory::cleanup",
+          "file::tempfile.py::TemporaryFile::opener",
+          "file::threading.py::Thread::daemon",
+          "file::threading.py::Thread::name",
+          "file::threading.py::_RLock",
+          "file::tkinter/ttk.py::LabeledScale::value",
+          "file::turtle.py::_Screen",
+          "file::types.py::_C",
+          "file::typing.py::Final",
+          "file::typing.py::NewType::__mro_entries__::Dummy",
+          "file::typing.py::final",
+          "file::typing.py::io",
+          "file::unittest/mock.py::patch",
+          "file::urllib/error.py::HTTPError::headers",
+          "file::urllib/parse.py::parse_qsl::_unquote",
+          "file::urllib/request.py::Request::data",
+          "file::urllib/request.py::Request::data@357",
+          "file::urllib/request.py::Request::full_url",
+          "file::urllib/request.py::Request::full_url@340",
+          "file::urllib/request.py::getproxies",
+          "file::urllib/request.py::proxy_bypass",
+          "file::urllib/request.py::proxy_bypass_macosx_sysconf",
+          "file::venv/__init__.py::EnvBuilder",
+          "file::venv/__init__.py::EnvBuilder::__init__",
+          "file::venv/__init__.py::EnvBuilder::_call_new_python",
+          "file::venv/__init__.py::EnvBuilder::_same_path",
+          "file::venv/__init__.py::EnvBuilder::_setup_pip",
+          "file::venv/__init__.py::EnvBuilder::_venv_path",
+          "file::venv/__init__.py::EnvBuilder::clear_directory",
+          "file::venv/__init__.py::EnvBuilder::create",
+          "file::venv/__init__.py::EnvBuilder::create_configuration",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories::create_if_needed",
+          "file::venv/__init__.py::EnvBuilder::install_scripts",
+          "file::venv/__init__.py::EnvBuilder::post_setup",
+          "file::venv/__init__.py::EnvBuilder::replace_variables",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_bat",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_ps1",
+          "file::venv/__init__.py::EnvBuilder::setup_python",
+          "file::venv/__init__.py::EnvBuilder::setup_scripts",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy@247",
+          "file::venv/__init__.py::EnvBuilder::upgrade_dependencies",
+          "file::venv/__init__.py::create",
+          "file::venv/__init__.py::main",
+          "file::weakref.py::finalize::atexit",
+          "file::webbrowser.py::MacOSXOSAScript::_name",
+          "file::xml/etree/ElementPath.py::_prepare_tag::select",
+          "file::xml/etree/ElementPath.py::_prepare_tag::select@124",
+          "file::xml/etree/ElementPath.py::_prepare_tag::select@134",
+          "file::xml/etree/ElementPath.py::prepare_child::select",
+          "file::xml/etree/ElementPath.py::prepare_descendant::select",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select@260",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select@272",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select@284",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select@297",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select_negated",
+          "file::xml/etree/ElementPath.py::prepare_predicate::select_negated@290",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1575",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1582",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1586",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1592",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1596",
+          "file::xml/etree/ElementTree.py::XMLParser::_setevents::handler@1600",
+          "file::xml/etree/ElementTree.py::iterparse::IterParseIterator",
+          "file::xml/sax/saxutils.py::_gettextwriter::_wrapper",
+          "file::xmlrpc/client.py::_binary",
+          "file::xmlrpc/client.py::_datetime",
+          "file::xmlrpc/client.py::_iso8601_format",
+          "file::xmlrpc/client.py::_iso8601_format@276",
+          "file::zipfile/__init__.py::ZipFile::comment"
+        ],
+        "missing_logical_symbols": [
+          "file::_pydatetime.py::datetime::fromtimestamp",
+          "file::asyncio/timeouts.py::timeout",
+          "file::codeop.py::Compile",
+          "file::csv.py::Sniffer::sniff::dialect",
+          "file::ctypes/__init__.py::CDLL::__init__::_FuncPtr",
+          "file::ctypes/__init__.py::CFUNCTYPE::CFunctionType",
+          "file::ctypes/__init__.py::PYFUNCTYPE::CFunctionType",
+          "file::ctypes/__init__.py::WINFUNCTYPE::WinFunctionType",
+          "file::ctypes/__init__.py::py_object",
+          "file::dataclasses.py::field",
+          "file::doctest.py::DocTestSuite",
+          "file::email/_policybase.py::Compat32::_fold",
+          "file::email/policy.py::EmailPolicy::_fold",
+          "file::functools.py::cmp_to_key::K",
+          "file::getopt.py::_",
+          "file::importlib/_bootstrap.py::_WeakValueDictionary::__init__::KeyedRef",
+          "file::importlib/metadata/__init__.py::distribution",
+          "file::importlib/resources/_common.py::_",
+          "file::inspect.py::Signature::from_callable",
+          "file::inspect.py::_signature_fromstr::RewriteSymbolics",
+          "file::inspect.py::signature",
+          "file::json/scanner.py::py_make_scanner::scan_once",
+          "file::logging/config.py::listen::ConfigSocketReceiver",
+          "file::logging/config.py::listen::ConfigStreamHandler",
+          "file::logging/config.py::listen::Server",
+          "file::logging/config.py::listen::Server::__init__",
+          "file::mimetypes.py::MimeTypes::_read_windows_registry",
+          "file::multiprocessing/sharedctypes.py::Synchronized",
+          "file::os.py::_fwalk",
+          "file::pathlib.py::WindowsPath::__new__",
+          "file::platform.py::processor",
+          "file::pydoc.py::HTMLDoc::docclass::HorizontalRule",
+          "file::pydoc.py::TextDoc::docclass::HorizontalRule",
+          "file::pydoc.py::_start_server::DocHandler",
+          "file::pydoc.py::_start_server::DocServer",
+          "file::pydoc.py::_start_server::ServerThread",
+          "file::pydoc.py::_start_server::ServerThread::__init__",
+          "file::pydoc.py::_url_handler::_HTMLDoc",
+          "file::pydoc.py::cli::BadUsage",
+          "file::pydoc.py::doc",
+          "file::tarfile.py::TarInfo::_frombuf",
+          "file::tarfile.py::TarInfo::_fromtarfile",
+          "file::tempfile.py::TemporaryDirectory::cleanup",
+          "file::threading.py::_RLock",
+          "file::turtle.py::_Screen",
+          "file::types.py::_C",
+          "file::typing.py::Final",
+          "file::typing.py::NewType::__mro_entries__::Dummy",
+          "file::typing.py::final",
+          "file::typing.py::io",
+          "file::unittest/mock.py::patch",
+          "file::urllib/request.py::proxy_bypass_macosx_sysconf",
+          "file::venv/__init__.py::EnvBuilder",
+          "file::venv/__init__.py::EnvBuilder::__init__",
+          "file::venv/__init__.py::EnvBuilder::_call_new_python",
+          "file::venv/__init__.py::EnvBuilder::_same_path",
+          "file::venv/__init__.py::EnvBuilder::_setup_pip",
+          "file::venv/__init__.py::EnvBuilder::_venv_path",
+          "file::venv/__init__.py::EnvBuilder::clear_directory",
+          "file::venv/__init__.py::EnvBuilder::create",
+          "file::venv/__init__.py::EnvBuilder::create_configuration",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories",
+          "file::venv/__init__.py::EnvBuilder::ensure_directories::create_if_needed",
+          "file::venv/__init__.py::EnvBuilder::install_scripts",
+          "file::venv/__init__.py::EnvBuilder::post_setup",
+          "file::venv/__init__.py::EnvBuilder::replace_variables",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_bat",
+          "file::venv/__init__.py::EnvBuilder::replace_variables::quote_ps1",
+          "file::venv/__init__.py::EnvBuilder::setup_python",
+          "file::venv/__init__.py::EnvBuilder::setup_scripts",
+          "file::venv/__init__.py::EnvBuilder::symlink_or_copy",
+          "file::venv/__init__.py::EnvBuilder::upgrade_dependencies",
+          "file::venv/__init__.py::create",
+          "file::venv/__init__.py::main",
+          "file::xml/etree/ElementTree.py::iterparse::IterParseIterator",
+          "file::xml/sax/saxutils.py::_gettextwriter::_wrapper",
+          "file::xmlrpc/client.py::_binary",
+          "file::xmlrpc/client.py::_datetime"
+        ],
+        "missing_edges": [],
+        "unexpected_labeled_calls": null,
+        "unmatched_node_examples": [
+          {
+            "id": "future_rationale_1",
+            "path": "__future__.py",
+            "name": " Each line is of the form:\u2026",
+            "line": 1,
+            "kind": "symbol",
+            "raw_label": "Record of phased-in incompatible language changes. Each line is of the form:\u2026"
+          },
+          {
+            "id": "future_rationale_89",
+            "path": "__future__.py",
+            "name": " This is a 5-tuple,\u2026",
+            "line": 89,
+            "kind": "symbol",
+            "raw_label": "Return first release in which this feature was recognized. This is a 5-tuple,\u2026"
+          },
+          {
+            "id": "future_rationale_96",
+            "path": "__future__.py",
+            "name": " This is a 5-tuple,\u2026",
+            "line": 96,
+            "kind": "symbol",
+            "raw_label": "Return release in which this feature will become mandatory. This is a 5-tuple,\u2026"
+          },
+          {
+            "id": "aix_support_rationale_1",
+            "path": "_aix_support.py",
+            "name": "",
+            "line": 1,
+            "kind": "symbol",
+            "raw_label": "Shared AIX support functions."
+          },
+          {
+            "id": "aix_support_rationale_9",
+            "path": "_aix_support.py",
+            "name": "Output from successful command execution or None",
+            "line": 9,
+            "kind": "symbol",
+            "raw_label": "Output from successful command execution or None"
+          },
+          {
+            "id": "aix_support_rationale_44",
+            "path": "_aix_support.py",
+            "name": "rte\u2026",
+            "line": 44,
+            "kind": "symbol",
+            "raw_label": "Return a Tuple[str, int] e.g., ['7.1.4.34', 1806] The fileset bos.rte\u2026"
+          },
+          {
+            "id": "aix_support_rationale_65",
+            "path": "_aix_support.py",
+            "name": " V ",
+            "line": 65,
+            "kind": "symbol",
+            "raw_label": "AIX filesets are identified by four decimal values: V.R.M.F. V (version) and R\u2026"
+          },
+          {
+            "id": "aix_support_rationale_97",
+            "path": "_aix_support.py",
+            "name": "",
+            "line": 97,
+            "kind": "symbol",
+            "raw_label": "Return the platform_tag of the system Python was built on."
+          },
+          {
+            "id": "memoryview",
+            "path": "",
+            "name": "memoryview",
+            "line": null,
+            "kind": "symbol",
+            "raw_label": "memoryview"
+          },
+          {
+            "id": "collections_abc_rationale_4",
+            "path": "_collections_abc.py",
+            "name": "Abstract Base Classes ",
+            "line": 4,
+            "kind": "symbol",
+            "raw_label": "Abstract Base Classes (ABCs) for collections, according to PEP 3119. Unit tests\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_154",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or raise\u2026",
+            "line": 154,
+            "kind": "symbol",
+            "raw_label": "Send a value into the coroutine. Return next yielded value or raise\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_161",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or raise\u2026",
+            "line": 161,
+            "kind": "symbol",
+            "raw_label": "Raise an exception in the coroutine. Return next yielded value or raise\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_173",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 173,
+            "kind": "symbol",
+            "raw_label": "Raise GeneratorExit inside coroutine."
+          },
+          {
+            "id": "collections_abc_rationale_215",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 215,
+            "kind": "symbol",
+            "raw_label": "Return the next item or raise StopAsyncIteration when exhausted."
+          },
+          {
+            "id": "collections_abc_rationale_233",
+            "path": "_collections_abc.py",
+            "name": " When exhausted, raise\u2026",
+            "line": 233,
+            "kind": "symbol",
+            "raw_label": "Return the next item from the asynchronous generator. When exhausted, raise\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_240",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or\u2026",
+            "line": 240,
+            "kind": "symbol",
+            "raw_label": "Send a value into the asynchronous generator. Return next yielded value or\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_247",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or\u2026",
+            "line": 247,
+            "kind": "symbol",
+            "raw_label": "Raise an exception in the asynchronous generator. Return next yielded value or\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_259",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 259,
+            "kind": "symbol",
+            "raw_label": "Raise GeneratorExit inside coroutine."
+          },
+          {
+            "id": "collections_abc_rationale_303",
+            "path": "_collections_abc.py",
+            "name": " When exhausted, raise StopIteration",
+            "line": 303,
+            "kind": "symbol",
+            "raw_label": "Return the next item from the iterator. When exhausted, raise StopIteration"
+          },
+          {
+            "id": "collections_abc_rationale_353",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 353,
+            "kind": "symbol",
+            "raw_label": "Return the next item from the generator. When exhausted, raise StopIteration."
+          },
+          {
+            "id": "collections_abc_rationale_360",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or raise\u2026",
+            "line": 360,
+            "kind": "symbol",
+            "raw_label": "Send a value into the generator. Return next yielded value or raise\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_367",
+            "path": "_collections_abc.py",
+            "name": " Return next yielded value or raise\u2026",
+            "line": 367,
+            "kind": "symbol",
+            "raw_label": "Raise an exception in the generator. Return next yielded value or raise\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_379",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 379,
+            "kind": "symbol",
+            "raw_label": "Raise GeneratorExit inside generator."
+          },
+          {
+            "id": "collections_abc_rationale_458",
+            "path": "_collections_abc.py",
+            "name": " This sets ``__args__`` to a tuple\u2026",
+            "line": 458,
+            "kind": "symbol",
+            "raw_label": "Represent `Callable[argtypes, resulttype]`. This sets ``__args__`` to a tuple\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_512",
+            "path": "_collections_abc.py",
+            "name": "``, ``ParamSpec`` or\u2026",
+            "line": 512,
+            "kind": "symbol",
+            "raw_label": "Checks if obj matches either a list of types, ``...``, ``ParamSpec`` or\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_524",
+            "path": "_collections_abc.py",
+            "name": "Return the repr",
+            "line": 524,
+            "kind": "symbol",
+            "raw_label": "Return the repr() of an object, special-casing types (internal helper). Copied\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_562",
+            "path": "_collections_abc.py",
+            "name": " This class provides concrete generic\u2026",
+            "line": 562,
+            "kind": "symbol",
+            "raw_label": "A set is a finite, iterable container. This class provides concrete generic\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_611",
+            "path": "_collections_abc.py",
+            "name": " Must override this\u2026",
+            "line": 611,
+            "kind": "symbol",
+            "raw_label": "Construct an instance of the class from any iterable input. Must override this\u2026"
+          },
+          {
+            "id": "collections_abc_rationale_626",
+            "path": "_collections_abc.py",
+            "name": "",
+            "line": 626,
+            "kind": "symbol",
+            "raw_label": "Return True if two sets have a null intersection."
+          },
+          {
+            "id": "collections_abc_rationale_666",
+            "path": "_collections_abc.py",
+            "name": " Note that we don't define __hash__: not all\u2026",
+            "line": 666,
+            "kind": "symbol",
+            "raw_label": "Compute the hash value of a set. Note that we don't define __hash__: not all\u2026"
+          }
+        ]
+      }
+    }
+  },
+  "historical": {
+    "cbm": {
+      "date": "2026-12-12",
+      "version": "codebase-memory-mcp 0.13.0",
+      "source": "benchmarks/results/five-tools-2026-12-12.json",
+      "coverage": {
+        "controlled": {
+          "symbol_covered": 74,
+          "symbol_total": 75,
+          "calls": {
+            "true_positive": 19,
+            "false_positive": 0,
+            "false_negative": 0
+          },
+          "inheritance_covered": 9,
+          "inheritance_total": 10,
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "requests": {
+          "symbol_covered": 300,
+          "symbol_total": 320,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 2,
+            "recovered_positive": 2,
+            "negative_total": 1,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "ky": {
+          "symbol_covered": 12,
+          "symbol_total": 12,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 4,
+            "recovered_positive": 4,
+            "negative_total": 4,
+            "false_positive": 3,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "stdlib_python": {
+          "symbol_covered": 16775,
+          "symbol_total": 16973,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        }
+      }
+    },
+    "gitnexus": {
+      "date": "2026-12-12",
+      "version": "1.6.12",
+      "source": "benchmarks/results/five-tools-2026-12-12.json",
+      "coverage": {
+        "controlled": {
+          "symbol_covered": 71,
+          "symbol_total": 75,
+          "calls": {
+            "true_positive": 18,
+            "false_positive": 0,
+            "false_negative": 1
+          },
+          "inheritance_covered": 10,
+          "inheritance_total": 10,
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "requests": {
+          "symbol_covered": 305,
+          "symbol_total": 320,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 2,
+            "recovered_positive": 2,
+            "negative_total": 1,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "ky": {
+          "symbol_covered": 12,
+          "symbol_total": 12,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 4,
+            "recovered_positive": 4,
+            "negative_total": 4,
+            "false_positive": 3,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        },
+        "stdlib_python": {
+          "symbol_covered": 16886,
+          "symbol_total": 16973,
+          "calls": null,
+          "inheritance_covered": 0,
+          "inheritance_total": 0,
+          "labeled_direct_call_checks": {
+            "positive_total": 0,
+            "recovered_positive": 0,
+            "negative_total": 0,
+            "false_positive": 0,
+            "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+          },
+          "facts_error": null
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Controlled development fixture, not held-out representative language accuracy",
+    "Python symbol labels from independent AST definitions with exact names/paths/locations",
+    "Logical names and physical repeated-definition occurrences are reported separately",
+    "No complete real-project call-graph gold; larger node/edge counts are not accuracy scores",
+    "Graphify is the locally installed 0.9.65, not the historical 0.9.129 run or a latest-release claim",
+    "CBM and GitNexus executables are unavailable; their retained results are explicitly historical",
+    "Registered languages and documented framework targets do not establish semantic-resolution coverage"
+  ],
+  "summary": {
+    "graphician": {
+      "controlled_symbols": "75/75",
+      "controlled_calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "controlled_inheritance": "10/10",
+      "stdlib_definitions": "16970/16973",
+      "stdlib_definition_percent": 99.98232486890944,
+      "stdlib_logical_symbols": "16841/16841"
+    },
+    "codegraph": {
+      "controlled_symbols": "74/75",
+      "controlled_calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "controlled_inheritance": "10/10",
+      "stdlib_definitions": "16950/16973",
+      "stdlib_definition_percent": 99.86449066163907,
+      "stdlib_logical_symbols": "16819/16841"
+    },
+    "graphify": {
+      "controlled_symbols": "74/75",
+      "controlled_calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "controlled_inheritance": "10/10",
+      "stdlib_definitions": "16763/16973",
+      "stdlib_definition_percent": 98.7627408236611,
+      "stdlib_logical_symbols": "16763/16841"
+    }
+  }
+}

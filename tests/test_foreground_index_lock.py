@@ -33,6 +33,13 @@ def test_foreground_writer_waits_then_extracts_under_project_lock(tmp_path, monk
     started = Event()
     out = root / ".graphician"
     build, update = ExtractionPipeline.build, ExtractionPipeline.update
+    extract = ExtractionPipeline.extract_file
+    def locked_extract(*args, **kwargs):
+        with rebuild_lock(out) as acquired:
+            assert not acquired
+        return extract(*args, **kwargs)
+
+    monkeypatch.setattr(ExtractionPipeline, "extract_file", locked_extract)
     save, save_incremental = GraphStore.save_graph, GraphStore.save_graph_incremental
 
     def locked_build(*args, **kwargs):
@@ -94,7 +101,7 @@ def test_foreground_extraction_failure_releases_project_lock(tmp_path, monkeypat
     def fail(*_args, **_kwargs):
         raise RuntimeError("extraction failed")
 
-    monkeypatch.setattr(ExtractionPipeline, "build", fail)
+    monkeypatch.setattr(ExtractionPipeline, "_process_file", fail)
     with pytest.raises(RuntimeError, match="extraction failed"):
         command(args)
     with rebuild_lock(root / ".graphician") as acquired:

@@ -10,7 +10,7 @@ from graphician.analysis.adjacency import (
     compute_out_degree_matrix,
 )
 from graphician.analysis.dedup.normalize import normalize_label, passes_entropy_gate
-from graphician.analysis.search.utils import _graph_summary
+from graphician.analysis.utilities import graph_summary
 from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.node import Node, NodeKind
@@ -189,17 +189,17 @@ class TestGraphSummary:
         graph = Graph()
         graph.add_node(Node.new(NodeKind.FUNCTION, "foo"))
         graph.add_node(Node.new(NodeKind.CLASS, "Bar"))
-        summary = _graph_summary(graph)
-        assert summary["total_nodes"] == 2
-        assert summary["total_edges"] == 0
-        assert "function" in summary["node_kinds"]
-        assert "class" in summary["node_kinds"]
+        summary = graph_summary(graph)
+        assert summary["node_count"] == 2
+        assert summary["edge_count"] == 0
+        assert "function" in dict(summary["kind_counts"])
+        assert "class" in dict(summary["kind_counts"])
 
     def test_with_edges(self) -> None:
         graph = Graph()
         n1 = graph.add_node(Node.new(NodeKind.FUNCTION, "foo"))
         n2 = graph.add_node(Node.new(NodeKind.FUNCTION, "bar"))
         graph.add_edge(n1, n2, Edge.extracted(EdgeKind.CALLS))
-        summary = _graph_summary(graph)
-        assert summary["total_nodes"] == 2
-        assert summary["total_edges"] == 1
+        summary = graph_summary(graph)
+        assert summary["node_count"] == 2
+        assert summary["edge_count"] == 1

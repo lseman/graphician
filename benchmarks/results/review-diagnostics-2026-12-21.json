@@ -1,0 +1,83 @@
+{
+  "small_graph": {
+    "nodes": 6,
+    "edges": 7,
+    "direct_ms": [
+      0.18231000285595655,
+      0.08921499829739332,
+      0.08543601143173873,
+      0.09503497858531773,
+      0.08797500049695373
+    ],
+    "isolated_cold_ms": [
+      21.637807978549972,
+      22.79571699909866,
+      21.81124800699763,
+      23.93043800839223,
+      21.854466991499066
+    ],
+    "cached_ms": [
+      0.010310002835467458,
+      0.010538991773501039,
+      0.012439006241038442,
+      0.011299009202048182,
+      0.010720017598941922
+    ],
+    "medians_ms": {
+      "direct": 0.08921499829739332,
+      "isolated_cold": 21.854466991499066,
+      "cached": 0.010720017598941922
+    },
+    "partition_equivalence": true
+  },
+  "large_graph": {
+    "database": "graphician.db",
+    "nodes": 17270,
+    "edges": 42938,
+    "deadlines": [
+      {
+        "budget_ms": 100,
+        "wall_ms": 100.62995500629768,
+        "state": {
+          "analysis_state": "timeout",
+          "complete": false,
+          "error": "Community detection exceeded 100 ms",
+          "timeout_ms": 100,
+          "cache_hit": false
+        },
+        "complete_partition": false
+      },
+      {
+        "budget_ms": 300,
+        "wall_ms": 304.4621900189668,
+        "state": {
+          "analysis_state": "timeout",
+          "complete": false,
+          "error": "Community detection exceeded 300 ms",
+          "timeout_ms": 300,
+          "cache_hit": false
+        },
+        "complete_partition": false
+      },
+      {
+        "budget_ms": 500,
+        "wall_ms": 506.07333998777904,
+        "state": {
+          "analysis_state": "timeout",
+          "complete": false,
+          "error": "Community detection exceeded 500 ms",
+          "timeout_ms": 500,
+          "cache_hit": false
+        },
+        "complete_partition": false
+      }
+    ]
+  },
+  "parent_peak_rss_kib": 123128,
+  "limitations": [
+    "Parent RSS excludes the isolated worker",
+    "Native large-graph baseline was censored: interrupted at ~one minute without output",
+    "Timeouts are explicit failures, never successful latency samples",
+    "Small graph measures caching overhead, not representative large-graph acceleration"
+  ]
+}

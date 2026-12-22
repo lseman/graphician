@@ -50,18 +50,53 @@ class Graph:
         self._native_revision: int = 0
         self._native_snapshot: object | None = None
         self._native_snapshot_key: object | None = None
+        self._community_results: dict[tuple, dict[NodeId, int]] = {}
 
     def _invalidate_native_snapshot(self) -> None:
-        """Invalidate the optional native analysis snapshot."""
+        """Invalidate the native analysis snapshot."""
         self.__dict__.pop("_trigram_index", None)
         self.__dict__.pop("_scoring_trigram_index", None)
         self.__dict__.pop("_idf_cache", None)
         self.__dict__.pop("_architecture_projection", None)
         self.__dict__.pop("_content_search_index", None)
         self.__dict__.pop("_flow_index", None)
+        self._community_results.clear()
         self._native_revision += 1
         self._native_snapshot = None
         self._native_snapshot_key = None
+
+    @classmethod
+    def from_records(
+        cls, nodes: Iterable[Node], edges: Iterable[tuple[str, str, Edge]], *, search_names: bool = True,
+    ) -> Graph:
+        """Restore a fresh graph without invalidating empty caches per edge.
+
+        Record order defines dense IDs, as with repeated add_node/add_edge.
+        Duplicate node records retain normal merge behavior; dangling edges
+        are ignored. Search-only normalization can be skipped by internal
+        interface snapshots, which are never queried as search graphs.
+        """
+        graph = cls(search_names=search_names)
+        for node in nodes:
+            if search_names or node.qualified_name in graph._by_qname:
+                graph.add_node(node)
+            else:
+                node_id = graph._next_node_id
+                graph._next_node_id += 1
+                graph._nodes[node_id] = node
+                graph._by_qname[node.qualified_name] = node_id
+        for source, target, edge in edges:
+            source_id = graph._by_qname.get(source)
+            target_id = graph._by_qname.get(target)
+            if source_id is None or target_id is None:
+                continue
+            edge_id = graph._next_edge_id
+            graph._next_edge_id += 1
+            graph._edges[edge_id] = source_id, target_id, edge
+            graph._out[source_id].append((target_id, edge_id))
+            graph._in[target_id].append((source_id, edge_id))
+        graph._invalidate_native_snapshot()
+        return graph
 
     # ── Node operations ──────────────────────────────────────────────
 
@@ -111,7 +146,8 @@ class Graph:
             # Update normalized forms only if not already set
             if existing.normalized_name is None and node.normalized_name is not None:
                 existing.normalized_name = node.normalized_name
-            if existing.normalized_qname is None and node.normalized_qname is not None:
+            if (getattr(existing, "normalized_qname", None) is None
+                    and getattr(node, "normalized_qname", None) is not None):
                 existing.normalized_qname = node.normalized_qname
             return NodeId(idx)
         idx = self._next_node_id
@@ -256,6 +292,10 @@ class Graph:
         idx = self._by_qname.get(qname)
         return NodeId(idx) if idx is not None else None
 
+    def find_by_name(self, name: str) -> list[NodeId]:
+        """Return exact bare-name matches in canonical node order."""
+        return [nid for nid, node in self.nodes() if node.name == name]
+
     def node(self, id: NodeId) -> Node | None:
         return self._nodes.get(id.value)
 
@@ -286,6 +326,11 @@ class Graph:
     def edges(self) -> Iterator[tuple[EdgeId, NodeId, NodeId, Edge]]:
         for eid, (src, dst, edge) in self._edges.items():
             yield EdgeId(eid), NodeId(src), NodeId(dst), edge
+
+    def edge_records(self) -> Iterator[tuple[int, int, int, Edge]]:
+        """Primitive IDs for internal bulk/native consumers, in graph order."""
+        for eid, (src, dst, edge) in self._edges.items():
+            yield eid, src, dst, edge
 
     def edges_of_kind(self, *kinds: EdgeKind) -> Iterator[tuple[EdgeId, NodeId, NodeId, Edge]]:
         """Iterate selected edge kinds in graph order, retaining their IDs.

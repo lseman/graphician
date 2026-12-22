@@ -8,8 +8,8 @@ from typing import Any
 from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.node import Node, NodeKind
-from .core import CommunityOptions, WorkingGraph
-from .leiden import _local_move, _refinement_phase
+from .core import CommunityOptions
+from .leiden import leiden_with_options
 
 
 def knowledge_gaps(graph: Graph) -> dict[str, Any]:
@@ -50,34 +50,13 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
                 "degree": d,
             })
 
-    # Community detection: run Leiden directly on WorkingGraph,
-    # then map results back to node indices in a single pass.
-    working = WorkingGraph.from_graph(graph)
-    comm_sizes: dict[int, int]
-    comm_files: dict[int, set[str]]
-    if working.total_weight <= 0.0:
-        # Working indices are dense; original graph IDs can have deletion gaps.
-        comm_sizes = {i: len(members) for i, members in enumerate(working.members)}
-        comm_files = {i: {source_uri for nid in members
-                          if (source_uri := node_by_idx[nid.value].source_uri)}
-                      for i, members in enumerate(working.members)}
-    else:
-        options = CommunityOptions()
-        partition = _local_move(working, options)
-        partition = _refinement_phase(working, partition, options)
-
-        # _refinement_phase already calls enforce_connected + densify internally
-
-        # Build comm_sizes and comm_files in a single pass over nodes
-        comm_sizes = defaultdict(int)
-        comm_files = defaultdict(set)
-        for u in range(working.len()):
-            cid = partition[u]
-            comm_sizes[cid] += 1
-            for nid in working.members[u]:
-                member_node = node_by_idx.get(nid.value)
-                if member_node and member_node.source_uri:
-                    comm_files[cid].add(member_node.source_uri)
+    comm_sizes: dict[int, int] = defaultdict(int)
+    comm_files: dict[int, set[str]] = defaultdict(set)
+    for nid, cid in leiden_with_options(graph, CommunityOptions()).items():
+        comm_sizes[cid] += 1
+        node = node_by_idx[nid.value]
+        if node.source_uri:
+            comm_files[cid].add(node.source_uri)
 
     # Thin communities: size < 3
     thin: list[dict[str, Any]] = [

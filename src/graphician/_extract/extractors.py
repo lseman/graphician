@@ -13,16 +13,14 @@ from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
+from graphician.core.source import source_bytes
 
-from . import HAS_RUST
-
-if HAS_RUST:
-    from . import extract_cpp_file as _rust_extract_cpp
-    from . import extract_go_file as _rust_extract_go
-    from . import extract_java_file as _rust_extract_java
-    from . import extract_javascript_file as _rust_extract_js
-    from . import extract_rust_file as _rust_extract_rust
-    from . import extract_typescript_file as _rust_extract_ts
+from . import extract_cpp_file as _rust_extract_cpp
+from . import extract_go_file as _rust_extract_go
+from . import extract_java_file as _rust_extract_java
+from . import extract_javascript_file as _rust_extract_js
+from . import extract_rust_file as _rust_extract_rust
+from . import extract_typescript_file as _rust_extract_ts
 
 
 def _add_node(
@@ -88,8 +86,7 @@ def _extract_file(
     if rust_fn is None:
         return
 
-    with open(path, "rb") as f:
-        raw = f.read()
+    raw = source_bytes(path)
 
     source = raw.decode("utf-8", errors="replace")
     record_path = source_path if source_path is not None else path
@@ -195,6 +192,8 @@ def _extract_file(
         edge = Edge.ambiguous(EdgeKind.CALLS)
         if receiver:
             edge = edge.with_property("call_receiver", receiver)
+        if call_data.get("scope"):
+            edge = edge.with_property("call_scope", call_data["scope"])
         if call_data.get("shadowed_bindings"):
             edge = edge.with_property("call_shadowed_bindings", call_data["shadowed_bindings"])
         graph.add_edge(caller_id, callee_id, edge)

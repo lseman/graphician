@@ -164,10 +164,7 @@ impl WorkingGraph {
     }
 
     /// Build a WorkingGraph directly from a NativeGraph, avoiding string conversion.
-    pub fn from_native_graph(
-        graph: &crate::graph::NativeGraph,
-        _ambiguous_weight: f32,
-    ) -> Self {
+    pub fn from_native_graph(graph: &crate::graph::NativeGraph, _ambiguous_weight: f32) -> Self {
         let n = graph.node_ids.len();
         if n == 0 {
             return Self {
@@ -190,12 +187,7 @@ impl WorkingGraph {
         let adj: Vec<Vec<(usize, f32)>> = graph
             .adjacency
             .iter()
-            .map(|edges| {
-                edges
-                    .iter()
-                    .map(|e| (e.target, e.weight))
-                    .collect()
-            })
+            .map(|edges| edges.iter().map(|e| (e.target, e.weight)).collect())
             .collect();
 
         // Compute self-loop weights: sum of edges where target == source
@@ -415,7 +407,9 @@ fn local_move(working: &WorkingGraph, options: &CommunityOptions) -> Vec<usize> 
                 }
                 let gain =
                     edge_weight - options.resolution * node_degree * comm_degree[candidate] / two_m;
-                if gain > best_gain {
+                // Prefer staying on equal gain; otherwise resolve equal-gain
+                // moves by community ID rather than randomized HashMap order.
+                if gain > best_gain || (gain == best_gain && best != current && candidate < best) {
                     best_gain = gain;
                     best = candidate;
                 }
@@ -536,6 +530,8 @@ fn refinement_phase(
                         let gain = weight
                             - options.resolution * node_degree * local_degree[&target] / two_m;
 
+                        let better_move = gain > best_gain
+                            || (gain == best_gain && best != current && target < best);
                         let threshold = if options.well_connectedness > 0.0
                             && parent_total > 0.0
                             && local_degree[&target] > 0.0
@@ -545,9 +541,9 @@ fn refinement_phase(
                                 * (stay_weight / two_m
                                     - node_degree * local_degree[&current] / two_m
                                     + node_mass * local_size[&current] / two_m);
-                            gain > best_gain && w_ratio >= wc_threshold
+                            better_move && w_ratio >= wc_threshold
                         } else {
-                            gain > best_gain
+                            better_move
                         };
                         if threshold {
                             best_gain = gain;
@@ -1084,33 +1080,13 @@ pub fn community_detection_louvain(
     Ok(dict.into())
 }
 
-/// Run multi-level Leiden — mirrors Ariadne's run_multilevel_leiden.
-#[pyfunction]
-pub fn community_detection_leiden(
-    py: Python,
-    nodes: &Bound<'_, PyList>,
-    edges: &Bound<'_, PyList>,
-    options: Option<&CommunityOptions>,
-) -> PyResult<PyObject> {
-    let options = options.unwrap_or(&CommunityOptions {
-        resolution: 1.0,
-        max_passes: 50,
-        max_levels: 10,
-        well_connectedness: 1.0,
-        min_modularity_gain: 1e-7,
-    });
-
-    let mut working = WorkingGraph::from_py_data(nodes, edges, 0.15)?;
-
-    if working.total_weight <= 0.0 {
-        let dict = PyDict::new(py);
-        for (i, node) in nodes.iter().enumerate() {
-            let name: String = node.extract()?;
-            dict.set_item(name, i)?;
-        }
-        return Ok(dict.into());
-    }
-
+/// Shared Leiden kernel for Python-list and NativeGraph entry points.
+/// Keep algorithm selection in one place: Leiden must not execute Infomap's
+/// quadratic random-walk initialization or map-equation optimization.
+fn run_multilevel_leiden(
+    mut working: WorkingGraph,
+    options: &CommunityOptions,
+) -> HashMap<String, usize> {
     let mut current: HashMap<String, usize> = working
         .members
         .iter()
@@ -1142,7 +1118,37 @@ pub fn community_detection_leiden(
         }
     }
 
-    let final_labels = relabel(current);
+    relabel(current)
+}
+
+/// Run multi-level Leiden — mirrors Ariadne's run_multilevel_leiden.
+#[pyfunction]
+pub fn community_detection_leiden(
+    py: Python,
+    nodes: &Bound<'_, PyList>,
+    edges: &Bound<'_, PyList>,
+    options: Option<&CommunityOptions>,
+) -> PyResult<PyObject> {
+    let options = options.unwrap_or(&CommunityOptions {
+        resolution: 1.0,
+        max_passes: 50,
+        max_levels: 10,
+        well_connectedness: 1.0,
+        min_modularity_gain: 1e-7,
+    });
+
+    let working = WorkingGraph::from_py_data(nodes, edges, 0.15)?;
+
+    if working.total_weight <= 0.0 {
+        let dict = PyDict::new(py);
+        for (i, node) in nodes.iter().enumerate() {
+            let name: String = node.extract()?;
+            dict.set_item(name, i)?;
+        }
+        return Ok(dict.into());
+    }
+
+    let final_labels = run_multilevel_leiden(working, options);
 
     let dict = PyDict::new(py);
     for (node, label) in &final_labels {
@@ -1367,7 +1373,7 @@ pub fn community_detection_leiden_from_native(
         min_modularity_gain: 1e-7,
     });
 
-    let mut working = WorkingGraph::from_native_graph(graph, 0.15);
+    let working = WorkingGraph::from_native_graph(graph, 0.15);
 
     if working.total_weight <= 0.0 {
         let mut result = HashMap::with_capacity(working.len());
@@ -1377,95 +1383,7 @@ pub fn community_detection_leiden_from_native(
         return Ok(result);
     }
 
-    let original_working = working.clone();
-    let two_m = 2.0 * original_working.total_weight;
-
-    let mut current: HashMap<String, usize> = working
-        .members
-        .iter()
-        .flatten()
-        .enumerate()
-        .map(|(i, id)| (id.clone(), i))
-        .collect();
-
-    let mut best_mapping = current.clone();
-    let original_labels: Vec<usize> = original_working
-        .members
-        .iter()
-        .flatten()
-        .map(|id| *current.get(id).unwrap_or(&0))
-        .collect();
-    let mut best_lmdl = compute_lmdl(&original_working, &original_labels, two_m);
-
-    for _level in 0..options.max_levels {
-        if working.total_weight <= 0.0 || working.len() <= 1 {
-            break;
-        }
-
-        let two_m_level = 2.0 * working.total_weight;
-
-        let mut labels = random_walk_init(&working);
-
-        let mut prev_pass_lmdl = f32::INFINITY;
-        for _pass in 0..options.max_passes {
-            let (new_labels, lmdl) =
-                infomap_local_move(&working, &labels, two_m_level, options.max_passes);
-            labels = new_labels;
-
-            let improved = (prev_pass_lmdl - lmdl).abs() > 1e-8;
-            prev_pass_lmdl = lmdl;
-
-            if !improved && _pass >= 2 {
-                break;
-            }
-        }
-
-        let aggregation_partition: Vec<usize> = if options.well_connectedness > 0.0 {
-            infomap_refinement(&working, &labels, options)
-        } else {
-            densify_labels(&labels)
-        };
-
-        let moved = aggregation_partition
-            .iter()
-            .enumerate()
-            .any(|(i, &l)| l != labels[i]);
-
-        let mut candidate_mapping = current.clone();
-        for label in candidate_mapping.values_mut() {
-            *label = aggregation_partition[*label];
-        }
-
-        let candidate_labels: Vec<usize> = original_working
-            .members
-            .iter()
-            .flatten()
-            .map(|id| *candidate_mapping.get(id).unwrap_or(&0))
-            .collect();
-        let candidate_lmdl = compute_lmdl(&original_working, &candidate_labels, two_m);
-
-        if candidate_lmdl + 1e-6 < best_lmdl {
-            best_lmdl = candidate_lmdl;
-            best_mapping = candidate_mapping.clone();
-            current = candidate_mapping;
-            if !moved {
-                break;
-            }
-        } else {
-            break;
-        }
-
-        if !moved {
-            break;
-        }
-
-        working = aggregate(&working, &aggregation_partition);
-        if working.len() <= 1 {
-            break;
-        }
-    }
-
-    let final_labels = relabel(best_mapping);
+    let final_labels = run_multilevel_leiden(working, options);
 
     let mut result = HashMap::with_capacity(final_labels.len());
     for (node_str, label) in &final_labels {
@@ -1604,11 +1522,20 @@ pub fn community_detection_infomap_from_native(
 fn analysis(_py: Python, m: Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<CommunityOptions>()?;
     m.add_function(wrap_pyfunction!(community_detection_louvain, &m)?)?;
-    m.add_function(wrap_pyfunction!(community_detection_louvain_from_native, &m)?)?;
+    m.add_function(wrap_pyfunction!(
+        community_detection_louvain_from_native,
+        &m
+    )?)?;
     m.add_function(wrap_pyfunction!(community_detection_leiden, &m)?)?;
-    m.add_function(wrap_pyfunction!(community_detection_leiden_from_native, &m)?)?;
+    m.add_function(wrap_pyfunction!(
+        community_detection_leiden_from_native,
+        &m
+    )?)?;
     m.add_function(wrap_pyfunction!(community_detection_infomap, &m)?)?;
-    m.add_function(wrap_pyfunction!(community_detection_infomap_from_native, &m)?)?;
+    m.add_function(wrap_pyfunction!(
+        community_detection_infomap_from_native,
+        &m
+    )?)?;
     m.add_function(wrap_pyfunction!(densify, &m)?)?;
     m.add(
         "__doc__",

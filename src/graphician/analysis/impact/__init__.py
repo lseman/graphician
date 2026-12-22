@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .engine import _compute_score, _impact_cost, _node_kind_boost, compute_impact, find_impact
+from .engine import _compute_score, _impact_cost, _node_kind_boost, find_impact
 from .types import ImpactHit, ImpactQuery, ImpactResult
 
 __all__ = [
@@ -12,6 +12,5 @@ __all__ = [
     "_compute_score",
     "_impact_cost",
     "_node_kind_boost",
-    "compute_impact",
     "find_impact",
 ]

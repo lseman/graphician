@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from graphician.analysis.dedup.lsh import LshIndex, lsh_candidate_pairs
-from graphician.analysis.dedup.minhash import MinHash, shingle
+from graphician.analysis.dedup.lsh import lsh_candidate_pairs
 from graphician.analysis.dedup.types import DedupOptions
 from graphician.analysis.patterns.matcher import detect_patterns
 from graphician.analysis.patterns.types import (
@@ -19,40 +18,6 @@ from graphician.core.node import Node, NodeKind
 # LSH index tests
 # ---------------------------------------------------------------------------
 
-class TestLshIndex:
-    """Tests for LshIndex."""
-
-    def test_add_and_get_candidates(self) -> None:
-        sig_a = MinHash.from_iter(shingle("foo", 2), 10)
-        sig_b = MinHash.from_iter(shingle("foo", 2), 10)
-        sig_c = MinHash.from_iter(shingle("bar", 2), 10)
-
-        index = LshIndex(num_bands=3, row_length=3)
-        index.add(sig_a, "a")
-        index.add(sig_b, "b")
-        index.add(sig_c, "c")
-
-        # a and b share bands → should be candidates for each other
-        cands_for_a = index.get_candidates(sig_a)
-        assert "b" in cands_for_a  # b shares band with a
-        assert "c" not in cands_for_a  # c is too different
-
-    def test_empty_index(self) -> None:
-        index = LshIndex(num_bands=3, row_length=3)
-        sig = MinHash.from_iter(shingle("x", 2), 10)
-        assert index.get_candidates(sig) == set()
-
-    def test_single_band_overlap(self) -> None:
-        sig_a = MinHash.from_iter(shingle("test_func", 2), 10)
-        sig_b = MinHash.from_iter(shingle("test_func", 2), 10)
-        sig_c = MinHash.from_iter(shingle("xyz", 2), 10)
-
-        index = LshIndex(num_bands=5, row_length=2)
-        index.add(sig_a, "a")
-        index.add(sig_c, "c")
-
-        candidates = index.get_candidates(sig_b)
-        assert "a" in candidates  # b is identical to a
 
 
 class TestLshCandidatePairs:

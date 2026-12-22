@@ -4,12 +4,7 @@ import itertools
 
 import pytest
 
-from graphician._extract import (
-    HAS_RUST,
-    NativeGraph,
-    dedup_candidate_pairs,
-    fuzzy_score_matrix,
-)
+from graphician._extract import NativeGraph, dedup_candidate_pairs, fuzzy_score_matrix
 from graphician._extract.python import extract_data_flow as native_extract_data_flow
 from graphician.analysis.communities import quality as community_quality_module
 from graphician.analysis.dedup.minhash import MinHash, shingle
@@ -18,7 +13,7 @@ from graphician.analysis.motifs.dsl import Motif
 from graphician.analysis.native import native_graph
 from graphician.analysis.search import search as search_module
 from graphician.analysis.search.fuzzy import _fuzzy_score
-from graphician.core.edge import Edge, EdgeKind
+from graphician.core.edge import Confidence, Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.node import Node, NodeKind
 from graphician.extraction.data_flow import extract_data_flow as python_extract_data_flow
@@ -27,7 +22,7 @@ from graphician.extraction.flows.trace import trace_flow
 from graphician.extraction.flows.types import FlowOptions
 from graphician.extraction.library_stubs import resolve_library_stubs
 
-pytestmark = pytest.mark.skipif(not HAS_RUST, reason="Rust extension is not built")
+pytestmark = pytest.mark.skipif(not True, reason="Rust extension is not built")
 
 
 def test_native_graph_validates_ids_and_preserves_ambiguous_edges() -> None:
@@ -113,7 +108,7 @@ def test_native_snapshot_detects_direct_edge_state_mutation() -> None:
 
     edge = graph.edge(edge_id)
     assert edge is not None
-    edge.confidence = "ambiguous"
+    edge.confidence = Confidence.AMBIGUOUS
     second = native_graph(graph)
 
     assert second is not first
@@ -161,7 +156,7 @@ def test_native_batch_flow_trace_matches_python_with_cap_and_placeholders() -> N
     assert actual == [(node_id.value, depth) for node_id, depth in expected]
 
 
-def test_large_flow_materialization_dispatches_native_with_python_parity(
+def test_large_flow_materialization_dispatches_native_for_all_entries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     graph = Graph()
@@ -174,7 +169,6 @@ def test_large_flow_materialization_dispatches_native_with_python_parity(
             graph.add_edge(source, target, Edge.extracted(EdgeKind.CALLS))
 
     native_value = graph.clone()
-    python_value = graph.clone()
     original_native_graph = native_graph
     dispatches = 0
 
@@ -194,24 +188,6 @@ def test_large_flow_materialization_dispatches_native_with_python_parity(
     assert compute_flows(native_value) == 32
     assert dispatches == 1
 
-    monkeypatch.setattr("graphician.analysis.native.native_graph", lambda _value: None)
-    assert compute_flows(python_value) == 32
-
-    def flow_topology(value: Graph):
-        return sorted(
-            (
-                node.qualified_name,
-                node.properties,
-                sorted(
-                    (value.node(source).qualified_name, edge.kind.value)
-                    for source, edge in value.in_neighbors(node_id)
-                ),
-            )
-            for node_id, node in value.nodes()
-            if node.kind == NodeKind.FLOW
-        )
-
-    assert flow_topology(native_value) == flow_topology(python_value)
 
 
 def test_native_dedup_candidates_match_python_minhash() -> None:
@@ -250,7 +226,7 @@ def test_native_dedup_candidates_validate_parameters() -> None:
         dedup_candidate_pairs([(1, "a"), (1, "b")], 1, 8, 2, 4, 0.5)
 
 
-def test_native_motif_matching_matches_python_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_native_motif_matching_returns_only_the_call_edge(monkeypatch: pytest.MonkeyPatch) -> None:
     graph = Graph()
     source = graph.add_node(Node.new(NodeKind.FUNCTION, "app::source"))
     call_target = graph.add_node(Node.new(NodeKind.FUNCTION, "app::call_target"))
@@ -266,13 +242,11 @@ def test_native_motif_matching_matches_python_fallback(monkeypatch: pytest.Monke
     )
 
     native = motif_engine.find_motifs(graph, motif)
-    monkeypatch.setattr(motif_engine, "native_graph", lambda _graph: None)
-    python = motif_engine.find_motifs(graph, motif)
-
-    assert native == python
+    assert len(native) == 1
+    assert native[0].node_map == {0: source, 1: call_target}
 
 
-def test_native_community_quality_matches_python_fallback(
+def test_native_community_quality_preserves_singletons_and_community_ids(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     graph = Graph()
@@ -295,12 +269,9 @@ def test_native_community_quality_matches_python_fallback(
 
     native = community_quality_module.community_quality(graph, assignments, resolution=1.5)
     native_cohesion = community_quality_module.community_cohesion(graph, assignments)
-    monkeypatch.setattr(community_quality_module, "native_graph", lambda _graph: None)
-    python = community_quality_module.community_quality(graph, assignments, resolution=1.5)
-    python_cohesion = community_quality_module.community_cohesion(graph, assignments)
-
-    assert native == python
-    assert native_cohesion == python_cohesion
+    assert native.community_count == 3
+    assert set(native_cohesion) == {10, 20, 30}
+    assert all(0 <= value <= 1 for value in native_cohesion.values())
 
 
 def test_native_fuzzy_scores_match_python_signals() -> None:
@@ -314,7 +285,7 @@ def test_native_fuzzy_scores_match_python_signals() -> None:
         assert native_row == pytest.approx(python_row)
 
 
-def test_native_ranked_search_matches_python_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ranked_search_prioritizes_named_request_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     graph = Graph()
     for qname in (
         "app::request_handler",
@@ -325,21 +296,21 @@ def test_native_ranked_search_matches_python_fallback(monkeypatch: pytest.Monkey
         graph.add_node(Node.new(NodeKind.FUNCTION, qname))
 
     native = search_module.ranked_search(graph, "request handler", limit=10)
-    python = search_module.ranked_search(graph, "request handler", limit=10)
+    names = [hit.node.qualified_name for hit in native]
+    assert names[0] == "app::request_handler"
+    assert "app::handle_request" in names
+    assert "db::database_adapter" not in names
 
-    assert [hit.id for hit in native] == [hit.id for hit in python]
-    assert [hit.score for hit in native] == pytest.approx([hit.score for hit in python])
 
-
-def test_native_data_flow_matches_python_fallback() -> None:
+def test_data_flow_adapter_preserves_structured_parser_semantics() -> None:
     source = "def total(left, right):\n    value = left + right\n    return value\n"
     native_graph_value = Graph().clone()
     native_function = native_graph_value.add_node(Node.new(NodeKind.FUNCTION, "app::total"))
     python_graph_value = Graph()
     python_function = python_graph_value.add_node(Node.new(NodeKind.FUNCTION, "app::total"))
 
-    native_extract_data_flow(native_graph_value, native_function, source)
-    python_extract_data_flow(python_graph_value, python_function, source)
+    native_extract_data_flow(native_graph_value, native_function, source, source_path="app.py")
+    python_extract_data_flow(python_graph_value, python_function, source, source_path="app.py")
 
     def topology(graph: Graph) -> tuple[list[tuple[str, str]], list[tuple[str, str, str]]]:
         nodes = sorted((node.qualified_name, node.kind.value) for _, node in graph.nodes())

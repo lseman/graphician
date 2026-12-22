@@ -8,7 +8,7 @@ import logging
 import sys
 
 
-def _is_search(arguments: list[str]) -> bool:
+def _command(arguments: list[str]) -> str | None:
     index = 0
     while index < len(arguments):
         argument = arguments[index]
@@ -17,12 +17,17 @@ def _is_search(arguments: list[str]) -> bool:
         elif argument.startswith(("--db=", "-d")) or argument in {"-v", "--verbose"}:
             index += 1
         else:
-            return argument == "search"
-    return False
+            return argument
+    return None
 
 
 def main() -> None:
-    if not _is_search(sys.argv[1:]):
+    command = _command(sys.argv[1:])
+    if command == "install":
+        from .mcp_install import main as install_main
+        install_main(sys.argv[1:])
+        return
+    if command != "search":
         from .cli import main as command_main
         command_main()
         return
@@ -42,6 +47,6 @@ def main() -> None:
     from ..persistence.store import GraphStore
 
     with GraphStore(args.db) as store:
-        graph = store.load_search_graph()
+        graph = store.load_query_graph(args.query)
         result = hybrid_search(graph, args.query, intent=args.intent, limit=args.limit, store=store)
     print(json.dumps(result, indent=2))

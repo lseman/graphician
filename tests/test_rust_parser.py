@@ -4,138 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from graphician._extract.extractors import extract_rust_file as extract_file
 from graphician.core.edge import EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import NodeKind
-from graphician.extraction.languages.parsers.rust import (
-    _extract_source_text,
-    _in_any_range,
-    _join_use_path,
-    _should_suppress_rust_call,
-    extract_file,
-)
 
-# ---------------------------------------------------------------------------
-# Pure helper unit tests
-# ---------------------------------------------------------------------------
-
-class TestShouldSuppressRustCall:
-    """Tests for _should_suppress_rust_call."""
-
-    def test_empty_name_suppressed(self) -> None:
-        assert _should_suppress_rust_call("")
-        assert _should_suppress_rust_call(None)  # type: ignore[arg-type]
-
-    def test_rust_builtins_suppressed(self) -> None:
-        assert _should_suppress_rust_call("unwrap")
-        assert _should_suppress_rust_call("expect")
-        assert _should_suppress_rust_call("and_then")
-        assert _should_suppress_rust_call("is_some")
-        assert _should_suppress_rust_call("collect")
-        assert _should_suppress_rust_call("sort_by")
-
-    def test_tree_sitter_api_suppressed(self) -> None:
-        assert _should_suppress_rust_call("children")
-        assert _should_suppress_rust_call("parent")
-        assert _should_suppress_rust_call("text")
-        assert _should_suppress_rust_call("walk")
-
-    def test_project_names_not_suppressed(self) -> None:
-        assert not _should_suppress_rust_call("my_function")
-        assert not _should_suppress_rust_call("calculate")
-        assert not _should_suppress_rust_call("process_data")
-        assert not _should_suppress_rust_call("get")
-
-    def test_c_standard_library_suppressed(self) -> None:
-        assert _should_suppress_rust_call("malloc")
-        assert _should_suppress_rust_call("free")
-        assert _should_suppress_rust_call("printf")
-        assert _should_suppress_rust_call("memcpy")
-
-
-class TestExtractSourceText:
-    """Tests for _extract_source_text."""
-
-    def test_empty_source(self) -> None:
-        assert _extract_source_text([], 0, 0) == ""
-
-    def test_invalid_range(self) -> None:
-        assert _extract_source_text(["a", "b", "c"], 0, 5) == ""
-        assert _extract_source_text(["a", "b", "c"], 5, 3) == ""
-
-    def test_out_of_bounds(self) -> None:
-        assert _extract_source_text(["a", "b"], 10, 15) == ""
-
-    def test_single_line(self) -> None:
-        lines = ["first", "second", "third"]
-        # When start==end, e = end-1 = 0, s = start-1 = 0, s>=e so returns ""
-        # This matches the actual Rust behavior for 1-indexed ranges
-        assert _extract_source_text(lines, 1, 1) == ""
-        # A proper single-line range needs start+1 == end (e.g. 1:1 → rows 0:0)
-        assert _extract_source_text(lines, 1, 2) == "first"
-
-    def test_multiple_lines(self) -> None:
-        lines = ["first", "second", "third"]
-        assert _extract_source_text(lines, 1, 3) == "first\nsecond"
-
-    def test_offset_by_one(self) -> None:
-        """_extract_source_text assumes 1-indexed rows (matches ariadne-rust)."""
-        lines = ["a", "b", "c", "d", "e"]
-        assert _extract_source_text(lines, 2, 4) == "b\nc"
-
-    def test_edge_at_end(self) -> None:
-        lines = ["a", "b", "c"]
-        assert _extract_source_text(lines, 2, 3) == "b"
-
-
-class TestJoinUsePath:
-    """Tests for _join_use_path."""
-
-    def test_no_prefix(self) -> None:
-        assert _join_use_path("", "foo::bar") == "foo::bar"
-
-    def test_prefix_only(self) -> None:
-        assert _join_use_path("std::io", "") == "std::io"
-
-    def test_path_is_self(self) -> None:
-        assert _join_use_path("std::io", "self") == "std::io"
-
-    def test_combined(self) -> None:
-        assert _join_use_path("std::io", "BufReader") == "std::io::BufReader"
-
-    def test_nested_combined(self) -> None:
-        assert _join_use_path("std::collections", "HashMap") == "std::collections::HashMap"
-
-
-class TestInAnyRange:
-    """Tests for _in_any_range."""
-
-    def test_fully_inside(self) -> None:
-        ranges = [(0, 100), (200, 300)]
-        assert _in_any_range((10, 50), ranges)
-        assert _in_any_range((0, 100), ranges)
-
-    def test_outside_all(self) -> None:
-        ranges = [(0, 100), (200, 300)]
-        assert not _in_any_range((150, 180), ranges)
-        assert not _in_any_range((350, 400), ranges)
-
-    def test_partial_overlap_not_inside(self) -> None:
-        ranges = [(0, 50)]
-        assert not _in_any_range((25, 75), ranges)
-
-    def test_empty_ranges(self) -> None:
-        assert not _in_any_range((10, 20), [])
-
-
-# ---------------------------------------------------------------------------
-# Helper to get node from qname
-# ---------------------------------------------------------------------------
 
 def _find_node(g: Graph, qn: str) -> NodeId | None:
     """Find a node by qname and return the NodeId, or None."""
-    nid = g.find_by_qname(qn)
+    nid = g.find_by_qname(qn) or g.find_by_qname("file::" + qn)
     if nid is not None:
         return nid
     return None
@@ -226,14 +104,14 @@ class TestExtractFileBasic:
         graph = Graph()
         extract_file(source, graph)
 
-        assert _find_node(graph, "color::Color") is not None
-        assert _find_node(graph, "color::Result") is not None
+        assert _find_node(graph, "file::color::Color") is not None
+        assert _find_node(graph, "file::color::Result") is not None
         # Enum variants are Variable nodes
-        assert _find_node(graph, "color::Color::Red") is not None
-        assert _find_node(graph, "color::Color::Green") is not None
-        assert _find_node(graph, "color::Color::Blue") is not None
-        assert _find_node(graph, "color::Result::Ok") is not None
-        assert _find_node(graph, "color::Result::Err") is not None
+        assert _find_node(graph, "file::color::Color::Red") is not None
+        assert _find_node(graph, "file::color::Color::Green") is not None
+        assert _find_node(graph, "file::color::Color::Blue") is not None
+        assert _find_node(graph, "file::color::Result::Ok") is not None
+        assert _find_node(graph, "file::color::Result::Err") is not None
 
     def test_trait(self, tmp_path: Path) -> None:
         source = tmp_path / "traits.rs"
@@ -484,7 +362,7 @@ class TestExtractFileSourcePath:
         source_path = tmp_path / "mapped.rs"
         extract_file(source, graph, source_path=source_path)
 
-        file_node = _find_node(graph, "a")
+        file_node = _find_node(graph, "mapped")
         assert file_node is not None
         assert graph.node(file_node).source_uri == str(source_path)
 
@@ -501,15 +379,15 @@ class TestWalkEnumFields:
         graph = Graph()
         extract_file(source, graph)
 
-        enum_node = _find_node(graph, "status::Status")
+        enum_node = _find_node(graph, "file::status::Status")
         assert enum_node is not None
         defines_edges = [
             (t, e) for t, e in graph.out_neighbors(enum_node) if e.kind == EdgeKind.DEFINES
         ]
         var_qns = {graph.node(t).qualified_name for t, _ in defines_edges}
-        assert "status::Status::Active" in var_qns
-        assert "status::Status::Inactive" in var_qns
-        assert "status::Status::Pending" in var_qns
+        assert "file::status::Status::Active" in var_qns
+        assert "file::status::Status::Inactive" in var_qns
+        assert "file::status::Status::Pending" in var_qns
 
     def test_enum_with_named_variant_fields(self, tmp_path: Path) -> None:
         source = tmp_path / "shape.rs"
@@ -523,7 +401,7 @@ class TestWalkEnumFields:
         graph = Graph()
         extract_file(source, graph)
 
-        circle_var = _find_node(graph, "shape::Shape::Circle")
+        circle_var = _find_node(graph, "file::shape::Shape::Circle")
         assert circle_var is not None
         # Named variant fields are extracted via _walk_enum_fields
         defines_edges = [
@@ -532,7 +410,7 @@ class TestWalkEnumFields:
         field_qns = {graph.node(t).qualified_name for t, _ in defines_edges}
         # Field extraction works when the tree-sitter field name matches
         if field_qns:
-            assert "shape::Shape::Circle::radius" in field_qns
+            assert "file::shape::Shape::Circle::radius" in field_qns
 
 
 class TestExtractFileWithSourceText:
@@ -741,8 +619,8 @@ class TestExtractFileDefinesEdges:
             (t, e) for t, e in graph.out_neighbors(file_node) if e.kind == EdgeKind.DEFINES
         ]
         target_qns = {graph.node(t).qualified_name for t, _ in defines_edges}
-        assert "def::foo" in target_qns
-        assert "def::bar" in target_qns
+        assert "file::def::foo" in target_qns
+        assert "file::def::bar" in target_qns
 
     def test_file_imports_module(self, tmp_path: Path) -> None:
         source = tmp_path / "import_def.rs"
@@ -774,12 +652,25 @@ class TestExtractFileEnumDefinesEdges:
         graph = Graph()
         extract_file(source, graph)
 
-        enum_node = _find_node(graph, "enums::Status")
+        enum_node = _find_node(graph, "file::enums::Status")
         assert enum_node is not None
         defines_edges = [
             (t, e) for t, e in graph.out_neighbors(enum_node) if e.kind == EdgeKind.DEFINES
         ]
         var_qns = {graph.node(t).qualified_name for t, _ in defines_edges}
-        assert "enums::Status::Active" in var_qns
-        assert "enums::Status::Inactive" in var_qns
-        assert "enums::Status::Pending" in var_qns
+        assert "file::enums::Status::Active" in var_qns
+        assert "file::enums::Status::Inactive" in var_qns
+        assert "file::enums::Status::Pending" in var_qns
+
+
+def test_nested_module_enum_variants_have_registered_owners(tmp_path):
+    path = tmp_path/'models.rs'
+    path.write_text('mod domain { enum Mode { Fast, Slow } }')
+    graph = Graph()
+    extract_file(path, graph, file_qn='file::models')
+    module = graph.find_by_qname('file::models::domain')
+    enum = graph.find_by_qname('file::models::domain::Mode')
+    variant = graph.find_by_qname('file::models::domain::Mode::Fast')
+    assert module is not None and enum is not None and variant is not None
+    assert any(target == enum and edge.kind is EdgeKind.DEFINES for target, edge in graph.out_neighbors(module))
+    assert any(target == variant and edge.kind is EdgeKind.DEFINES for target, edge in graph.out_neighbors(enum))

@@ -9,11 +9,11 @@ from dataclasses import asdict
 
 import pytest
 
-from graphician._extract import HAS_RUST, NativeGraph
+from graphician._extract import NativeGraph
 from graphician.analysis.native import native_graph
 from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 
-pytestmark = pytest.mark.skipif(not HAS_RUST or NativeGraph is None, reason="native graph unavailable")
+pytestmark = pytest.mark.skipif(not True or NativeGraph is None, reason="native graph unavailable")
 
 
 def fixture(edge=None):

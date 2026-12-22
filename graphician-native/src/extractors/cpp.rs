@@ -58,7 +58,8 @@ pub fn extract_cpp_file(
         line_end: lines,
         source_text: Some(source_str.clone()),
         properties: std::iter::once(("dialect".to_string(), "cpp".to_string()))
-            .chain(crate::parse_quality_properties(root)).collect(),
+            .chain(crate::parse_quality_properties(root))
+            .collect(),
     });
 
     walk_scope(
@@ -76,22 +77,39 @@ pub fn extract_cpp_file(
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
         if node.kind() == "preproc_include" {
-            let Some(path) = node.child_by_field_name("path") else { continue; };
-            if !matches!(path.kind(), "string_literal" | "system_lib_string") { continue; }
-            let name = text(&path, source).trim_matches('"').trim_matches(|c| c == '<' || c == '>').to_string();
-            if name.is_empty() { continue; }
+            let Some(path) = node.child_by_field_name("path") else {
+                continue;
+            };
+            if !matches!(path.kind(), "string_literal" | "system_lib_string") {
+                continue;
+            }
+            let name = text(&path, source)
+                .trim_matches('"')
+                .trim_matches(|c| c == '<' || c == '>')
+                .to_string();
+            if name.is_empty() {
+                continue;
+            }
             let qn = format!("include::{}", name);
             if !result.nodes.iter().any(|node| node.qualified_name == qn) {
                 result.nodes.push(ExtractedNode {
-                    kind: "module".to_string(), qualified_name: qn.clone(), name,
-                    source_uri: None, line_start: 0, line_end: 0, source_text: None,
+                    kind: "module".to_string(),
+                    qualified_name: qn.clone(),
+                    name,
+                    source_uri: None,
+                    line_start: 0,
+                    line_end: 0,
+                    source_text: None,
                     properties: vec![("dialect".to_string(), "cpp".to_string())],
                 });
             }
             result.edges.push(ExtractedEdge {
-                src_qn: file_qn_full.clone(), dst_qn: qn,
-                kind: "imports".to_string(), conf_class: "extracted".to_string(),
-                confidence: 1.0, properties: vec![],
+                src_qn: file_qn_full.clone(),
+                dst_qn: qn,
+                kind: "imports".to_string(),
+                conf_class: "extracted".to_string(),
+                confidence: 1.0,
+                properties: vec![],
             });
         } else {
             pending.extend(node.named_children(&mut node.walk()));
@@ -165,7 +183,10 @@ fn walk_scope(
                         continue;
                     }
                     for base in children(&clause) {
-                        if !matches!(base.kind(), "type_identifier" | "qualified_identifier" | "template_type") {
+                        if !matches!(
+                            base.kind(),
+                            "type_identifier" | "qualified_identifier" | "template_type"
+                        ) {
                             continue;
                         }
                         let base_name = text(&base, source);
@@ -211,14 +232,27 @@ fn walk_scope(
                     continue;
                 };
                 let mut name_node = declarator;
-                while matches!(name_node.kind(), "function_declarator" | "pointer_declarator" |
-                    "reference_declarator" | "parenthesized_declarator" | "attributed_declarator") {
+                while matches!(
+                    name_node.kind(),
+                    "function_declarator"
+                        | "pointer_declarator"
+                        | "reference_declarator"
+                        | "parenthesized_declarator"
+                        | "attributed_declarator"
+                ) {
                     let nested = name_node.child_by_field_name("declarator").or_else(|| {
-                        if matches!(name_node.kind(), "reference_declarator" | "parenthesized_declarator") {
+                        if matches!(
+                            name_node.kind(),
+                            "reference_declarator" | "parenthesized_declarator"
+                        ) {
                             name_node.named_child(0)
-                        } else { None }
+                        } else {
+                            None
+                        }
                     });
-                    let Some(nested) = nested else { break; };
+                    let Some(nested) = nested else {
+                        break;
+                    };
                     name_node = nested;
                 }
                 let name = text(&name_node, source);
@@ -268,16 +302,22 @@ fn walk_scope(
                 }
             }
             "namespace_definition" => {
-                let name = child.child_by_field_name("name")
-                    .map(|name| text(&name, source)).unwrap_or_else(|| "__anon".to_string());
-                if name.is_empty() { continue; }
+                let name = child
+                    .child_by_field_name("name")
+                    .map(|name| text(&name, source))
+                    .unwrap_or_else(|| "__anon".to_string());
+                if name.is_empty() {
+                    continue;
+                }
                 let ns_qn = if scope.is_empty() {
                     format!("{}::{}", file_qn, name)
                 } else {
                     format!("{}::{}::{}", file_qn, scope.join("::"), name)
                 };
                 result.nodes.push(ExtractedNode {
-                    kind: "module".to_string(), qualified_name: ns_qn.clone(), name: name.clone(),
+                    kind: "module".to_string(),
+                    qualified_name: ns_qn.clone(),
+                    name: name.clone(),
                     source_uri: Some(file_path.to_string()),
                     line_start: child.start_position().row + 1,
                     line_end: child.end_position().row + 1,
@@ -285,18 +325,44 @@ fn walk_scope(
                     properties: vec![("dialect".to_string(), "cpp".to_string())],
                 });
                 result.edges.push(ExtractedEdge {
-                    src_qn: owner_qn(file_qn, scope), dst_qn: ns_qn,
-                    kind: "defines".to_string(), conf_class: "extracted".to_string(),
-                    confidence: 1.0, properties: vec![],
+                    src_qn: owner_qn(file_qn, scope),
+                    dst_qn: ns_qn,
+                    kind: "defines".to_string(),
+                    conf_class: "extracted".to_string(),
+                    confidence: 1.0,
+                    properties: vec![],
                 });
                 if let Some(body) = child.child_by_field_name("body") {
                     let mut child_scope = scope.to_vec();
                     child_scope.push(name);
-                    walk_scope(&body, source_str, file_qn, file_path, &child_scope, file_is_test, source, result);
+                    walk_scope(
+                        &body,
+                        source_str,
+                        file_qn,
+                        file_path,
+                        &child_scope,
+                        file_is_test,
+                        source,
+                        result,
+                    );
                 }
             }
-            "preproc_if" | "preproc_ifdef" | "preproc_elif" | "preproc_else" | "template_declaration" | "field_declaration" => {
-                walk_scope(&child, source_str, file_qn, file_path, scope, file_is_test, source, result);
+            "preproc_if"
+            | "preproc_ifdef"
+            | "preproc_elif"
+            | "preproc_else"
+            | "template_declaration"
+            | "field_declaration" => {
+                walk_scope(
+                    &child,
+                    source_str,
+                    file_qn,
+                    file_path,
+                    scope,
+                    file_is_test,
+                    source,
+                    result,
+                );
             }
             _ => {}
         }
@@ -334,10 +400,15 @@ fn emit_calls(
     let mut stack = children(node);
     while let Some(child) = stack.pop() {
         if child.kind() == "lambda_expression" {
-            if let Some(captures) = child.child_by_field_name("captures") { stack.push(captures); }
+            if let Some(captures) = child.child_by_field_name("captures") {
+                stack.push(captures);
+            }
             continue;
         }
-        if matches!(child.kind(), "class_specifier" | "struct_specifier" | "function_definition") {
+        if matches!(
+            child.kind(),
+            "class_specifier" | "struct_specifier" | "function_definition"
+        ) {
             continue;
         }
         if child.kind() == "call_expression" {
@@ -357,27 +428,38 @@ fn emit_calls(
                 };
             }
             if let Some(func) = function {
-                let mut receiver = if qualifiers.is_empty() { None } else { Some(qualifiers.join("::")) };
+                let mut receiver = if qualifiers.is_empty() {
+                    None
+                } else {
+                    Some(qualifiers.join("::"))
+                };
                 let mut name = None;
                 match func.kind() {
                     "identifier" | "field_identifier" => name = Some(text(&func, source)),
                     "field_expression" => {
                         let mut field = func.child_by_field_name("field");
                         while let Some(target) = field {
-                            if !matches!(target.kind(), "template_method" | "template_function") { break; }
+                            if !matches!(target.kind(), "template_method" | "template_function") {
+                                break;
+                            }
                             field = target.child_by_field_name("name");
                         }
                         if let Some(field) = field {
                             name = Some(text(&field, source));
-                            receiver = func.child_by_field_name("argument").map(|arg| text(&arg, source));
+                            receiver = func
+                                .child_by_field_name("argument")
+                                .map(|arg| text(&arg, source));
                         }
                     }
                     _ => {}
                 }
                 if let Some(name) = name.filter(|name| !name.is_empty()) {
                     result.calls.push(CallPlaceholder {
-                        caller_qn: caller_qn.to_string(), callee_qn: format!("call::{}", name),
-                        receiver, shadowed_bindings: Vec::new(),
+                        caller_qn: caller_qn.to_string(),
+                        callee_qn: format!("call::{}", name),
+                        scope: None,
+                        receiver,
+                        shadowed_bindings: Vec::new(),
                     });
                 }
             }

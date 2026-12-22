@@ -1,9 +1,8 @@
 """File watcher for incremental graph updates.
 
 Watches a project directory and triggers incremental updates when source
-files change. Uses OS-level file events (via ``watchfiles`` when available)
-with a short debounce, falling back to polling every `interval` seconds
-when no watcher is available.
+files change. Uses OS-level file events via ``watchfiles`` with a short
+debounce to combine bursts of edits.
 
 Integrates with git hooks and the rebuild lock:
 - Post-commit / post-merge / post-checkout hooks queue changed files
@@ -14,13 +13,11 @@ Integrates with git hooks and the rebuild lock:
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import logging
 import sys
-import time
 from pathlib import Path
 
-from ...extraction.fingerprint import extraction_fingerprint
+from ...extraction.fingerprint import extraction_fingerprint, parser_fingerprint
 from ...extraction.languages import LanguageRegistry
 from ...extraction.pipeline import ExtractionPipeline
 from ...persistence.store import GraphStore
@@ -33,7 +30,7 @@ from .rebuild import (
     rebuild_lock,
     write_build_config,
 )
-from .refresh import full_graph, mark_current, refresh_graph, update_in_place
+from .refresh import full_graph, mark_current, refresh_graph, scan_sources, update_in_place
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +38,6 @@ logger = logging.getLogger(__name__)
 # collapse into a single rebuild.
 WATCH_DEBOUNCE: float = 0.5
 
-# Poll interval in seconds (fallback when OS watcher unavailable).
-POLL_INTERVAL: int = 5
 
 # Source file extensions to watch.
 WATCHED_EXTENSIONS: frozenset[str] = frozenset({
@@ -70,13 +65,12 @@ GIT_DIFF_EXTENSIONS: frozenset[str] = frozenset({
 # ── Public entry point ────────────────────────────────────────────────
 
 
-def cmd_watch(db_path: str, path: str, interval: int = POLL_INTERVAL) -> None:
+def cmd_watch(db_path: str, path: str) -> None:
     """Watch a path and incrementally update the graph when files change.
 
     Args:
         db_path: Path to the Graphician SQLite database.
         path: Project root directory to watch.
-        interval: Poll interval in seconds (fallback mode).
     """
     root = Path(path).resolve()
     if not root.exists():
@@ -105,14 +99,7 @@ def cmd_watch(db_path: str, path: str, interval: int = POLL_INTERVAL) -> None:
     except Exception as e:  # noqa: BLE001 -- initial update must not kill the watcher
         logger.warning("initial update failed for %s: %s", root, e)
 
-    # Try OS-level file watching first.
-    success = _watch_event_driven(store, pipeline, root, out_dir)
-    if not success:
-        print(
-            f"watching {root} for graph updates every {interval}s (polling)",
-            file=sys.stderr,
-        )
-        _watch_polling(store, pipeline, root, out_dir, interval)
+    _watch_event_driven(store, pipeline, root, out_dir)
 
 
 # ── Core update logic ────────────────────────────────────────────────
@@ -143,10 +130,13 @@ def _run_update(
 def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
                    root: Path, pending: list[Path]) -> bool:
     """Keep extraction and persistence under the same rebuild lock."""
+    pipeline._source_inputs.clear()
+    pipeline._known_hashes.clear()
     fingerprint = extraction_fingerprint()
     if store.get_metadata("extraction_fingerprint") != fingerprint:
         apply_resource_limits()
-        graph = full_graph(store, pipeline, root)
+        graph = full_graph(store, pipeline, root,
+                           reuse=store.get_metadata("parser_fingerprint") == parser_fingerprint())
         store.save_graph(graph, pipeline._file_hashes)
         mark_current(store, root, pipeline._file_hashes)
         store.set_metadata("extraction_fingerprint", fingerprint)
@@ -155,29 +145,9 @@ def _update_locked(store: GraphStore, pipeline: ExtractionPipeline,
         logger.info("rebuilt graph after extraction code/backend change")
         return True
 
-    # 3. Collect changed/deleted files.
-    files = pipeline.discover_files(root)
-    current_hashes: dict[str, str] = {}
-    for f in files:
-        rel = f.relative_to(root)
-        try:
-            content = f.read_bytes()
-            current_hashes[rel.as_posix()] = hashlib.sha256(content).hexdigest()
-        except OSError:
-            pass
-
-    changed: list[str] = []
-    deleted: list[str] = []
     stored_hashes = store.get_file_hashes()
-
-    # From file hash comparison
-    for path_str, new_hash in current_hashes.items():
-        old_hash = stored_hashes.get(path_str)
-        if old_hash != new_hash:
-            changed.append(path_str)
-    for path_str in stored_hashes:
-        if path_str not in current_hashes:
-            deleted.append(path_str)
+    current_hashes = scan_sources(pipeline, root, stored_hashes)
+    changed, deleted = store.get_changed_files(current_hashes)
 
     pending_changed, pending_deleted = classify_pending_changes(root, pending, current_hashes, stored_hashes)
     all_changed = list(dict.fromkeys([*changed, *pending_changed]))
@@ -228,130 +198,18 @@ def _stamp_git_head(store: GraphStore, root: Path) -> None:
 # ── OS-level file watching ───────────────────────────────────────────
 
 
-def _watch_event_driven(
-    store: GraphStore,
-    pipeline: ExtractionPipeline,
-    root: Path,
-    out_dir: Path,
-) -> bool:
-    """Try OS-level file watching. Returns True if successful."""
-    try:
-        import watchfiles
+def _watch_event_driven(store: GraphStore, pipeline: ExtractionPipeline, root: Path, out_dir: Path) -> None:
+    """Process batched OS file events using the required watchfiles backend."""
+    import watchfiles
 
-        # Build initial file hash map for changed detection
-        files = pipeline.discover_files(root)
-        current_hashes: dict[str, str] = {}
-        for f in files:
-            rel = f.relative_to(root)
-            try:
-                content = f.read_bytes()
-                current_hashes[str(rel)] = hashlib.sha256(content).hexdigest()
-            except OSError:
-                pass
+    def relevant(_change, path):
+        relative = Path(path).relative_to(root)
+        return not any(part in IGNORED_DIRS for part in relative.parts) and _is_relevant_source(str(relative))
 
-        print(
-            f"watching {len(current_hashes)} files via OS events (debounce {WATCH_DEBOUNCE}s)",
-            file=sys.stderr,
-        )
-
-        for _change_type, file_path in watchfiles.awatch(
-            str(root),
-            watch_filter=watchfiles.filters.PythonFilter(),
-            stop_event=None,
-            debounce=WATCH_DEBOUNCE,
-            max_events=100,
-        ):
-            rel = Path(file_path).relative_to(root)
-            rel_str = str(rel)
-
-            if not _is_relevant_source(rel_str):
-                continue
-
-            # Check if file actually changed
-            new_hash = _file_hash(file_path)
-            old_hash = current_hashes.get(rel_str)
-            if new_hash == old_hash:
-                continue
-            current_hashes[rel_str] = new_hash if new_hash else ""
-
-            try:
-                _run_update(store, pipeline, root, out_dir)
-            except Exception as e:  # noqa: BLE001 -- one failed update must not kill the watcher
-                logger.warning("update failed for %s: %s", file_path, e)
-
-    except ImportError:
-        # watchfiles not available
-        return False
-    except KeyboardInterrupt:
-        raise
-    except Exception as e:  # noqa: BLE001 -- OS watcher backend raises implementation-specific errors
-        logger.warning("OS watcher failed (%s); falling back to polling", e)
-        return False
-
-    return True
-
-
-# ── Polling fallback ─────────────────────────────────────────────────
-
-
-def _watch_polling(
-    store: GraphStore,
-    pipeline: ExtractionPipeline,
-    root: Path,
-    out_dir: Path,
-    interval: int,
-) -> None:
-    """Poll-based file watching fallback."""
-    files = pipeline.discover_files(root)
-    last_hashes: dict[str, str] = {}
-    for f in files:
-        rel = f.relative_to(root)
-        try:
-            content = f.read_bytes()
-            last_hashes[str(rel)] = hashlib.sha256(content).hexdigest()
-        except OSError:
-            pass
-
-    # Main polling loop
-    try:
-        while True:
-            time.sleep(interval)
-
-            files = pipeline.discover_files(root)
-            current_hashes: dict[str, str] = {}
-            for f in files:
-                rel = f.relative_to(root)
-                rel_str = str(rel)
-                try:
-                    content = f.read_bytes()
-                    current_hashes[rel_str] = hashlib.sha256(content).hexdigest()
-                except OSError:
-                    continue
-
-            # Detect changed + deleted files
-            changed = False
-            for rel_str, new in current_hashes.items():
-                if _is_relevant_source(rel_str):
-                    old = last_hashes.get(rel_str)
-                    if old != new:
-                        changed = True
-                        last_hashes[rel_str] = new
-
-            for rel_str in list(last_hashes):
-                if rel_str not in current_hashes:
-                    changed = True
-                    del last_hashes[rel_str]
-
-            if changed:
-                try:
-                    _run_update(store, pipeline, root, out_dir)
-                except Exception as e:  # noqa: BLE001 -- one failed update must not kill the watcher
-                    logger.warning("update failed: %s", e)
-
-    except KeyboardInterrupt:
-        pass
-    finally:
-        store.close()
+    for changes in watchfiles.watch(str(root), watch_filter=relevant, force_polling=False,
+                                    debounce=max(1, int(WATCH_DEBOUNCE * 1000))):
+        if changes:
+            _run_update(store, pipeline, root, out_dir)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -366,23 +224,4 @@ def _is_relevant_source(file_path: str) -> bool:
         return False
 
     # Check that no path component is in ignored dirs
-    for part in path.parts:
-        if part in IGNORED_DIRS:
-            return False
-
-    # Skip hidden files/directories (except dotfiles that are source)
-    for part in path.parts[1:]:  # skip root
-        # Allow dotfiles like .eslintrc, .prettierrc but skip .git, .idea
-        if part.startswith(".") and part not in (".venv", ".git") and part in IGNORED_DIRS:
-            return False
-
-    return True
-
-
-def _file_hash(file_path: str) -> str | None:
-    """Compute SHA-256 hash of a file, returning None on error."""
-    try:
-        with open(file_path, "rb") as f:
-            return hashlib.sha256(f.read()).hexdigest()
-    except OSError:
-        return None
+    return all(part not in IGNORED_DIRS for part in path.parts)

@@ -160,77 +160,48 @@ def temporal_diff(
 
 
 def detect_changes_json(
-    graph,
-    base: str,
-    max_depth: int = 2,
-    top: int = 25,
+    graph, base: str, max_depth: int = 2, top: int = 25, *,
+    db_path: str | None = None, repo_root: str | Path | None = None,
+    indexed_hashes: dict[str, str] | None = None, mode: str = "worktree",
+    diff: str | None = None,
 ) -> dict[str, Any]:
-    """Risk-scored change analysis from a git diff base.
+    """Git-backed changes using indexed repository metadata, never caller cwd."""
+    from ....analysis.changes.git_review import analyze_git_changes
+    from ....persistence.store import GraphStore
 
-    Since we may not have git context, this is a simplified version
-    that returns a structural analysis.
+    if db_path is not None:
+        with GraphStore(db_path) as store:
+            repo_root = store.get_metadata("repository_root")
+            indexed_hashes = store.get_file_hashes()
+    return analyze_git_changes(
+        graph, base, repo_root=repo_root, indexed_hashes=indexed_hashes,
+        mode=mode, max_depth=max_depth, top=top, diff=diff,
+    )
 
-    Args:
-        graph: The code graph.
-        base: Git base ref (e.g. "HEAD~1").
-        max_depth: Max BFS hops for impact analysis.
-        top: Max results to return.
 
-    Returns:
-        Analysis dict with changed symbols, impact, risk score.
-    """
-    # Placeholder: without git context, return structural analysis
-    # In production, this would call git diff + temporal diff
-    return {
-        "operation": "detect_changes",
-        "base": base,
-        "changed_files": [],
-        "changed_ranges": [],
-        "changed_symbols": [],
-        "changed_nodes": [],
-        "temporal": None,
-        "impacted": [],
-        "test_coverage": {"covered": [], "missing": [], "missing_count": 0},
-        "affected_flows": {"hits": [], "total": 0, "truncated": False},
-        "risk_score": 0.0,
-        "risk": "low",
-        "risk_assessments": [],
-        "mapping_precision": "none",
-        "suggested_next_tools": [
-            "review_context",
-            "impact",
-            "traverse",
-            "suggested_questions",
-        ],
-    }
+def analysis_for_params(graph, db_path: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Shared parameter validation for every change-driven operation."""
+    from .parameters import integer_param
+
+    diff = params.get("diff")
+    if diff is not None and not isinstance(diff, str):
+        raise ValueError("diff must be a string")
+    return detect_changes_json(
+        graph, params.get("base", "HEAD~1"),
+        integer_param(params, "max_depth", 2, maximum=8),
+        integer_param(params, "limit", 25, minimum=1, maximum=500),
+        db_path=db_path, mode=params.get("mode", "worktree"), diff=diff,
+    )
 
 
 def risk_json(
-    graph,
-    base: str,
-    top: int = 25,
+    graph, base: str, top: int = 25, *, analysis: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Multi-factor risk assessments for symbols changed since base.
-
-    Args:
-        graph: The code graph.
-        base: Git base ref.
-        top: Max assessments to return.
-
-    Returns:
-        Risk assessment dict.
-    """
-    analysis = detect_changes_json(graph, base, 2)
-    assessments = analysis.get("risk_assessments", [])[:top]
-
-    return {
-        "operation": "risk",
-        "base": base,
-        "hits": assessments,
-        "changed_files": analysis.get("changed_files", []),
-        "mapping_precision": analysis.get("mapping_precision", "none"),
-        "suggested_next_tools": ["review_context", "test_coverage", "affected_flows"],
-    }
+    """Risk for changed symbols, retaining unavailable and partial states."""
+    if analysis is None:
+        analysis = detect_changes_json(graph, base, top=top)
+    result = {**analysis, "operation": "risk", "hits": analysis.get("risk_assessments", [])[:top]}
+    return result
 
 
 def graph_diff_json(

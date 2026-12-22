@@ -1,5 +1,8 @@
 # Performance ideas grounded in repos/
 
+Implemented in [the five-improvement follow-up](../benchmarks/FIVE_IMPROVEMENTS_2026_12_12.md).
+The analysis below records the pre-implementation snapshot.
+
 Prioritize bounded database retrieval, then incremental declaration changes.
 These mechanisms were verified in the local source checkouts. Their benefits for
 Graphician remain hypotheses until implemented and measured; the earlier

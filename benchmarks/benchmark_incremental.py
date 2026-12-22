@@ -32,7 +32,12 @@ def main():
     p.add_argument('--workspace', type=Path, required=True)
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--baseline-package', type=Path, required=True)
+    p.add_argument('--edit-kind', choices=['comment', 'declaration', 'body'], default='comment')
+    p.add_argument('--repetitions', type=int, default=7)
+    p.add_argument('--build-repetitions', type=int, default=1)
     args = p.parse_args()
+    if args.repetitions < 1 or args.build_repetitions < 1:
+        p.error('repetitions must be positive')
     workspace = args.workspace.resolve()
     workspace.mkdir(parents=True, exist_ok=False)
     root = workspace / 'source'
@@ -44,24 +49,38 @@ def main():
         path.write_text(source)
     packages = {'before': str(args.baseline_package.resolve()),
                 'after': str(Path(__file__).resolve().parents[1] / 'src')}
-    report = {'packages': packages, 'builds': [], 'updates': [], 'all_graphs_equal': True}
-    for variant in packages:
-        command = [sys.executable, '-m', 'graphician', '--db', str(workspace / f'{variant}.db'),
-                   'build', str(root)]
-        env = {**os.environ, 'PYTHONPATH': packages[variant], 'GRAPHICIAN_WORKERS': '1'}
-        row = measure(command, workspace / f'build-{variant}.stdout', env)
-        if row['status'] != 'ok':
-            raise RuntimeError(row)
-        row.update(variant=variant, graph_sha256=graph_digest(workspace / f'{variant}.db'))
-        report['builds'].append(row)
+    report = {'packages': packages, 'builds': [], 'updates': [], 'all_graphs_equal': True, 'edit_kind': args.edit_kind, 'build_repetitions': args.build_repetitions}
+    for repetition in range(args.build_repetitions):
+        order = tuple(packages) if repetition % 2 == 0 else tuple(reversed(packages))
+        for variant in order:
+            # Every build gets a new database; the first pair remains the update baseline.
+            filename = f'{variant}.db' if repetition == 0 else f'{variant}-clean-{repetition}.db'
+            command = [sys.executable, '-m', 'graphician', '--db', str(workspace / filename),
+                       'build', str(root)]
+            env = {**os.environ, 'PYTHONPATH': packages[variant], 'GRAPHICIAN_WORKERS': '1'}
+            row = measure(command, workspace / f'build-{variant}-{repetition}.stdout', env)
+            if row['status'] != 'ok':
+                raise RuntimeError(row)
+            row.update(variant=variant, repetition=repetition,
+                       graph_sha256=graph_digest(workspace / filename),
+                       database_bytes=(workspace / filename).stat().st_size)
+            report['builds'].append(row)
     if len({r['graph_sha256'] for r in report['builds']}) != 1:
         raise RuntimeError('clean build graph changed')
     path = root / 'asyncio/tasks.py'
     original = path.read_text()
     # A trailing module comment changes file content without touching interfaces;
     # subsequent rounds replace it, keeping line counts fixed.
-    for iteration in range(7):
-        path.write_text(original + f'\n# benchmark body revision {iteration}\n')
+    for iteration in range(args.repetitions):
+        if args.edit_kind == 'declaration':
+            path.write_text(original + f'\n\ndef graphician_benchmark_added_{iteration}():\n    return None\n')
+        elif args.edit_kind == 'body':
+            needle = 'return _current_tasks.get(loop)'
+            if original.count(needle) != 1:
+                raise RuntimeError('body-edit precondition failed')
+            path.write_text(original.replace(needle, needle + f' if {iteration % 2 == 0} else None'))
+        else:
+            path.write_text(original + f'\n# benchmark body revision {iteration}\n')
         hashes = []
         for variant in (('before', 'after') if iteration % 2 == 0 else ('after', 'before')):
             command = [sys.executable, '-m', 'graphician', '--db', str(workspace / f'{variant}.db'),

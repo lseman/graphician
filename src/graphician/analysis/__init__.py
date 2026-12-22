@@ -52,7 +52,7 @@ if TYPE_CHECKING:
         core_numbers,
         cyclic_components,
     )
-    from .impact import ImpactHit, ImpactQuery, compute_impact, find_impact
+    from .impact import ImpactHit, ImpactQuery, find_impact
     from .motifs import (
         Motif,
         MotifBuilder,
@@ -78,12 +78,8 @@ if TYPE_CHECKING:
         RenameEdit,
         RenamePreview,
         RenameStats,
-    )
-    from .refactoring import (
-        find_dead_code as _refactor_find_dead_code,
-    )
-    from .refactoring import (
-        rename_preview as _refactor_rename_preview,
+        find_dead_code,
+        rename_preview,
     )
     from .scoring import (
         BridgeScore,
@@ -102,9 +98,7 @@ if TYPE_CHECKING:
     from .semsearch import semantic_search
     from .utilities import (
         call_resolution_stats,
-        find_dead_code,
         graph_summary,
-        rename_preview,
     )
 
 _EXPORTS = {
@@ -133,8 +127,6 @@ _EXPORTS = {
     'SearchHit': ('search', 'SearchHit'),
     'SearchIntent': ('search', 'SearchIntent'),
     'WeightedPath': ('paths', 'WeightedPath'),
-    '_refactor_find_dead_code': ('refactoring', 'find_dead_code'),
-    '_refactor_rename_preview': ('refactoring', 'rename_preview'),
     'analyze_all_functions': ('control_flow', 'analyze_all_functions'),
     'analyze_function_flow': ('control_flow', 'analyze_function_flow'),
     'approx_betweenness': ('graph_algorithms', 'approx_betweenness'),
@@ -149,7 +141,6 @@ _EXPORTS = {
     'compute_centrality': ('communities', 'compute_centrality'),
     'compute_def_use_chains': ('control_flow', 'compute_def_use_chains'),
     'compute_flows': ('flows', 'compute_flows'),
-    'compute_impact': ('impact', 'compute_impact'),
     'compute_risk': ('changes', 'compute_risk'),
     'compute_surprise_scoring': ('scoring', 'compute_surprise_scoring'),
     'compute_test_coverage': ('changes', 'compute_test_coverage'),
@@ -166,7 +157,7 @@ _EXPORTS = {
     'find_bridge_nodes': ('communities', 'find_bridge_nodes'),
     'find_counterfactual': ('analysis_tools', 'find_counterfactual'),
     'find_cycles': ('analysis_tools', 'find_cycles'),
-    'find_dead_code': ('utilities', 'find_dead_code'),
+    'find_dead_code': ('refactoring', 'find_dead_code'),
     'find_god_nodes': ('analysis_tools', 'find_god_nodes'),
     'find_hub_nodes': ('communities', 'find_hub_nodes'),
     'find_impact': ('impact', 'find_impact'),
@@ -184,7 +175,7 @@ _EXPORTS = {
     'pagerank': ('centrality', 'pagerank'),
     'personalized_pagerank': ('centrality', 'personalized_pagerank'),
     'ranked_search': ('search', 'ranked_search'),
-    'rename_preview': ('utilities', 'rename_preview'),
+    'rename_preview': ('refactoring', 'rename_preview'),
     'search_by_name': ('search', 'search_by_name'),
     'security_audit_motif': ('motifs', 'security_audit_motif'),
     'semantic_search': ('semsearch', 'semantic_search'),
@@ -235,8 +226,6 @@ __all__ = [
     "SearchHit",
     "SearchIntent",
     "WeightedPath",
-    "_refactor_find_dead_code",
-    "_refactor_rename_preview",
     "analyze_all_functions",
     "analyze_function_flow",
     "approx_betweenness",
@@ -255,7 +244,6 @@ __all__ = [
     # Flows
     "compute_flows",
     # Impact
-    "compute_impact",
     "compute_risk",
     "compute_surprise_scoring",
     "compute_test_coverage",

@@ -4,21 +4,18 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract import HAS_RUST
+from graphician._extract.python import extract_python_file as extract_file
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
     _resolve_call_placeholders_native,
-    _resolve_call_placeholders_python,
+    resolve_call_placeholders,
 )
-from graphician.extraction.languages.parsers.python import extract_file
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("name", ["_helper", "__helper", "__call__"])
 def test_private_and_explicit_dunder_calls_preserve_receiver_identity(tmp_path, native, name):
-    if native and not HAS_RUST:
-        pytest.skip("native extraction unavailable")
-    extract, resolve = extract_file, _resolve_call_placeholders_python
+    extract, resolve = extract_file, resolve_call_placeholders
     if native:
         from graphician._extract.python import extract_python_file
         extract, resolve = extract_python_file, _resolve_call_placeholders_native
@@ -35,11 +32,9 @@ def test_private_and_explicit_dunder_calls_preserve_receiver_identity(tmp_path, 
             if edge.kind is EdgeKind.CALLS} == {"file::main.py::A::" + name}
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 def test_nested_private_calls_retain_both_direct_edges(tmp_path, native):
-    if native and not HAS_RUST:
-        pytest.skip("native extraction unavailable")
-    extract, resolve = extract_file, _resolve_call_placeholders_python
+    extract, resolve = extract_file, resolve_call_placeholders
     if native:
         from graphician._extract.python import extract_python_file
         extract, resolve = extract_python_file, _resolve_call_placeholders_native

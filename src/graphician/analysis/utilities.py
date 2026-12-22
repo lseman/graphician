@@ -1,4 +1,4 @@
-"""Shared utilities and backward-compatible wrappers for structural analysis.
+"""Shared structural summaries and call-resolution statistics.
 
 Provides qualified-name resolution, graph summaries, rename preview, dead code
 detection, and call-resolution statistics.
@@ -11,8 +11,6 @@ from typing import Any
 from ..core.edge import EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
-from .refactoring.engine import find_dead_code as _refactor_find_dead_code
-from .refactoring.engine import rename_preview as _refactor_rename_preview
 
 
 def graph_summary(
@@ -62,26 +60,8 @@ def _qname_or_placeholder(graph: Graph, node_id: int) -> str:
     return node.qualified_name if node is not None else f"node:{node_id}"
 
 
-def rename_preview(graph: Graph, qname: str, new_name: str) -> dict[str, Any] | None:
-    """Preview rename of a symbol without modifying the graph.
-
-    Backward-compatible wrapper around refactoring.rename_preview.
-    Returns dict format for API compatibility.
-    """
-    result = _refactor_rename_preview(graph, qname, new_name)
-    if result is None:
-        return None
-    return result.to_dict()
 
 
-def find_dead_code(graph: Graph, limit: int = 100) -> dict[str, Any]:
-    """Find dead code: functions/classes with no callers, no test refs, no importers.
-
-    Backward-compatible wrapper around refactoring.find_dead_code.
-    Returns dict format for API compatibility.
-    """
-    dead = _refactor_find_dead_code(graph, limit=limit)
-    return {"dead_code": dead, "total": len(dead)}
 
 
 def call_resolution_stats(graph: Graph) -> dict[str, Any]:

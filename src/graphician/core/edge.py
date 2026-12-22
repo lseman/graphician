@@ -171,7 +171,7 @@ class Edge:
         # Bookkeeping stays outside dataclass fields and serialized evidence.
         for owner_ref, edge_id in self.__dict__.get("_native_watchers", ()):
             owner = owner_ref()
-            if owner is None or owner._native_snapshot is None:
+            if owner is None:
                 continue
             record = owner._edges.get(edge_id)
             if record is not None and record[2] is self:

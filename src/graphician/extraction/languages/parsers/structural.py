@@ -12,6 +12,8 @@ from typing import Any
 
 import tree_sitter as ts
 
+from graphician.core.source import source_bytes
+
 from ....core.edge import Edge, EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
@@ -122,7 +124,7 @@ def extract_file(
 ) -> None:
     language = next(name for name, (_, extensions) in GRAMMARS.items()
                     if path.suffix.lower() in extensions)
-    raw = path.read_bytes()
+    raw = source_bytes(path)
     root = make_parser(language).parse(raw).root_node
     record_path = source_path if source_path is not None else path
     file_qn = file_qn or f"file::{record_path}"

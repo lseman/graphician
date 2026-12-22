@@ -862,6 +862,7 @@ fn emit_scope(
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", name),
                             receiver,
+                            scope: None,
                             shadowed_bindings: Vec::new(),
                         });
                     }

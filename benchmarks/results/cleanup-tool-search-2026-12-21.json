@@ -1,0 +1,2407 @@
+{
+  "python": "3.12.14 (main, Aug 14 2026, 15:34:45) [Clang 22.1.3 ]",
+  "source_database": "/tmp/graphician-index-speed-2026-12-21/mcp-final.db",
+  "baseline_sha256": "e80638de44a84f9e0c1dce11ddf3e2be0514cd9d170d350adae4edd4e304323f",
+  "response_source_sha256": "ccfded368889a1118e66ff2d8114c3e202003ec51a34a746b2d059b861c3c512",
+  "samples": [
+    {
+      "query": "plan_call_resolution",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "baseline",
+      "response_sha256": "ca6773ae34b374834ca948e3cce9a42bba45a2e2b436d3ba4b3c16e82cf6652d",
+      "request_ms": 640.9323039988521,
+      "peak_rss_kib": 169684,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 12036,
+            "qualified_name": "file::operator.py::call",
+            "name": "call",
+            "kind": "function",
+            "source_uri": "operator.py",
+            "line_start": 226,
+            "line_end": 228,
+            "score": 0.016393,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 14484,
+            "qualified_name": "file::subprocess.py::call",
+            "name": "call",
+            "kind": "function",
+            "source_uri": "subprocess.py",
+            "line_start": 381,
+            "line_end": 395,
+            "score": 0.016129,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2107,
+            "qualified_name": "file::asyncio/base_subprocess.py::BaseSubprocessTransport::_call",
+            "name": "_call",
+            "kind": "method",
+            "source_uri": "asyncio/base_subprocess.py",
+            "line_start": 194,
+            "line_end": 198,
+            "score": 0.015873,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 9631,
+            "qualified_name": "file::lib2to3/fixer_util.py::Call",
+            "name": "Call",
+            "kind": "function",
+            "source_uri": "lib2to3/fixer_util.py",
+            "line_start": 59,
+            "line_end": 64,
+            "score": 0.015625,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 17832,
+            "qualified_name": "file::unittest/mock.py::_Call",
+            "name": "_Call",
+            "kind": "class",
+            "source_uri": "unittest/mock.py",
+            "line_start": 2518,
+            "line_end": 2700,
+            "score": 0.015385,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 117,
+            "qualified_name": "file::_collections_abc.py::Callable::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_collections_abc.py",
+            "line_start": 546,
+            "line_end": 547,
+            "score": 0.015152,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1201,
+            "qualified_name": "file::_sitebuiltins.py::Quitter::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 19,
+            "line_end": 26,
+            "score": 0.014925,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1206,
+            "qualified_name": "file::_sitebuiltins.py::_Printer::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 67,
+            "line_end": 85,
+            "score": 0.014706,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1209,
+            "qualified_name": "file::_sitebuiltins.py::_Helper::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 101,
+            "line_end": 103,
+            "score": 0.014493,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1516,
+            "qualified_name": "file::argparse.py::Action::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 889,
+            "line_end": 890,
+            "score": 0.014286,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1519,
+            "qualified_name": "file::argparse.py::BooleanOptionalAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 945,
+            "line_end": 947,
+            "score": 0.014085,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1523,
+            "qualified_name": "file::argparse.py::_StoreAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 984,
+            "line_end": 985,
+            "score": 0.013889,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1526,
+            "qualified_name": "file::argparse.py::_StoreConstAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1007,
+            "line_end": 1008,
+            "score": 0.013699,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1533,
+            "qualified_name": "file::argparse.py::_AppendAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1076,
+            "line_end": 1080,
+            "score": 0.013514,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1536,
+            "qualified_name": "file::argparse.py::_AppendConstAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1103,
+            "line_end": 1107,
+            "score": 0.013333,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1539,
+            "qualified_name": "file::argparse.py::_CountAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1126,
+            "line_end": 1130,
+            "score": 0.013158,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1542,
+            "qualified_name": "file::argparse.py::_HelpAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1147,
+            "line_end": 1149,
+            "score": 0.012987,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1547,
+            "qualified_name": "file::argparse.py::_VersionAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1170,
+            "line_end": 1177,
+            "score": 0.012821,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1558,
+            "qualified_name": "file::argparse.py::_SubParsersAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1248,
+            "line_end": 1279,
+            "score": 0.012658,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1561,
+            "qualified_name": "file::argparse.py::_ExtendAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1282,
+            "line_end": 1286,
+            "score": 0.0125,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "plan_call_resolution",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "current",
+      "response_sha256": "ca6773ae34b374834ca948e3cce9a42bba45a2e2b436d3ba4b3c16e82cf6652d",
+      "request_ms": 38.354893011273816,
+      "peak_rss_kib": 41748,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 12036,
+            "qualified_name": "file::operator.py::call",
+            "name": "call",
+            "kind": "function",
+            "source_uri": "operator.py",
+            "line_start": 226,
+            "line_end": 228,
+            "score": 0.016393,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 14484,
+            "qualified_name": "file::subprocess.py::call",
+            "name": "call",
+            "kind": "function",
+            "source_uri": "subprocess.py",
+            "line_start": 381,
+            "line_end": 395,
+            "score": 0.016129,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2107,
+            "qualified_name": "file::asyncio/base_subprocess.py::BaseSubprocessTransport::_call",
+            "name": "_call",
+            "kind": "method",
+            "source_uri": "asyncio/base_subprocess.py",
+            "line_start": 194,
+            "line_end": 198,
+            "score": 0.015873,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 9631,
+            "qualified_name": "file::lib2to3/fixer_util.py::Call",
+            "name": "Call",
+            "kind": "function",
+            "source_uri": "lib2to3/fixer_util.py",
+            "line_start": 59,
+            "line_end": 64,
+            "score": 0.015625,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 17832,
+            "qualified_name": "file::unittest/mock.py::_Call",
+            "name": "_Call",
+            "kind": "class",
+            "source_uri": "unittest/mock.py",
+            "line_start": 2518,
+            "line_end": 2700,
+            "score": 0.015385,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 117,
+            "qualified_name": "file::_collections_abc.py::Callable::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_collections_abc.py",
+            "line_start": 546,
+            "line_end": 547,
+            "score": 0.015152,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1201,
+            "qualified_name": "file::_sitebuiltins.py::Quitter::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 19,
+            "line_end": 26,
+            "score": 0.014925,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1206,
+            "qualified_name": "file::_sitebuiltins.py::_Printer::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 67,
+            "line_end": 85,
+            "score": 0.014706,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1209,
+            "qualified_name": "file::_sitebuiltins.py::_Helper::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "_sitebuiltins.py",
+            "line_start": 101,
+            "line_end": 103,
+            "score": 0.014493,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1516,
+            "qualified_name": "file::argparse.py::Action::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 889,
+            "line_end": 890,
+            "score": 0.014286,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1519,
+            "qualified_name": "file::argparse.py::BooleanOptionalAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 945,
+            "line_end": 947,
+            "score": 0.014085,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1523,
+            "qualified_name": "file::argparse.py::_StoreAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 984,
+            "line_end": 985,
+            "score": 0.013889,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1526,
+            "qualified_name": "file::argparse.py::_StoreConstAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1007,
+            "line_end": 1008,
+            "score": 0.013699,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1533,
+            "qualified_name": "file::argparse.py::_AppendAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1076,
+            "line_end": 1080,
+            "score": 0.013514,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1536,
+            "qualified_name": "file::argparse.py::_AppendConstAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1103,
+            "line_end": 1107,
+            "score": 0.013333,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1539,
+            "qualified_name": "file::argparse.py::_CountAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1126,
+            "line_end": 1130,
+            "score": 0.013158,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1542,
+            "qualified_name": "file::argparse.py::_HelpAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1147,
+            "line_end": 1149,
+            "score": 0.012987,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1547,
+            "qualified_name": "file::argparse.py::_VersionAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1170,
+            "line_end": 1177,
+            "score": 0.012821,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1558,
+            "qualified_name": "file::argparse.py::_SubParsersAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1248,
+            "line_end": 1279,
+            "score": 0.012658,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 1561,
+            "qualified_name": "file::argparse.py::_ExtendAction::__call__",
+            "name": "__call__",
+            "kind": "method",
+            "source_uri": "argparse.py",
+            "line_start": 1282,
+            "line_end": 1286,
+            "score": 0.0125,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "ExtractionPipeline",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "baseline",
+      "response_sha256": "9a7712a5a134f509fa73843789d75b7e7d37df32ca8236fde0c8de890575822a",
+      "request_ms": 852.8119779948611,
+      "peak_rss_kib": 181788,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 12777,
+            "qualified_name": "file::pipes.py::Template::__init__",
+            "name": "__init__",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 88,
+            "line_end": 91,
+            "score": 0.919014,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12779,
+            "qualified_name": "file::pipes.py::Template::reset",
+            "name": "reset",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 97,
+            "line_end": 99,
+            "score": 0.918592,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12780,
+            "qualified_name": "file::pipes.py::Template::clone",
+            "name": "clone",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 101,
+            "line_end": 107,
+            "score": 0.912299,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12786,
+            "qualified_name": "file::pipes.py::Template::open_w",
+            "name": "open_w",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 165,
+            "line_end": 171,
+            "score": 0.908565,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12776,
+            "qualified_name": "file::pipes.py::Template",
+            "name": "Template",
+            "kind": "class",
+            "source_uri": "pipes.py",
+            "line_start": 85,
+            "line_end": 181,
+            "score": 0.90734,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14723,
+            "qualified_name": "file::tarfile.py::ExtractError",
+            "name": "ExtractError",
+            "kind": "class",
+            "source_uri": "tarfile.py",
+            "line_start": 273,
+            "line_end": 275,
+            "score": 0.906526,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 18474,
+            "qualified_name": "file::warnings.py::_warn_unawaited_coroutine::extract",
+            "name": "extract",
+            "kind": "function",
+            "source_uri": "warnings.py",
+            "line_start": 542,
+            "line_end": 545,
+            "score": 0.904252,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14870,
+            "qualified_name": "file::tarfile.py::TarFile::_extract_one",
+            "name": "_extract_one",
+            "kind": "method",
+            "source_uri": "tarfile.py",
+            "line_start": 2446,
+            "line_end": 2464,
+            "score": 0.903911,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 8155,
+            "qualified_name": "file::http/cookiejar.py::CookieJar::extract_cookies",
+            "name": "extract_cookies",
+            "kind": "method",
+            "source_uri": "http/cookiejar.py",
+            "line_start": 1680,
+            "line_end": 1690,
+            "score": 0.903175,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 20221,
+            "qualified_name": "file::zipfile/_path/__init__.py::_extract_text_encoding",
+            "name": "_extract_text_encoding",
+            "kind": "function",
+            "source_uri": "zipfile/_path/__init__.py",
+            "line_start": 184,
+            "line_end": 186,
+            "score": 0.902838,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 20177,
+            "qualified_name": "file::zipfile/__init__.py::ZipFile::extract",
+            "name": "extract",
+            "kind": "method",
+            "source_uri": "zipfile/__init__.py",
+            "line_start": 1741,
+            "line_end": 1753,
+            "score": 0.902358,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2289,
+            "qualified_name": "file::asyncio/format_helpers.py::extract_stack",
+            "name": "extract_stack",
+            "kind": "function",
+            "source_uri": "asyncio/format_helpers.py",
+            "line_start": 62,
+            "line_end": 76,
+            "score": 0.902118,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 16639,
+            "qualified_name": "file::traceback.py::extract_stack",
+            "name": "extract_stack",
+            "kind": "function",
+            "source_uri": "traceback.py",
+            "line_start": 221,
+            "line_end": 234,
+            "score": 0.901638,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 17645,
+            "qualified_name": "file::unittest/mock.py::_extract_mock",
+            "name": "_extract_mock",
+            "kind": "function",
+            "source_uri": "unittest/mock.py",
+            "line_start": 81,
+            "line_end": 87,
+            "score": 0.901556,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 5020,
+            "qualified_name": "file::doctest.py::_extract_future_flags",
+            "name": "_extract_future_flags",
+            "kind": "function",
+            "source_uri": "doctest.py",
+            "line_start": 183,
+            "line_end": 193,
+            "score": 0.900406,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12784,
+            "qualified_name": "file::pipes.py::Template::open",
+            "name": "open",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 145,
+            "line_end": 153,
+            "score": 0.900375,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12785,
+            "qualified_name": "file::pipes.py::Template::open_r",
+            "name": "open_r",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 155,
+            "line_end": 163,
+            "score": 0.900375,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14868,
+            "qualified_name": "file::tarfile.py::TarFile::extract",
+            "name": "extract",
+            "kind": "method",
+            "source_uri": "tarfile.py",
+            "line_start": 2395,
+            "line_end": 2414,
+            "score": 0.900004,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12775,
+            "qualified_name": "file::pipes.py",
+            "name": "pipes.py",
+            "kind": "file",
+            "source_uri": "pipes.py",
+            "line_start": 1,
+            "line_end": 251,
+            "score": 0.899765,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11639,
+            "qualified_name": "file::multiprocessing/shared_memory.py::ShareableList::_extract_recreation_code",
+            "name": "_extract_recreation_code",
+            "kind": "method",
+            "source_uri": "multiprocessing/shared_memory.py",
+            "line_start": 285,
+            "line_end": 296,
+            "score": 0.898876,
+            "reasons": [
+              "source_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "ExtractionPipeline",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "current",
+      "response_sha256": "9a7712a5a134f509fa73843789d75b7e7d37df32ca8236fde0c8de890575822a",
+      "request_ms": 490.5374529771507,
+      "peak_rss_kib": 114116,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 12777,
+            "qualified_name": "file::pipes.py::Template::__init__",
+            "name": "__init__",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 88,
+            "line_end": 91,
+            "score": 0.919014,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12779,
+            "qualified_name": "file::pipes.py::Template::reset",
+            "name": "reset",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 97,
+            "line_end": 99,
+            "score": 0.918592,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12780,
+            "qualified_name": "file::pipes.py::Template::clone",
+            "name": "clone",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 101,
+            "line_end": 107,
+            "score": 0.912299,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12786,
+            "qualified_name": "file::pipes.py::Template::open_w",
+            "name": "open_w",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 165,
+            "line_end": 171,
+            "score": 0.908565,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12776,
+            "qualified_name": "file::pipes.py::Template",
+            "name": "Template",
+            "kind": "class",
+            "source_uri": "pipes.py",
+            "line_start": 85,
+            "line_end": 181,
+            "score": 0.90734,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14723,
+            "qualified_name": "file::tarfile.py::ExtractError",
+            "name": "ExtractError",
+            "kind": "class",
+            "source_uri": "tarfile.py",
+            "line_start": 273,
+            "line_end": 275,
+            "score": 0.906526,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 18474,
+            "qualified_name": "file::warnings.py::_warn_unawaited_coroutine::extract",
+            "name": "extract",
+            "kind": "function",
+            "source_uri": "warnings.py",
+            "line_start": 542,
+            "line_end": 545,
+            "score": 0.904252,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14870,
+            "qualified_name": "file::tarfile.py::TarFile::_extract_one",
+            "name": "_extract_one",
+            "kind": "method",
+            "source_uri": "tarfile.py",
+            "line_start": 2446,
+            "line_end": 2464,
+            "score": 0.903911,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 8155,
+            "qualified_name": "file::http/cookiejar.py::CookieJar::extract_cookies",
+            "name": "extract_cookies",
+            "kind": "method",
+            "source_uri": "http/cookiejar.py",
+            "line_start": 1680,
+            "line_end": 1690,
+            "score": 0.903175,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 20221,
+            "qualified_name": "file::zipfile/_path/__init__.py::_extract_text_encoding",
+            "name": "_extract_text_encoding",
+            "kind": "function",
+            "source_uri": "zipfile/_path/__init__.py",
+            "line_start": 184,
+            "line_end": 186,
+            "score": 0.902838,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 20177,
+            "qualified_name": "file::zipfile/__init__.py::ZipFile::extract",
+            "name": "extract",
+            "kind": "method",
+            "source_uri": "zipfile/__init__.py",
+            "line_start": 1741,
+            "line_end": 1753,
+            "score": 0.902358,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2289,
+            "qualified_name": "file::asyncio/format_helpers.py::extract_stack",
+            "name": "extract_stack",
+            "kind": "function",
+            "source_uri": "asyncio/format_helpers.py",
+            "line_start": 62,
+            "line_end": 76,
+            "score": 0.902118,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 16639,
+            "qualified_name": "file::traceback.py::extract_stack",
+            "name": "extract_stack",
+            "kind": "function",
+            "source_uri": "traceback.py",
+            "line_start": 221,
+            "line_end": 234,
+            "score": 0.901638,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 17645,
+            "qualified_name": "file::unittest/mock.py::_extract_mock",
+            "name": "_extract_mock",
+            "kind": "function",
+            "source_uri": "unittest/mock.py",
+            "line_start": 81,
+            "line_end": 87,
+            "score": 0.901556,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 5020,
+            "qualified_name": "file::doctest.py::_extract_future_flags",
+            "name": "_extract_future_flags",
+            "kind": "function",
+            "source_uri": "doctest.py",
+            "line_start": 183,
+            "line_end": 193,
+            "score": 0.900406,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12784,
+            "qualified_name": "file::pipes.py::Template::open",
+            "name": "open",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 145,
+            "line_end": 153,
+            "score": 0.900375,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12785,
+            "qualified_name": "file::pipes.py::Template::open_r",
+            "name": "open_r",
+            "kind": "method",
+            "source_uri": "pipes.py",
+            "line_start": 155,
+            "line_end": 163,
+            "score": 0.900375,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14868,
+            "qualified_name": "file::tarfile.py::TarFile::extract",
+            "name": "extract",
+            "kind": "method",
+            "source_uri": "tarfile.py",
+            "line_start": 2395,
+            "line_end": 2414,
+            "score": 0.900004,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 12775,
+            "qualified_name": "file::pipes.py",
+            "name": "pipes.py",
+            "kind": "file",
+            "source_uri": "pipes.py",
+            "line_start": 1,
+            "line_end": 251,
+            "score": 0.899765,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11639,
+            "qualified_name": "file::multiprocessing/shared_memory.py::ShareableList::_extract_recreation_code",
+            "name": "_extract_recreation_code",
+            "kind": "method",
+            "source_uri": "multiprocessing/shared_memory.py",
+            "line_start": 285,
+            "line_end": 296,
+            "score": 0.898876,
+            "reasons": [
+              "source_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "rebuild_fts",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "baseline",
+      "response_sha256": "d565ba334dc6a4afdf2a424cba09a1446f8e8f3f453b2f4b9f4cc7b227a8f946",
+      "request_ms": 525.102974002948,
+      "peak_rss_kib": 170088,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 11176,
+            "qualified_name": "file::multiprocessing/managers.py::rebuild_as_list",
+            "name": "rebuild_as_list",
+            "kind": "function",
+            "source_uri": "multiprocessing/managers.py",
+            "line_start": 52,
+            "line_end": 53,
+            "score": 0.016393,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11337,
+            "qualified_name": "file::multiprocessing/pool.py::rebuild_exc",
+            "name": "rebuild_exc",
+            "kind": "function",
+            "source_uri": "multiprocessing/pool.py",
+            "line_start": 72,
+            "line_end": 74,
+            "score": 0.016129,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 4205,
+            "qualified_name": "file::concurrent/futures/process.py::_rebuild_exc",
+            "name": "_rebuild_exc",
+            "kind": "function",
+            "source_uri": "concurrent/futures/process.py",
+            "line_start": 146,
+            "line_end": 148,
+            "score": 0.015873,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11247,
+            "qualified_name": "file::multiprocessing/managers.py::RebuildProxy",
+            "name": "RebuildProxy",
+            "kind": "function",
+            "source_uri": "multiprocessing/managers.py",
+            "line_start": 937,
+            "line_end": 952,
+            "score": 0.015625,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11157,
+            "qualified_name": "file::multiprocessing/heap.py::rebuild_arena",
+            "name": "rebuild_arena",
+            "kind": "function",
+            "source_uri": "multiprocessing/heap.py",
+            "line_start": 106,
+            "line_end": 107,
+            "score": 0.015385,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11669,
+            "qualified_name": "file::multiprocessing/sharedctypes.py::rebuild_ctype",
+            "name": "rebuild_ctype",
+            "kind": "function",
+            "source_uri": "multiprocessing/sharedctypes.py",
+            "line_start": 135,
+            "line_end": 142,
+            "score": 0.015152,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11582,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_socket",
+            "name": "_rebuild_socket",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 237,
+            "line_end": 238,
+            "score": 0.014925,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11584,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_socket@245",
+            "name": "_rebuild_socket",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 245,
+            "line_end": 247,
+            "score": 0.014706,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11579,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_partial",
+            "name": "_rebuild_partial",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 225,
+            "line_end": 226,
+            "score": 0.014493,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11005,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_connection",
+            "name": "rebuild_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1156,
+            "line_end": 1158,
+            "score": 0.014286,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11010,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_connection@1175",
+            "name": "rebuild_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1175,
+            "line_end": 1177,
+            "score": 0.014085,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11007,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_pipe_connection",
+            "name": "rebuild_pipe_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1166,
+            "line_end": 1168,
+            "score": 0.013889,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 20855,
+            "qualified_name": "stub::import::_multiprocessing::SemLock._rebuild",
+            "name": "SemLock._rebuild",
+            "kind": "function",
+            "source_uri": null,
+            "line_start": null,
+            "line_end": null,
+            "score": 0.013699,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 13,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 13,
+              "total": 13,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "rebuild_fts",
+      "kind": "literal",
+      "iteration": 0,
+      "variant": "current",
+      "response_sha256": "d565ba334dc6a4afdf2a424cba09a1446f8e8f3f453b2f4b9f4cc7b227a8f946",
+      "request_ms": 24.18496401514858,
+      "peak_rss_kib": 38488,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 11176,
+            "qualified_name": "file::multiprocessing/managers.py::rebuild_as_list",
+            "name": "rebuild_as_list",
+            "kind": "function",
+            "source_uri": "multiprocessing/managers.py",
+            "line_start": 52,
+            "line_end": 53,
+            "score": 0.016393,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11337,
+            "qualified_name": "file::multiprocessing/pool.py::rebuild_exc",
+            "name": "rebuild_exc",
+            "kind": "function",
+            "source_uri": "multiprocessing/pool.py",
+            "line_start": 72,
+            "line_end": 74,
+            "score": 0.016129,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 4205,
+            "qualified_name": "file::concurrent/futures/process.py::_rebuild_exc",
+            "name": "_rebuild_exc",
+            "kind": "function",
+            "source_uri": "concurrent/futures/process.py",
+            "line_start": 146,
+            "line_end": 148,
+            "score": 0.015873,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11247,
+            "qualified_name": "file::multiprocessing/managers.py::RebuildProxy",
+            "name": "RebuildProxy",
+            "kind": "function",
+            "source_uri": "multiprocessing/managers.py",
+            "line_start": 937,
+            "line_end": 952,
+            "score": 0.015625,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11157,
+            "qualified_name": "file::multiprocessing/heap.py::rebuild_arena",
+            "name": "rebuild_arena",
+            "kind": "function",
+            "source_uri": "multiprocessing/heap.py",
+            "line_start": 106,
+            "line_end": 107,
+            "score": 0.015385,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11669,
+            "qualified_name": "file::multiprocessing/sharedctypes.py::rebuild_ctype",
+            "name": "rebuild_ctype",
+            "kind": "function",
+            "source_uri": "multiprocessing/sharedctypes.py",
+            "line_start": 135,
+            "line_end": 142,
+            "score": 0.015152,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11582,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_socket",
+            "name": "_rebuild_socket",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 237,
+            "line_end": 238,
+            "score": 0.014925,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11584,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_socket@245",
+            "name": "_rebuild_socket",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 245,
+            "line_end": 247,
+            "score": 0.014706,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11579,
+            "qualified_name": "file::multiprocessing/reduction.py::_rebuild_partial",
+            "name": "_rebuild_partial",
+            "kind": "function",
+            "source_uri": "multiprocessing/reduction.py",
+            "line_start": 225,
+            "line_end": 226,
+            "score": 0.014493,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11005,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_connection",
+            "name": "rebuild_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1156,
+            "line_end": 1158,
+            "score": 0.014286,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11010,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_connection@1175",
+            "name": "rebuild_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1175,
+            "line_end": 1177,
+            "score": 0.014085,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 11007,
+            "qualified_name": "file::multiprocessing/connection.py::rebuild_pipe_connection",
+            "name": "rebuild_pipe_connection",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1166,
+            "line_end": 1168,
+            "score": 0.013889,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 20855,
+            "qualified_name": "stub::import::_multiprocessing::SemLock._rebuild",
+            "name": "SemLock._rebuild",
+            "kind": "function",
+            "source_uri": null,
+            "line_start": null,
+            "line_end": null,
+            "score": 0.013699,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 13,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 13,
+              "total": 13,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "plncalresoluton",
+      "kind": "fuzzy",
+      "iteration": 0,
+      "variant": "baseline",
+      "response_sha256": "7d665dce714ead4662a1635328488b8065c048acecd1629e4a52e2689c2c6c5e",
+      "request_ms": 845.7419179903809,
+      "peak_rss_kib": 180680,
+      "result": {
+        "operation": "search",
+        "hits": [],
+        "total": 0,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 0,
+              "total": 0,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "plncalresoluton",
+      "kind": "fuzzy",
+      "iteration": 0,
+      "variant": "current",
+      "response_sha256": "7d665dce714ead4662a1635328488b8065c048acecd1629e4a52e2689c2c6c5e",
+      "request_ms": 510.3176179982256,
+      "peak_rss_kib": 114544,
+      "result": {
+        "operation": "search",
+        "hits": [],
+        "total": 0,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 0,
+              "total": 0,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "renew lease deadline",
+      "kind": "description",
+      "iteration": 0,
+      "variant": "baseline",
+      "response_sha256": "0b089b6fdd6c8ab1829e0d1eea4c6aedf328d8b97d57ca70dbe7932d0cee6be8",
+      "request_ms": 840.8639429835603,
+      "peak_rss_kib": 182228,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 2969,
+            "qualified_name": "file::asyncio/timeouts.py::Timeout::when",
+            "name": "when",
+            "kind": "method",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 46,
+            "line_end": 48,
+            "score": 0.914655,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11002,
+            "qualified_name": "file::multiprocessing/connection.py::wait@1122",
+            "name": "wait",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1122,
+            "line_end": 1143,
+            "score": 0.910373,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11510,
+            "qualified_name": "file::multiprocessing/queues.py::Queue::get",
+            "name": "get",
+            "kind": "method",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 98,
+            "line_end": 122,
+            "score": 0.907949,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14079,
+            "qualified_name": "file::socketserver.py::BaseServer::handle_request",
+            "name": "handle_request",
+            "kind": "method",
+            "source_uri": "socketserver.py",
+            "line_start": 276,
+            "line_end": 303,
+            "score": 0.903576,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14909,
+            "qualified_name": "file::telnetlib.py::Telnet::read_until",
+            "name": "read_until",
+            "kind": "method",
+            "source_uri": "telnetlib.py",
+            "line_start": 298,
+            "line_end": 333,
+            "score": 0.895382,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2977,
+            "qualified_name": "file::asyncio/timeouts.py::timeout_at",
+            "name": "timeout_at",
+            "kind": "function",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 149,
+            "line_end": 168,
+            "score": 0.876207,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14927,
+            "qualified_name": "file::telnetlib.py::Telnet::expect",
+            "name": "expect",
+            "kind": "method",
+            "source_uri": "telnetlib.py",
+            "line_start": 589,
+            "line_end": 643,
+            "score": 0.870051,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13677,
+            "qualified_name": "file::sched.py::scheduler::run",
+            "name": "run",
+            "kind": "method",
+            "source_uri": "sched.py",
+            "line_start": 103,
+            "line_end": 152,
+            "score": 0.823873,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2964,
+            "qualified_name": "file::asyncio/timeouts.py",
+            "name": "asyncio/timeouts.py",
+            "kind": "file",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 1,
+            "line_end": 169,
+            "score": 0.796874,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14072,
+            "qualified_name": "file::socketserver.py::BaseServer",
+            "name": "BaseServer",
+            "kind": "class",
+            "source_uri": "socketserver.py",
+            "line_start": 155,
+            "line_end": 389,
+            "score": 0.768317,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2967,
+            "qualified_name": "file::asyncio/timeouts.py::Timeout",
+            "name": "Timeout",
+            "kind": "class",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 27,
+            "line_end": 126,
+            "score": 0.760422,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11503,
+            "qualified_name": "file::multiprocessing/queues.py::Queue",
+            "name": "Queue",
+            "kind": "class",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 35,
+            "line_end": 303,
+            "score": 0.75034,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13670,
+            "qualified_name": "file::sched.py::scheduler",
+            "name": "scheduler",
+            "kind": "class",
+            "source_uri": "sched.py",
+            "line_start": 51,
+            "line_end": 167,
+            "score": 0.737986,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11502,
+            "qualified_name": "file::multiprocessing/queues.py",
+            "name": "multiprocessing/queues.py",
+            "kind": "file",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 1,
+            "line_end": 402,
+            "score": 0.732469,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14899,
+            "qualified_name": "file::telnetlib.py::Telnet",
+            "name": "Telnet",
+            "kind": "class",
+            "source_uri": "telnetlib.py",
+            "line_start": 144,
+            "line_end": 649,
+            "score": 0.705342,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13669,
+            "qualified_name": "file::sched.py",
+            "name": "sched.py",
+            "kind": "file",
+            "source_uri": "sched.py",
+            "line_start": 1,
+            "line_end": 168,
+            "score": 0.652736,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2335,
+            "qualified_name": "file::asyncio/locks.py::Lock::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 124,
+            "line_end": 139,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2359,
+            "qualified_name": "file::asyncio/locks.py::Semaphore::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 399,
+            "line_end": 406,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2363,
+            "qualified_name": "file::asyncio/locks.py::BoundedSemaphore::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 431,
+            "line_end": 434,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 8470,
+            "qualified_name": "file::importlib/_bootstrap.py::_ModuleLock::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "importlib/_bootstrap.py",
+            "line_start": 372,
+            "line_end": 383,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": "renew lease deadline",
+      "kind": "description",
+      "iteration": 0,
+      "variant": "current",
+      "response_sha256": "0b089b6fdd6c8ab1829e0d1eea4c6aedf328d8b97d57ca70dbe7932d0cee6be8",
+      "request_ms": 502.8577980119735,
+      "peak_rss_kib": 114488,
+      "result": {
+        "operation": "search",
+        "hits": [
+          {
+            "id": 2969,
+            "qualified_name": "file::asyncio/timeouts.py::Timeout::when",
+            "name": "when",
+            "kind": "method",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 46,
+            "line_end": 48,
+            "score": 0.914655,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11002,
+            "qualified_name": "file::multiprocessing/connection.py::wait@1122",
+            "name": "wait",
+            "kind": "function",
+            "source_uri": "multiprocessing/connection.py",
+            "line_start": 1122,
+            "line_end": 1143,
+            "score": 0.910373,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11510,
+            "qualified_name": "file::multiprocessing/queues.py::Queue::get",
+            "name": "get",
+            "kind": "method",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 98,
+            "line_end": 122,
+            "score": 0.907949,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14079,
+            "qualified_name": "file::socketserver.py::BaseServer::handle_request",
+            "name": "handle_request",
+            "kind": "method",
+            "source_uri": "socketserver.py",
+            "line_start": 276,
+            "line_end": 303,
+            "score": 0.903576,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14909,
+            "qualified_name": "file::telnetlib.py::Telnet::read_until",
+            "name": "read_until",
+            "kind": "method",
+            "source_uri": "telnetlib.py",
+            "line_start": 298,
+            "line_end": 333,
+            "score": 0.895382,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2977,
+            "qualified_name": "file::asyncio/timeouts.py::timeout_at",
+            "name": "timeout_at",
+            "kind": "function",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 149,
+            "line_end": 168,
+            "score": 0.876207,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14927,
+            "qualified_name": "file::telnetlib.py::Telnet::expect",
+            "name": "expect",
+            "kind": "method",
+            "source_uri": "telnetlib.py",
+            "line_start": 589,
+            "line_end": 643,
+            "score": 0.870051,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13677,
+            "qualified_name": "file::sched.py::scheduler::run",
+            "name": "run",
+            "kind": "method",
+            "source_uri": "sched.py",
+            "line_start": 103,
+            "line_end": 152,
+            "score": 0.823873,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2964,
+            "qualified_name": "file::asyncio/timeouts.py",
+            "name": "asyncio/timeouts.py",
+            "kind": "file",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 1,
+            "line_end": 169,
+            "score": 0.796874,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14072,
+            "qualified_name": "file::socketserver.py::BaseServer",
+            "name": "BaseServer",
+            "kind": "class",
+            "source_uri": "socketserver.py",
+            "line_start": 155,
+            "line_end": 389,
+            "score": 0.768317,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2967,
+            "qualified_name": "file::asyncio/timeouts.py::Timeout",
+            "name": "Timeout",
+            "kind": "class",
+            "source_uri": "asyncio/timeouts.py",
+            "line_start": 27,
+            "line_end": 126,
+            "score": 0.760422,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11503,
+            "qualified_name": "file::multiprocessing/queues.py::Queue",
+            "name": "Queue",
+            "kind": "class",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 35,
+            "line_end": 303,
+            "score": 0.75034,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13670,
+            "qualified_name": "file::sched.py::scheduler",
+            "name": "scheduler",
+            "kind": "class",
+            "source_uri": "sched.py",
+            "line_start": 51,
+            "line_end": 167,
+            "score": 0.737986,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 11502,
+            "qualified_name": "file::multiprocessing/queues.py",
+            "name": "multiprocessing/queues.py",
+            "kind": "file",
+            "source_uri": "multiprocessing/queues.py",
+            "line_start": 1,
+            "line_end": 402,
+            "score": 0.732469,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 14899,
+            "qualified_name": "file::telnetlib.py::Telnet",
+            "name": "Telnet",
+            "kind": "class",
+            "source_uri": "telnetlib.py",
+            "line_start": 144,
+            "line_end": 649,
+            "score": 0.705342,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 13669,
+            "qualified_name": "file::sched.py",
+            "name": "sched.py",
+            "kind": "file",
+            "source_uri": "sched.py",
+            "line_start": 1,
+            "line_end": 168,
+            "score": 0.652736,
+            "reasons": [
+              "source_match"
+            ]
+          },
+          {
+            "id": 2335,
+            "qualified_name": "file::asyncio/locks.py::Lock::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 124,
+            "line_end": 139,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2359,
+            "qualified_name": "file::asyncio/locks.py::Semaphore::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 399,
+            "line_end": 406,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 2363,
+            "qualified_name": "file::asyncio/locks.py::BoundedSemaphore::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "asyncio/locks.py",
+            "line_start": 431,
+            "line_end": 434,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          },
+          {
+            "id": 8470,
+            "qualified_name": "file::importlib/_bootstrap.py::_ModuleLock::release",
+            "name": "release",
+            "kind": "method",
+            "source_uri": "importlib/_bootstrap.py",
+            "line_start": 372,
+            "line_end": 383,
+            "score": 0.0,
+            "reasons": [
+              "name_match"
+            ]
+          }
+        ],
+        "total": 20,
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500,
+          "pagination": {
+            "hits": {
+              "offset": 0,
+              "limit": 50,
+              "returned": 20,
+              "total": 20,
+              "has_more": false
+            }
+          }
+        },
+        "_hints": {
+          "next_steps": [
+            {
+              "tool": "traverse",
+              "suggestion": "Walk the call graph around a matched symbol"
+            },
+            {
+              "tool": "impact",
+              "suggestion": "Check the blast radius of a matched symbol"
+            },
+            {
+              "tool": "paths",
+              "suggestion": "Find call paths between a matched symbol and another"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "summaries": [
+    {
+      "query": "plan_call_resolution",
+      "kind": "literal",
+      "baseline_ms": 640.9323039988521,
+      "baseline_rss_kib": 169684,
+      "current_ms": 38.354893011273816,
+      "current_rss_kib": 41748
+    },
+    {
+      "query": "ExtractionPipeline",
+      "kind": "literal",
+      "baseline_ms": 852.8119779948611,
+      "baseline_rss_kib": 181788,
+      "current_ms": 490.5374529771507,
+      "current_rss_kib": 114116
+    },
+    {
+      "query": "rebuild_fts",
+      "kind": "literal",
+      "baseline_ms": 525.102974002948,
+      "baseline_rss_kib": 170088,
+      "current_ms": 24.18496401514858,
+      "current_rss_kib": 38488
+    },
+    {
+      "query": "plncalresoluton",
+      "kind": "fuzzy",
+      "baseline_ms": 845.7419179903809,
+      "baseline_rss_kib": 180680,
+      "current_ms": 510.3176179982256,
+      "current_rss_kib": 114544
+    },
+    {
+      "query": "renew lease deadline",
+      "kind": "description",
+      "baseline_ms": 840.8639429835603,
+      "baseline_rss_kib": 182228,
+      "current_ms": 502.8577980119735,
+      "current_rss_kib": 114488
+    }
+  ],
+  "complete_response_parity": true,
+  "limitations": [
+    "One-shot tool search only; persistent MCP graph reuse is unchanged",
+    "Prepared projections, warm OS caches, fresh process per sample",
+    "Request timing excludes interpreter/import startup",
+    "A description fallback can materialize all nodes",
+    "No search-ranking or retrieval-policy change"
+  ],
+  "nodes": 21109,
+  "edges": 60120,
+  "prepared_database_sha256": "fe19a24b460f0012044ca7d8be7a61cc342f5f7a0aae657c3d8d997c8d73413f"
+}

@@ -2,19 +2,16 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("crlf", [False, True])
 def test_go_definition_source(tmp_path, native, crlf):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
     expected = {
         "Box": "Box struct {\n Value int\n}",
         "Alias": "Alias = Box",
@@ -39,14 +36,12 @@ def test_go_definition_source(tmp_path, native, crlf):
     assert actual == expected
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 def test_go_function_source_cap_preserves_utf8(tmp_path, native):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_go_file as extract
     else:
-        from graphician.extraction.languages.parsers.go import extract_file as extract
+        from graphician._extract.extractors import extract_go_file as extract
     declaration = "func Run() { /*" + "é" * 6000 + "*/ }"
     path = tmp_path / "sample.go"
     path.write_text("package sample\n" + declaration)

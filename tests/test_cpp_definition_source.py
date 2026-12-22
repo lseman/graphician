@@ -2,19 +2,16 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("shape", ["plain", "crlf", "capped"])
 def test_cpp_definition_source(tmp_path, native, shape):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_cpp_file as extract
     else:
-        from graphician.extraction.languages.parsers.cpp import extract_file as extract
+        from graphician._extract.extractors import extract_cpp_file as extract
     function = "void run() {\n helper();\n}"
     if shape == "capped":
         function = "void run() { /*" + "é" * 6000 + "*/ }"

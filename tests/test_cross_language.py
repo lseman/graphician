@@ -9,7 +9,6 @@ from graphician.extraction.cross_language import (
     CrossLanguageRegistry,
     FFIBoundary,
     _detect_ffi_boundaries,
-    _infer_stub_dialect,
     build_cross_language_registry,
     enrich_with_cross_language_data,
     resolve_cross_language_calls,
@@ -113,23 +112,6 @@ class TestEnrichCrossLanguage:
         assert "unresolved_remaining" in stats
 
 
-class TestStubDialectInference:
-    def test_infer_rust_dialect(self):
-        assert _infer_stub_dialect("Vec") == "rust"
-        assert _infer_stub_dialect("HashMap") == "rust"
-        assert _infer_stub_dialect("Result") == "rust"
-
-    def test_infer_cpp_dialect(self):
-        assert _infer_stub_dialect("vector") == "cpp"
-        assert _infer_stub_dialect("shared_ptr") == "cpp"
-
-    def test_infer_javascript_dialect(self):
-        assert _infer_stub_dialect("Promise") == "javascript"
-        assert _infer_stub_dialect("Buffer") == "javascript"
-
-    def test_default_python(self):
-        assert _infer_stub_dialect("MyCustomType") == "python"
-        assert _infer_stub_dialect("List") == "python"
 
 
 def test_cross_language_removes_exact_placeholders_and_preserves_other_calls():

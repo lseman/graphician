@@ -223,14 +223,6 @@ def compute_risk(
         else:
             level = "LOW"
 
-        # Legacy keys for backward compatibility
-        # test: 0 if tested (1+ tests), 1 if not (old semantics)
-        legacy_test = 0.0 if test < 0.30 else 1.0
-        # structural: callers/20 scaled to old-style range (old used in+out degree)
-        legacy_structural = min((callers + flow + community) / 0.4 * 0.10, 1.0) if callers > 0 else 0.0
-        # security: keep original per-keyword style for compatibility
-        legacy_security = security
-
         results.append({
             "qualified_name": node.qualified_name,
             "kind": node.kind.value,
@@ -238,10 +230,6 @@ def compute_risk(
             "level": level,
             "factors": factors,
             "reasons": reasons,
-            # Backward compatibility keys
-            "test": legacy_test,
-            "structural": legacy_structural,
-            "security": legacy_security,
         })
 
     results.sort(key=lambda r: r["overall"], reverse=True)

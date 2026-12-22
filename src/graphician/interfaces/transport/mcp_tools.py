@@ -6,8 +6,7 @@ inputSchema — replacing the monolithic single-tool approach used previously.
 This module provides:
 - TOOL_DEFS: ordered list of all tool definition dicts (tools/list format)
 - TOOL_MAP: name -> tool_definition lookup
-- TOOL_HANDLER_MAP: name -> callable handler function
-- dispatch_tool: unified dispatcher that routes tool calls to handlers
+- OPERATION_ALIASES: advertised tool names mapped to operation names
 
 The tool set is organized into categories:
   Query tools: search_graph, query_graph, get_code_snippet, etc.
@@ -244,8 +243,11 @@ TOOL_DEFS = [
         {
             "type": "object",
             "properties": {
-                "diff": {"type": "string", "description": "Git diff content or file paths"},
-                "base": {"type": "string", "description": "Base ref (e.g., 'main', 'HEAD~1')"},
+                "diff": {"type": "string", "description": "Explicit unified Git patch (optional)"},
+                "base": {"type": "string", "default": "HEAD~1", "description": "Base commit ref"},
+                "mode": {"type": "string", "enum": ["worktree", "committed", "staged", "unstaged"], "default": "worktree"},
+                "max_depth": {"type": "integer", "minimum": 0, "maximum": 8, "default": 2},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 25},
             },
         },
     ),
@@ -309,10 +311,13 @@ TOOL_DEFS = [
     _tool(
         "bridge_nodes",
         "Find bridge/chokepoint nodes — symbols that connect different communities. "
-        "Changes to these have cross-community impact.",
+        "Changes to these have cross-community impact. Returns an explicit error on deadline exhaustion.",
         {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 25},
+                "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000},
+            },
         },
     ),
 
@@ -662,27 +667,7 @@ TOOL_DEFS = [
         },
     ),
 
-    # ── Backward Compatibility ────────────────────────────────────────
 
-    _tool(
-        "graphician",
-        "Legacy unified tool. Prefer using specific tools (search_graph, trace_path, etc.) "
-        "for better agent tool selection. Accepts 'operation' + 'params' for backward compatibility.",
-        {
-            "type": "object",
-            "properties": {
-                "operation": {
-                    "type": "string",
-                    "description": "Legacy operation name (e.g., minimal_context, search, impact)",
-                },
-                "params": {
-                    "type": "object",
-                    "description": "Operation-specific parameters",
-                },
-            },
-            "required": ["operation"],
-        },
-    ),
 ]
 
 
@@ -705,3 +690,16 @@ def get_tool_description(name: str) -> str | None:
     """Get description for a tool by name."""
     tool = TOOL_MAP.get(name)
     return tool.get("description") if tool else None
+
+
+# Do not advertise schemas for operations that have no implementation yet.
+UNIMPLEMENTED_TOOLS = frozenset({
+    "query_graph", "get_code_snippet", "get_file_outline", "get_graph_schema",
+    "get_architecture", "trace_path",
+})
+OPERATION_ALIASES = {
+    "search_graph": "search", "paths_between": "paths",
+    "impact_analysis": "impact", "traverse_graph": "traverse",
+    "risk_assessment": "risk", "dependency_cycles": "cycles",
+    "core_decomposition": "core",
+}

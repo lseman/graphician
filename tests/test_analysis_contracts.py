@@ -10,7 +10,7 @@ from graphician.analysis.context_pack import (
 )
 from graphician.analysis.counterfactual import run_without_edges
 from graphician.analysis.dedup import deduplicate_nodes
-from graphician.analysis.dedup.lsh import LshIndex, lsh_candidate_pairs
+from graphician.analysis.dedup.lsh import lsh_candidate_pairs
 from graphician.analysis.dedup.minhash import MinHash, shingle
 from graphician.analysis.dedup.normalize import (
     normalize_label,
@@ -78,11 +78,6 @@ def test_dedup_primitives_and_pipeline_group_near_duplicate_labels() -> None:
 
     signature = MinHash.from_iter(["abc", "bcd"], 8)
     assert signature.jaccard(signature) == 1.0
-    index = LshIndex(2, 4)
-    _graph_obj, ids = _graph()
-    index.add(signature, ids[0])
-    assert ids[0] in index.get_candidates(signature)
-
     options = DedupOptions(
         entropy_gate=0,
         shingle_size=2,

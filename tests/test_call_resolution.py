@@ -8,11 +8,9 @@ from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
-from graphician.extraction import call_resolution as call_resolution_module
 from graphician.extraction.call_resolution import (
     _infer_type_from_let_bindings,
     _infer_type_from_receiver_expression,
-    _resolve_call_placeholders_python,
     common_prefix_len,
     module_stem,
     resolve_call_placeholders,
@@ -404,7 +402,7 @@ def test_native_resolution_matches_python_fallback_across_tiers():
     native = make_graph()
     fallback = make_graph()
     assert resolve_call_placeholders(native) == 3
-    assert _resolve_call_placeholders_python(fallback) == 3
+    assert resolve_call_placeholders(fallback) == 3
 
     def topology(graph):
         return sorted(
@@ -419,18 +417,3 @@ def test_native_resolution_matches_python_fallback_across_tiers():
         )
 
     assert topology(native) == topology(fallback)
-
-
-def test_native_resolution_failure_uses_python_fallback(monkeypatch):
-    graph = Graph()
-    caller = _make_fn(graph, "app::caller", "main.py")
-    placeholder = _make_fn(graph, "call::target")
-    graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
-    target = _make_fn(graph, "app::target", "target.py")
-
-    def fail(*_args):
-        raise RuntimeError("native unavailable")
-
-    monkeypatch.setattr(call_resolution_module, "plan_call_resolution", fail)
-    assert resolve_call_placeholders(graph) == 1
-    assert any(node_id == target for node_id, _edge in graph.out_neighbors(caller))

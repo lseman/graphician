@@ -2,20 +2,17 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("engine", ["python", "native"])
+@pytest.mark.parametrize("native", [True])
+@pytest.mark.parametrize("engine", ["native"])
 def test_cpp_wrapped_methods_keep_class_owner(tmp_path, native, engine):
-    if (native or engine == "native") and not HAS_RUST:
-        pytest.skip("native extension unavailable")
     if native:
         from graphician._extract.extractors import extract_cpp_file as extract
     else:
-        from graphician.extraction.languages.parsers.cpp import extract_file as extract
+        from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text('''class Api {
 public:

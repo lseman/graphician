@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .lsh import LshIndex, lsh_candidate_pairs
+from .lsh import lsh_candidate_pairs
 from .minhash import MinHash, shingle
 from .normalize import normalize_label, passes_entropy_gate, shannon_entropy
 from .similarity import jaro_winkler
@@ -12,7 +12,6 @@ from .union_find import UnionFind, deduplicate_nodes
 __all__ = [
     "DedupOptions",
     "DedupResult",
-    "LshIndex",
     "MinHash",
     "UnionFind",
     "deduplicate_nodes",

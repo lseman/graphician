@@ -22,7 +22,6 @@ Optimized versions use numpy for batch operations.
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass, field
 
 from ..core.edge import EdgeKind
@@ -144,39 +143,14 @@ def find_paths(graph: Graph, q: PathQuery) -> list[list[NodeId]]:
     from .native import native_graph
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        paths = snapshot.paths(
-            q.from_id.value,
-            q.to_id.value if q.to_id is not None else None,
-            q.max_hops,
-            [kind.value for kind in q.edge_kinds] if q.edge_kinds else None,
-            q.min_confidence,
-        )
-        return [[NodeId(node_id) for node_id in path] for path in paths]
-
-    results: list[list[NodeId]] = []
-    queue: deque[list[NodeId]] = deque([[q.from_id]])
-
-    while queue:
-        path = queue.popleft()
-        if len(path) > q.max_hops + 1:
-            continue
-        last = path[-1]
-        # Record path when at target (or anywhere if no target specified)
-        if len(path) > 1 and (q.to_id is None or last == q.to_id):
-            results.append(list(path))
-            if q.to_id is not None and len(path) > q.max_hops:
-                continue
-        for neighbor, edge in graph.out_neighbors(last):
-            if neighbor in path:
-                continue
-            if q.edge_kinds and edge.kind not in q.edge_kinds:
-                continue
-            if edge.score() < q.min_confidence:
-                continue
-            queue.append([*path, neighbor])
-
-    return results
+    paths = snapshot.paths(
+        q.from_id.value,
+        q.to_id.value if q.to_id is not None else None,
+        q.max_hops,
+        [kind.value for kind in q.edge_kinds] if q.edge_kinds else None,
+        q.min_confidence,
+    )
+    return [[NodeId(node_id) for node_id in path] for path in paths]
 
 
 def find_top_paths(
@@ -198,123 +172,30 @@ def find_top_paths(
     from .native import native_graph
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        edge_kinds = [k.value for k in q.edge_kinds] if q.edge_kinds else None
-        target_id = q.to_id.value if q.to_id is not None else None
-        raw = snapshot.top_paths(
-            q.from_id.value,
-            target_id,
-            q.max_hops,
-            edge_kinds,
-            q.min_confidence,
-            limit,
-            expansion_budget,
-        )
-        results: list[WeightedPath] = []
-        for node_ids, cost, edge_info in raw:
-            native_edges: list[tuple[EdgeKind, float]] = [
-                (EdgeKind(e), c) for e, c in edge_info
-            ]
-            results.append(WeightedPath(
-                nodes=[NodeId(nid) for nid in node_ids],
-                cost=float(cost),
-                edges=native_edges,
-            ))
-        return results
-
-    # Fallback: Python implementation (original logic)
-    if limit <= 0:
-        return []
-
-    import heapq
-
-    class _Candidate:
-        __slots__ = ("cost", "edges", "nodes")
-
-        def __init__(
-            self, nodes: list[NodeId], cost: float, edges: list[tuple[EdgeKind, float]]
-        ) -> None:
-            self.edges = edges
-            self.nodes = nodes
-            self.cost = cost
-
-        def __lt__(self, other: _Candidate) -> bool:
-            return self.cost < other.cost
-
-    heap: list[_Candidate] = [_Candidate([q.from_id], 0.0, [])]
-    chosen: list[WeightedPath] = []
-    node_expansions: dict[NodeId, int] = {}
-    expansions = 0
-
-    while heap and len(chosen) < limit * 3:
-        cand = heapq.heappop(heap) if heap else None
-        if cand is None:
-            break
-
-        if len(cand.nodes) > q.max_hops + 1:
-            continue
-
-        last = cand.nodes[-1]
-
-        # Record path when at target (or anywhere if no target specified)
-        if len(cand.nodes) > 1:
-            should_record = q.to_id is None or last == q.to_id
-            if should_record:
-                # Check diversity with previously chosen paths
-                is_diverse = True
-                for chosen_path in chosen:
-                    overlap = _node_overlap(cand.nodes, chosen_path.nodes)
-                    if overlap > 0.7:
-                        is_diverse = False
-                        break
-                if is_diverse or len(chosen) < 3:
-                    chosen.append(WeightedPath(
-                        nodes=list(cand.nodes),
-                        cost=cand.cost,
-                        edges=cand.edges,
-                    ))
-                    continue
-
-        # Record boundary paths above, but never queue paths beyond the limit.
-        if len(cand.nodes) - 1 >= q.max_hops:
-            continue
-
-        # Expand (bounded: per-node cap + total budget)
-        if expansions >= expansion_budget:
-            continue
-        if node_expansions.get(last, 0) >= limit:
-            continue
-        node_expansions[last] = node_expansions.get(last, 0) + 1
-        expansions += 1
-        if len(heap) > 4 * expansion_budget:
-            break
-        for neighbor, edge in graph.out_neighbors(last):
-            if neighbor in cand.nodes:
-                continue
-            if q.edge_kinds and edge.kind not in q.edge_kinds:
-                continue
-            if edge.score() < q.min_confidence:
-                continue
-            new_cost = cand.cost + _path_edge_cost(edge.kind, edge.score())
-            heapq.heappush(heap, _Candidate(
-                [*cand.nodes, neighbor], new_cost,
-                [*cand.edges, (edge.kind, edge.score())],
-            ))
-
-    # Sort and limit
-    chosen.sort(key=lambda p: p.cost)
-    return chosen[:limit]
+    edge_kinds = [k.value for k in q.edge_kinds] if q.edge_kinds else None
+    target_id = q.to_id.value if q.to_id is not None else None
+    raw = snapshot.top_paths(
+        q.from_id.value,
+        target_id,
+        q.max_hops,
+        edge_kinds,
+        q.min_confidence,
+        limit,
+        expansion_budget,
+    )
+    results: list[WeightedPath] = []
+    for node_ids, cost, edge_info in raw:
+        native_edges: list[tuple[EdgeKind, float]] = [
+            (EdgeKind(e), c) for e, c in edge_info
+        ]
+        results.append(WeightedPath(
+            nodes=[NodeId(nid) for nid in node_ids],
+            cost=float(cost),
+            edges=native_edges,
+        ))
+    return results
 
 
-def _node_overlap(a: list[NodeId], b: list[NodeId]) -> float:
-    """Jaccard overlap between two node lists."""
-    if not a or not b:
-        return 0.0
-    set_a = {n.value for n in a}
-    set_b = {n.value for n in b}
-    intersection = len(set_a & set_b)
-    union = len(set_a | set_b)
-    return intersection / union if union > 0 else 0.0
 
 
 # ── Traversal helpers ────────────────────────────────────────────────
@@ -325,11 +206,9 @@ def callees_of(graph: Graph, node_id: NodeId, max_hops: int = 6) -> list[NodeId]
     from .native import native_graph
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        return [NodeId(value) for value in snapshot.traverse(
-            node_id.value, EdgeKind.CALLS.value, False, max_hops
-        )]
-    return _traverse(graph, node_id, EdgeKind.CALLS, max_hops)
+    return [NodeId(value) for value in snapshot.traverse(
+        node_id.value, EdgeKind.CALLS.value, False, max_hops
+    )]
 
 
 def callers_of(
@@ -351,30 +230,9 @@ def callers_of(
     from .native import native_graph
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        return [NodeId(value) for value in snapshot.traverse(
-            node_id.value, EdgeKind.CALLS.value, True, max_hops, min_confidence
-        )]
-
-    visited: set[int] = {node_id.value}
-    queue: deque[int] = deque()
-    for prev, edge in graph.in_neighbors(node_id):
-        if edge.kind == EdgeKind.CALLS and edge.score() >= min_confidence:
-            queue.append(prev.value)
-    results: list[NodeId] = []
-    while queue:
-        nid = queue.popleft()
-        if nid in visited:
-            continue
-        visited.add(nid)
-        results.append(NodeId(nid))
-        for prev, edge in graph.in_neighbors(NodeId(nid)):
-            pval = prev.value if isinstance(prev, NodeId) else prev
-            if (edge.kind == EdgeKind.CALLS
-                    and edge.score() >= min_confidence
-                    and pval not in visited):
-                queue.append(pval)
-    return results
+    return [NodeId(value) for value in snapshot.traverse(
+        node_id.value, EdgeKind.CALLS.value, True, max_hops, min_confidence
+    )]
 
 
 def max_depth_from(graph: Graph, node_id: NodeId, max_hops: int = 20) -> int:
@@ -383,88 +241,4 @@ def max_depth_from(graph: Graph, node_id: NodeId, max_hops: int = 20) -> int:
     from .native import native_graph
 
     snapshot = native_graph(graph)
-    if snapshot is not None:
-        return snapshot.max_depth(node_id.value, max_hops)
-
-    visited: dict[int, int] = {node_id.value: 0}
-    queue: deque[int] = deque([node_id.value])
-    max_depth = 0
-    while queue:
-        current = queue.popleft()
-        current_depth = visited[current]
-        for neighbor, _ in graph.out_neighbors(NodeId(current)):
-            nval = neighbor.value if isinstance(neighbor, NodeId) else neighbor
-            if nval not in visited:
-                new_depth = current_depth + 1
-                visited[nval] = new_depth
-                max_depth = max(max_depth, new_depth)
-                if new_depth < max_hops:
-                    queue.append(nval)
-    return max_depth
-
-
-def _traverse(
-    graph: Graph,
-    start: NodeId,
-    edge_kind: EdgeKind,
-    max_hops: int,
-) -> list[NodeId]:
-    """BFS following edges of a specific kind.
-
-    Uses the graph's adjacency lists directly — no full-edge iteration.
-    """
-    visited: set[int] = {start.value}
-    results: list[NodeId] = []
-    queue: list[tuple[int, int]] = [(start.value, 0)]
-    head = 0
-
-    while head < len(queue):
-        nid, depth = queue[head]
-        head += 1
-        if depth >= max_hops:
-            continue
-        for neighbor, _ in graph.out_neighbors(NodeId(nid)):
-            nval = neighbor.value if isinstance(neighbor, NodeId) else neighbor
-            if nval in visited:
-                continue
-            visited.add(nval)
-            results.append(NodeId(nval))
-            queue.append((nval, depth + 1))
-
-    return results
-
-
-def _bfs_optimized(
-    graph: Graph,
-    start: NodeId,
-    edge_kind: EdgeKind | None = None,
-    max_hops: int = 20,
-    filter_confidence: float = 0.0,
-) -> list[NodeId]:
-    """Optimized BFS traversal using the graph's adjacency lists.
-
-    No full-edge iteration — walks directly from the start node.
-    """
-    visited: set[int] = {start.value}
-    results: list[NodeId] = []
-    queue: list[tuple[int, int]] = [(start.value, 0)]
-    head = 0
-
-    while head < len(queue):
-        nid, depth = queue[head]
-        head += 1
-        if depth >= max_hops:
-            continue
-        for neighbor, edge in graph.out_neighbors(NodeId(nid)):
-            if edge.score() < filter_confidence:
-                continue
-            if edge_kind is not None and edge.kind != edge_kind:
-                continue
-            nval = neighbor.value if isinstance(neighbor, NodeId) else neighbor
-            if nval in visited:
-                continue
-            visited.add(nval)
-            results.append(NodeId(nval))
-            queue.append((nval, depth + 1))
-
-    return results
+    return snapshot.max_depth(node_id.value, max_hops)

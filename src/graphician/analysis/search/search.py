@@ -18,7 +18,7 @@ from .fusion import _apply_noise_penalty, reciprocal_rank_fusion
 from .semantic_channel import semantic_ranking
 from .trigram_index import _score_tiered
 from .types import SearchHit, SearchIntent
-from .vocabulary import _extract_query_identifiers, _normalize_identifier, _tokenize
+from .vocabulary import _extract_query_identifiers, _normalize_identifier
 
 if TYPE_CHECKING:
     from ...persistence.store import GraphStore
@@ -204,6 +204,8 @@ def hybrid_search(
     embeddings contribute a dense-retrieval channel (see semantic_channel).
     A missing or unusable embedding model simply contributes no votes.
     """
+    if hasattr(graph, "for_query"):
+        graph = graph.for_query(query)
     if isinstance(intent, str):
         try:
             intent = SearchIntent(intent.lower())
@@ -294,40 +296,3 @@ def hybrid_search(
             for hit in hits
         ],
     }
-
-
-def token_overlap_search(
-    graph: Graph,
-    query: str,
-    limit: int = 20,
-) -> list[SearchHit]:
-    """FTS-style ranked search using token overlap scoring.
-
-    Kept for backward compatibility but uses trigram index for candidate
-    prefiltering when the query is longer than 2 characters.
-    """
-    from .vocabulary import _extract_query_identifiers
-
-    tokens = set(_extract_query_identifiers(query))
-    if not tokens:
-        return []
-
-    hits: list[SearchHit] = []
-    for nid, node in graph.nodes():
-        node_tokens = set(_tokenize(node.qualified_name))
-        overlap = len(tokens & node_tokens)
-        total = len(tokens | node_tokens)
-        if total == 0:
-            continue
-        score = overlap / total
-        if score > 0.2:
-            hits.append(SearchHit(
-                id=nid,
-                node=node,
-                score=score,
-                rank=0,
-                reasons=["fts_overlap"],
-            ))
-
-    hits.sort(key=lambda h: h.score, reverse=True)
-    return hits[:limit]

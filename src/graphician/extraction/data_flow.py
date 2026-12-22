@@ -9,9 +9,8 @@ Emits DataFlow edges between nodes representing value propagation:
 - Method chain: `a.method().field` → tracks intermediate flows
 - Error propagation: `result?`, `unwrap()`, `expect()` → tracks error flow
 
-Uses tree-sitter for AST-level extraction when available, falling back
-to regex-based parsing for unsupported languages or when tree-sitter
-is not available.
+Uses structured tree-sitter extraction. Unsupported dialects and missing grammars
+are explicit errors.
 
 Each edge connects two named nodes (functions, methods, classes, variables).
 Variable nodes are created on-the-fly when an assignment is detected.
@@ -64,8 +63,8 @@ def extract_data_flow(
     Creates variable nodes for assignments and emits DataFlow edges
     between them.
 
-    Uses tree-sitter AST when available for the dialect detected from
-    source_path. Falls back to regex-based parsing otherwise.
+    Uses the required tree-sitter grammar for the dialect detected from
+    source_path. Unsupported dialects are rejected.
 
     Returns list of DataFlowEdge objects describing each edge.
     """
@@ -83,11 +82,7 @@ def extract_data_flow(
         edges.extend(ts_edges)
         return edges
 
-    # Fall back to regex-based extraction
-    edges.extend(extract_assignments(graph, function_id, source_text, params, dialect))
-    edges.extend(extract_return_flow(graph, function_id, source_text, params, dialect))
-    edges.extend(extract_field_assignments(graph, function_id, source_text, params, dialect))
-    return edges
+    raise ValueError(f"No structured data-flow parser for {dialect}")
 
 
 def _detect_dialect(source_path: str) -> str:
@@ -96,8 +91,12 @@ def _detect_dialect(source_path: str) -> str:
         ".py": "python",
         ".rs": "rust",
         ".ts": "typescript",
+        ".mts": "typescript",
+        ".cts": "typescript",
         ".tsx": "typescript",
         ".js": "javascript",
+        ".mjs": "javascript",
+        ".cjs": "javascript",
         ".jsx": "javascript",
         ".java": "java",
         ".cpp": "cpp",
@@ -142,8 +141,8 @@ def _extract_with_tree_sitter(
             return _ts_extract_java(
                 graph, function_id, source_text, params, source_path
             )
-    except ImportError:
-        pass
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
     return None
 
 
@@ -166,8 +165,8 @@ def _ts_extract_python(
     try:
         import tree_sitter as ts
         import tree_sitter_python as tspython
-    except ImportError:
-        return []
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
 
     edges: list[DataFlowEdge] = []
     lang = ts.Language(tspython.language())
@@ -717,8 +716,8 @@ def _ts_extract_rust(
     try:
         import tree_sitter as ts
         import tree_sitter_rust as tsrust
-    except ImportError:
-        return []
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
 
     edges: list[DataFlowEdge] = []
     lang = ts.Language(tsrust.language())
@@ -957,8 +956,8 @@ def _ts_extract_ts(
     try:
         import tree_sitter as ts
         import tree_sitter_typescript as tstypescript
-    except ImportError:
-        return []
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
 
     edges: list[DataFlowEdge] = []
     lang = ts.Language(tstypescript.language_typescript())
@@ -1222,8 +1221,8 @@ def _ts_extract_java(
     try:
         import tree_sitter as ts
         import tree_sitter_java as tsjava
-    except ImportError:
-        return []
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
 
     edges: list[DataFlowEdge] = []
     lang = ts.Language(tsjava.language())
@@ -1353,243 +1352,17 @@ def _ts_extract_java_return(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# Backward-compatible regex extraction (unchanged from original)
+# Parameter readers for supported source dialects
 # ──────────────────────────────────────────────────────────────────────
 
-def extract_assignments(
-    graph: Graph,
-    function_id: NodeId,
-    source_text: str,
-    params: list[str],
-    dialect: str = "unknown",
-) -> list[DataFlowEdge]:
-    """Extract assignment edges: `let/var/mut x = expr` or `x = expr`."""
-    edges: list[DataFlowEdge] = []
-    lines = source_text.splitlines()
-
-    for line in lines:
-        trimmed = line.strip()
-        if not trimmed or trimmed.startswith("//") or trimmed.startswith("#") or trimmed.startswith("/*"):
-            continue
-
-        result = parse_assignment(trimmed)
-        if result is None:
-            continue
-
-        var_name, expr = result
-        if not var_name or var_name.startswith("_"):
-            continue
-
-        # Create variable node
-        var_qn = f"var::{scope_key(graph, function_id)}::{var_name}"
-        var_id = ensure_variable_node(graph, function_id, var_qn, var_name)
-
-        # Emit DataFlow from params if expr references them
-        for param in params:
-            if param in expr:
-                param_qn = f"param::{scope_key(graph, function_id)}::{param}"
-                param_id = ensure_variable_node(graph, function_id, param_qn, param)
-                if not _has_edge_kind(graph, param_id, var_id, EdgeKind.DATA_FLOW):
-                    graph.add_edge(param_id, var_id, Edge.extracted(EdgeKind.DATA_FLOW))
-                    edges.append(DataFlowEdge(
-                        source_id=param_id.value,
-                        target_id=var_id.value,
-                        source_kind="param",
-                        target_kind="variable",
-                        source_name=param,
-                        target_name=var_name,
-                        flow_type="param_flow",
-                        source_text=trimmed,
-                        dialect=dialect,
-                    ))
-
-        # Emit DataFlow from function to variable
-        if not _has_edge_kind(graph, function_id, var_id, EdgeKind.DATA_FLOW):
-            graph.add_edge(function_id, var_id, Edge.extracted(EdgeKind.DATA_FLOW))
-            edges.append(DataFlowEdge(
-                source_id=function_id.value,
-                target_id=var_id.value,
-                source_kind="function",
-                target_kind="variable",
-                source_name=_node_name(graph, function_id),
-                target_name=var_name,
-                flow_type="assignment",
-                source_text=trimmed,
-                dialect=dialect,
-            ))
-
-    return edges
 
 
-def extract_return_flow(
-    graph: Graph,
-    function_id: NodeId,
-    source_text: str,
-    params: list[str],
-    dialect: str = "unknown",
-) -> list[DataFlowEdge]:
-    """Extract return value flow: `return expr`."""
-    edges: list[DataFlowEdge] = []
-    lines = source_text.splitlines()
-
-    for line in lines:
-        trimmed = line.strip()
-        if not trimmed or trimmed.startswith("//") or trimmed.startswith("#"):
-            continue
-
-        return_expr = parse_return(trimmed)
-        if return_expr is None:
-            continue
-
-        if not return_expr.strip():
-            continue
-
-        # Check if return value references a parameter
-        for param in params:
-            if param in return_expr:
-                return_qn = f"return::{scope_key(graph, function_id)}"
-                return_id = ensure_variable_node(graph, function_id, return_qn, "return_value")
-                param_qn = f"param::{scope_key(graph, function_id)}::{param}"
-                param_id = ensure_variable_node(graph, function_id, param_qn, param)
-                if not _has_edge_kind(graph, param_id, return_id, EdgeKind.DATA_FLOW):
-                    graph.add_edge(param_id, return_id, Edge.extracted(EdgeKind.DATA_FLOW))
-                    edges.append(DataFlowEdge(
-                        source_id=param_id.value,
-                        target_id=return_id.value,
-                        source_kind="param",
-                        target_kind="return_value",
-                        source_name=param,
-                        target_name="return_value",
-                        flow_type="return_flow",
-                        source_text=trimmed,
-                        dialect=dialect,
-                    ))
-
-        # Emit DataFlow from function to its return value
-        return_qn = f"return::{scope_key(graph, function_id)}"
-        return_id = ensure_variable_node(graph, function_id, return_qn, "return_value")
-        if not _has_edge_kind(graph, function_id, return_id, EdgeKind.DATA_FLOW):
-            graph.add_edge(function_id, return_id, Edge.extracted(EdgeKind.DATA_FLOW))
-            edges.append(DataFlowEdge(
-                source_id=function_id.value,
-                target_id=return_id.value,
-                source_kind="function",
-                target_kind="return_value",
-                source_name=_node_name(graph, function_id),
-                target_name="return_value",
-                flow_type="return_flow",
-                source_text=trimmed,
-                dialect=dialect,
-            ))
-
-    return edges
 
 
-def extract_field_assignments(
-    graph: Graph,
-    function_id: NodeId,
-    source_text: str,
-    params: list[str],
-    dialect: str = "unknown",
-) -> list[DataFlowEdge]:
-    """Extract field assignment patterns: `self.field = expr` or `obj.field = expr`."""
-    edges: list[DataFlowEdge] = []
-    lines = source_text.splitlines()
-
-    # Pattern: self.field = expr (Python)
-    if dialect in ("python", "unknown"):
-        for line in lines:
-            trimmed = line.strip()
-            if trimmed.startswith("self."):
-                result = parse_assignment(trimmed)
-                if result:
-                    field_name, expr = result
-                    if not field_name or field_name.startswith("_"):
-                        continue
-
-                    field_qn = f"var::{scope_key(graph, function_id)}::self.{field_name}"
-                    field_id = ensure_variable_node(graph, function_id, field_qn, f"self.{field_name}")
-
-                    # Check if expr references params
-                    for param in params:
-                        if param in expr:
-                            param_qn = f"param::{scope_key(graph, function_id)}::{param}"
-                            param_id = ensure_variable_node(graph, function_id, param_qn, param)
-                            if not _has_edge_kind(graph, param_id, field_id, EdgeKind.DATA_FLOW):
-                                graph.add_edge(param_id, field_id, Edge.extracted(EdgeKind.DATA_FLOW))
-                                edges.append(DataFlowEdge(
-                                    source_id=param_id.value,
-                                    target_id=field_id.value,
-                                    source_kind="param",
-                                    target_kind="field",
-                                    source_name=param,
-                                    target_name=f"self.{field_name}",
-                                    flow_type="field_flow",
-                                    source_text=trimmed,
-                                    dialect=dialect,
-                                ))
-
-                    if not _has_edge_kind(graph, function_id, field_id, EdgeKind.DATA_FLOW):
-                        graph.add_edge(function_id, field_id, Edge.extracted(EdgeKind.DATA_FLOW))
-                        edges.append(DataFlowEdge(
-                            source_id=function_id.value,
-                            target_id=field_id.value,
-                            source_kind="function",
-                            target_kind="field",
-                            source_name=_node_name(graph, function_id),
-                            target_name=f"self.{field_name}",
-                            flow_type="field_flow",
-                            source_text=trimmed,
-                            dialect=dialect,
-                        ))
-
-    return edges
 
 
-def parse_assignment(line: str) -> tuple[str, str] | None:
-    """Parse an assignment from a line of code.
-
-    Returns (variable_name, expression) or None.
-    Handles: let/var/mut x = expr, x = expr, self.field = expr
-    """
-    s = line.strip()
-
-    # Strip leading self. for Python field assignments
-    if s.startswith("self."):
-        s = s[5:]
-
-    # Strip `let ` prefix
-    if s.startswith("let ") or s.startswith("mut "):
-        s = s[4:]
-
-    # Find the equals sign
-    eq_pos = s.find("=")
-    if eq_pos == -1:
-        return None
-
-    before_eq = s[:eq_pos].strip()
-    after_eq = s[eq_pos + 1:].strip()
-
-    # Handle `var: Type` — strip everything after ':'
-    var_name = before_eq.split(":")[0].strip()
-
-    if not var_name or var_name.startswith("_"):
-        return None
-
-    return (var_name, after_eq)
 
 
-def parse_return(line: str) -> str | None:
-    """Parse a return statement, extracting the expression after `return`."""
-    trimmed = line.strip()
-
-    if trimmed.startswith("return ") or trimmed.startswith("return\t"):
-        after = trimmed[7:]  # skip "return "
-        expr = after.rstrip(";").strip()
-        return expr
-    elif trimmed == "return":
-        return ""
-    return None
 
 
 def extract_params(source_text: str, source_path: str = "") -> list[str]:
@@ -1668,8 +1441,8 @@ def _extract_python_params(source: str) -> list[str]:
     try:
         import tree_sitter as ts
         import tree_sitter_python
-    except ImportError:
-        return []
+    except ImportError as exc:
+        raise ImportError("Structured data-flow extraction requires its declared grammar") from exc
     root = ts.Parser(ts.Language(tree_sitter_python.language())).parse(source.encode()).root_node
     definition = next((child for child in root.named_children if child.type != "comment"), None)
     if definition is not None and definition.type == "decorated_definition":

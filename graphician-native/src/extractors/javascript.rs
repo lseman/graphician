@@ -716,6 +716,7 @@ fn emit_calls(
                             caller_qn: caller_qn.to_string(),
                             callee_qn: format!("call::{}", n),
                             receiver,
+                            scope: None,
                             shadowed_bindings: Vec::new(),
                         });
                     }

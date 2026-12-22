@@ -19,11 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .._extract import (
-    load_graph_sqlite,
-    save_graph_incremental_sqlite,
-    save_graph_sqlite,
-)
 from ..core.edge import Confidence, Edge, EdgeKind
 from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
@@ -35,7 +30,6 @@ from .embeddings.local import (
     encode_embedding,
     semantic_embedding,
 )
-from .sqlite_runtime import native_sqlite_compatible
 from .utils import (
     confidence_class_name,
     edge_properties,
@@ -109,8 +103,8 @@ class GraphStore:
         self._closed = False
         self._conn.row_factory = sqlite3.Row
         try:
-            reset = self._reset_legacy_python_schema()
             self._validate_existing_schema()
+            self._validate_embeddings_schema()
         except Exception:
             self._conn.close()
             self._closed = True
@@ -119,37 +113,9 @@ class GraphStore:
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._init_schema()
-        self._migrate_embeddings_composite_key()
-        if reset:
-            self._set_metadata("requires_rebuild", "1")
-            self._conn.commit()
+        from .search_schema import _SCHEMA
+        self._conn.executescript(_SCHEMA)
 
-    def _reset_legacy_python_schema(self) -> bool:
-        """Destructively replace the retired Python-only database layout."""
-        has_nodes = self._conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nodes'"
-        ).fetchone()
-        if has_nodes is None:
-            return False
-        columns = {
-            row["name"] for row in self._conn.execute("PRAGMA table_info('nodes')")
-        }
-        if "node_id" not in columns:
-            return False
-        self._conn.executescript("""
-            DROP TABLE IF EXISTS nodes_fts;
-            DROP TABLE IF EXISTS embeddings;
-            DROP TABLE IF EXISTS edges;
-            DROP TABLE IF EXISTS nodes;
-            DROP TABLE IF EXISTS edge_versions;
-            DROP TABLE IF EXISTS node_versions;
-            DROP TABLE IF EXISTS file_state;
-            DROP TABLE IF EXISTS metadata;
-            DROP TABLE IF EXISTS meta;
-            DROP TABLE IF EXISTS graph_snapshots;
-            DROP TABLE IF EXISTS file_fragments;
-        """)
-        return True
 
     def _validate_existing_schema(self) -> None:
         """Accept only the canonical Rust Ariadne database layout."""
@@ -166,6 +132,14 @@ class GraphStore:
             raise IncompatibleDatabaseError(
                 f"{self.db_path} does not use the canonical Rust Ariadne schema"
             )
+
+    def _validate_embeddings_schema(self) -> None:
+        """Reject retired embedding layouts without changing user data."""
+        columns = self._conn.execute("PRAGMA table_info('embeddings')").fetchall()
+        if columns:
+            primary = [row["name"] for row in sorted(columns, key=lambda row: row["pk"]) if row["pk"]]
+            if primary != ["node_id", "model"]:
+                raise IncompatibleDatabaseError(f"{self.db_path} requires a fresh index with the current embeddings schema")
 
     def _init_schema(self) -> None:
         """Create the canonical Rust-compatible schema."""
@@ -258,37 +232,6 @@ class GraphStore:
             );
         """)
 
-    def _migrate_embeddings_composite_key(self) -> None:
-        """Widen a legacy embeddings table to one row per (node, model).
-
-        The original layout keyed ``embeddings`` by ``node_id`` alone, so a
-        learned model could never coexist with the hash model on the same
-        node. Detects that shape and rebuilds the table in place; existing
-        rows are preserved unchanged. Idempotent: databases already using
-        the composite key return immediately.
-        """
-        info = self._conn.execute("PRAGMA table_info('embeddings')").fetchall()
-        if not info:
-            return
-        key_columns = sorted(row["name"] for row in info if row["pk"])
-        if key_columns == ["model", "node_id"]:
-            return
-        logger.info("Migrating embeddings table to composite (node_id, model) key")
-        self._conn.executescript("""
-            BEGIN;
-            CREATE TABLE embeddings_composite (
-                node_id INTEGER NOT NULL REFERENCES nodes(id),
-                model TEXT NOT NULL, vector BLOB NOT NULL,
-                PRIMARY KEY (node_id, model)
-            );
-            INSERT OR IGNORE INTO embeddings_composite (node_id, model, vector)
-                SELECT e.node_id, e.model, e.vector
-                FROM embeddings e JOIN nodes n ON n.id = e.node_id;
-            DROP TABLE embeddings;
-            ALTER TABLE embeddings_composite RENAME TO embeddings;
-            CREATE INDEX IF NOT EXISTS idx_embeddings_model ON embeddings(model);
-            COMMIT;
-        """)
 
     # ── Save graph ───────────────────────────────────────────────────
 
@@ -301,12 +244,6 @@ class GraphStore:
         logger.info("Saving graph with %d nodes, %d edges", graph.node_count(), graph.edge_count())
         self._clear_update_marker()
 
-        if self._native_sqlite_available(save_graph_sqlite) and not self._has_embeddings():
-            try:
-                self._save_graph_native(graph, file_hashes)
-                return
-            except Exception:
-                logger.warning("Native graph save failed; using Python fallback", exc_info=True)
 
         with self._conn:
             # Clear existing data. A full save re-inserts every node with
@@ -426,80 +363,9 @@ class GraphStore:
             self._set_metadata("edge_count", str(graph.edge_count()))
             self._set_metadata("last_updated", now_iso())
 
-    def _native_sqlite_available(self, operation: Any) -> bool:
-        """Return whether a separate native connection can address this store."""
-        path = str(self.db_path)
-        if (operation is None or path == ":memory:" or path.startswith("file:")
-                or self._conn.in_transaction or not native_sqlite_compatible()):
-            return False
-        # Publish committed Python WAL frames before opening a separate native
-        # connection. Fall back when active readers prevent synchronization.
-        try:
-            checkpoint = self._conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
-        except sqlite3.OperationalError:
-            return False
-        return checkpoint is not None and checkpoint[0] == 0 and checkpoint[1] == checkpoint[2]
 
-    def _save_graph_native(
-        self,
-        graph: Graph,
-        file_hashes: dict[str, str] | None,
-    ) -> None:
-        """Serialize the graph once and execute the canonical SQLite transaction in Rust."""
-        if save_graph_sqlite is None:
-            raise RuntimeError("native graph persistence is unavailable")
-        node_rows, edge_rows = self._native_graph_rows(graph)
-        ts_iso = now_iso()
-        save_graph_sqlite(
-            str(self.db_path),
-            node_rows,
-            edge_rows,
-            list(file_hashes.items()) if file_hashes is not None else None,
-            ts_iso,
-            int(now_unix()),
-        )
-        # Refresh Python's page cache after the separate native writer commits.
-        self._conn.execute("PRAGMA shrink_memory")
 
-    def _native_graph_rows(self, graph: Graph) -> tuple[list[Any], list[Any]]:
-        """Normalize Python graph objects for native persistence operations."""
-        node_rows = [
-            (
-                node_id.value,
-                node.kind.value,
-                node.name,
-                node.qualified_name,
-                node.source_uri,
-                node.line_start,
-                node.line_end,
-                json.dumps(node.properties),
-                node.source_text,
-                node.valid_from,
-                node.valid_to,
-            )
-            for node_id, node in graph.nodes()
-        ]
-        edge_rows = []
-        for _edge_id, source, target, edge in graph.edges():
-            if graph.node(source) is None or graph.node(target) is None:
-                continue
-            edge_rows.append(
-                (
-                    source.value,
-                    target.value,
-                    edge.kind.value,
-                    edge.score(),
-                    confidence_class_name(edge.confidence),
-                    json.dumps(edge.properties) if edge.properties else "{}",
-                    edge.valid_from,
-                    edge.valid_to,
-                )
-            )
-        return node_rows, edge_rows
 
-    def _has_embeddings(self) -> bool:
-        row = self._conn.execute("SELECT 1 FROM embeddings LIMIT 1").fetchone()
-        return row is not None
 
     @gc_paused()
     def save_graph_incremental(
@@ -517,18 +383,6 @@ class GraphStore:
         them.
         """
         self._clear_update_marker()
-        if (
-            self._native_sqlite_available(save_graph_incremental_sqlite)
-            and not self._has_embeddings()
-        ):
-            try:
-                self._save_graph_incremental_native(graph, file_hashes)
-                return
-            except Exception:
-                logger.warning(
-                    "Native incremental graph save failed; using Python fallback",
-                    exc_info=True,
-                )
 
         # Capture hash-model presence BEFORE invalidation deletes rows: when
         # every row of a model is invalidated, reading the embeddings table
@@ -709,24 +563,6 @@ class GraphStore:
             # ``graphician embed`` to restore them.
             self._rebuild_local_embeddings_for_ids(changed_node_ids)
 
-    def _save_graph_incremental_native(
-        self,
-        graph: Graph,
-        file_hashes: dict[str, str] | None,
-    ) -> None:
-        """Apply a stable-ID graph delta through the native SQLite adapter."""
-        if save_graph_incremental_sqlite is None:
-            raise RuntimeError("native incremental persistence is unavailable")
-        node_rows, edge_rows = self._native_graph_rows(graph)
-        save_graph_incremental_sqlite(
-            str(self.db_path),
-            node_rows,
-            edge_rows,
-            list(file_hashes.items()) if file_hashes is not None else None,
-            now_iso(),
-            int(now_unix()),
-        )
-        self._conn.execute("PRAGMA shrink_memory")
 
     def _rebuild_local_embeddings_for_ids(self, node_ids: set[int]) -> None:
         """Regenerate local embeddings for the selected persisted nodes."""
@@ -763,56 +599,6 @@ class GraphStore:
                 ],
             )
 
-    def _insert_node(self, node: Node) -> int:
-        """Insert a node and return its database ID."""
-        cursor = self._conn.execute(
-            """INSERT OR IGNORE INTO nodes
-               (kind, name, qualified_name, source_uri, line_start, line_end,
-                properties, source_text, valid_from, valid_to)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                node.kind.value,
-                node.name,
-                node.qualified_name,
-                node.source_uri,
-                node.line_start,
-                node.line_end,
-                json.dumps(node.properties),
-                node.source_text,
-                node.valid_from,
-                node.valid_to,
-            ),
-        )
-        node_id = cursor.lastrowid
-        if node_id is None:
-            # Node already exists (same qualified_name)
-            row = self._conn.execute(
-                "SELECT id FROM nodes WHERE qualified_name = ?",
-                (node.qualified_name,),
-            ).fetchone()
-            node_id = row["id"] if row else 0
-
-        # Update the node
-        self._conn.execute(
-            """UPDATE nodes SET
-               kind=?, name=?, source_uri=?, line_start=?, line_end=?,
-               properties=?, source_text=?, valid_from=?, valid_to=?
-               WHERE id=?""",
-            (
-                node.kind.value,
-                node.name,
-                node.source_uri,
-                node.line_start,
-                node.line_end,
-                json.dumps(node.properties),
-                node.source_text,
-                node.valid_from,
-                node.valid_to,
-                node_id,
-            ),
-        )
-
-        return node_id
 
     def _insert_edge(
         self,
@@ -850,6 +636,37 @@ class GraphStore:
         """
         return self._load_nodes()[0]
 
+    def prepare_search(self) -> None:
+        """Refresh durable lexical fields after a graph publication."""
+        from .search_projection import ensure_projection
+        ensure_projection(self)
+
+    def load_query_graph(self, query: str, *, with_edges: bool = False) -> Graph:
+        """Hydrate query candidates and, optionally, their snapshot neighborhoods."""
+        if self._conn.in_transaction:
+            # A separate snapshot cannot see the caller's unpublished writes.
+            return self.load_graph() if with_edges else self.load_search_graph()
+        from ..analysis.search.vocabulary import _extract_query_identifiers
+        # Preserve the general path for unusually large Boolean expressions,
+        # rather than approaching SQLite's expression-depth/parameter limits.
+        if len(set(_extract_query_identifiers(query))) > 64:
+            return self.load_graph() if with_edges else self.load_search_graph()
+        filename = self._conn.execute("PRAGMA database_list").fetchone()[2]
+        if not filename:
+            return self.load_graph() if with_edges else self.load_search_graph()
+        from .search_projection import (
+            NeighborhoodProjection,
+            ProjectionStaleError,
+            SearchProjection,
+        )
+        for _ in range(3):
+            self.prepare_search()
+            try:
+                return (NeighborhoodProjection if with_edges else SearchProjection)(self, filename, query)
+            except ProjectionStaleError:
+                continue
+        return self.load_graph() if with_edges else self.load_search_graph()
+
     def _load_nodes(self) -> tuple[Graph, dict[int, NodeId]]:
         graph = Graph()
         database_to_id: dict[int, NodeId] = {}
@@ -860,11 +677,6 @@ class GraphStore:
     @gc_paused()
     def load_graph(self) -> Graph:
         """Load a graph from the database."""
-        if self._native_sqlite_available(load_graph_sqlite):
-            try:
-                return self._load_graph_native()
-            except Exception:
-                logger.warning("Native graph load failed; using Python fallback", exc_info=True)
 
         graph, database_to_id = self._load_nodes()
 
@@ -880,68 +692,6 @@ class GraphStore:
         logger.info("Loaded graph: %d nodes, %d edges", graph.node_count(), graph.edge_count())
         return graph
 
-    def _load_graph_native(self) -> Graph:
-        """Load canonical SQLite rows in Rust and restore the Python graph interface."""
-        if load_graph_sqlite is None:
-            raise RuntimeError("native graph persistence is unavailable")
-        node_rows, edge_rows = load_graph_sqlite(str(self.db_path))
-        graph = Graph()
-        database_to_id: dict[int, NodeId] = {}
-        for (
-            database_id,
-            kind,
-            name,
-            qualified_name,
-            source_uri,
-            line_start,
-            line_end,
-            properties,
-            source_text,
-            valid_from,
-            valid_to,
-        ) in node_rows:
-            node_id = graph.add_node(
-                Node(
-                    kind=NodeKind(kind),
-                    name=name,
-                    qualified_name=qualified_name,
-                    source_uri=source_uri,
-                    line_start=line_start,
-                    line_end=line_end,
-                    properties=json.loads(properties) if properties else {},
-                    source_text=source_text,
-                    valid_from=valid_from,
-                    valid_to=valid_to,
-                )
-            )
-            database_to_id[database_id] = node_id
-        for (
-            source_database_id,
-            target_database_id,
-            kind,
-            confidence,
-            confidence_class,
-            properties,
-            valid_from,
-            valid_to,
-        ) in edge_rows:
-            source = database_to_id.get(source_database_id)
-            target = database_to_id.get(target_database_id)
-            if source is None or target is None:
-                continue
-            graph.add_edge(
-                source,
-                target,
-                Edge(
-                    kind=EdgeKind(kind),
-                    confidence=parse_confidence(confidence_class, confidence),
-                    properties=edge_properties(properties, confidence_class, confidence),
-                    valid_from=valid_from,
-                    valid_to=valid_to,
-                ),
-            )
-        logger.info("Loaded graph: %d nodes, %d edges", graph.node_count(), graph.edge_count())
-        return graph
 
     def _row_to_node(self, row: sqlite3.Row) -> Node:
         """Convert a database row to a Node."""
@@ -973,7 +723,7 @@ class GraphStore:
     # ── File hashes / file_state ─────────────────────────────────────
 
     def get_file_hashes(self) -> dict[str, str]:
-        """Get all stored file hashes (legacy alias)."""
+        """Get all stored file hashes."""
         rows = self._conn.execute("SELECT path, hash FROM file_state").fetchall()
         return {row["path"]: row["hash"] for row in rows}
 
@@ -1351,9 +1101,6 @@ class GraphStore:
             return (rows[0]["cnt"], rows[0]["model"])
         return (sum(row["cnt"] for row in rows), None)
 
-    def embedding_stats(self) -> tuple[int, str | None]:
-        """Rust-compatible embedding statistics alias."""
-        return self.get_embedding_stats() or (0, None)
 
     def embedding_models(self) -> list[tuple[str, int]]:
         """Return ``(model, row_count)`` for every model stored in embeddings.

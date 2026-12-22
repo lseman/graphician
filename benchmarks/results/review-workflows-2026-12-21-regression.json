@@ -1,0 +1,2732 @@
+{
+  "scope": "Deterministic evidence sufficiency checks, not autonomous agent task success",
+  "projects": [
+    {
+      "package": "filelock",
+      "version": "3.32.4",
+      "source_hashes": {
+        "__init__.py": "644857d02a33bd1c45430b26f1861ceae88bbee2187be6a80f6d0009f8f28b38",
+        "_api.py": "5568ae5b6a161eb33d172df2465b31adef9d6978e99b309b24ee37885b989091",
+        "_async.py": "aceea0b7587a66f4f6830ff43f55e67f58d9b3cda4122a59f715f8feb2549b79",
+        "_async_read_write.py": "640249d360802e067aba18567b0e0379f4ed9c453b96c952a06f958e63290c1b",
+        "_descriptor.py": "b2cd457f2100cab675401dcb0d752d24793964501f48068275a6b9629d55ce4e",
+        "_error.py": "49f74bc107a8a21f358c83354b8775d35d1cb59cd7641601a3bf1b240d65119b",
+        "_identity.py": "819184e494b5b7cc8d193aee5e344fd41af4c7a0909fcea4b7cf50a80e7b6666",
+        "_lease.py": "9c48b8234d91cb7b7c4122d871cb6bdfa5d5e2357a78bc9a4f21e8eb305e48a1",
+        "_marker.py": "ed5256cb2ae1f305bc572c124cb2c847b382fff68d527e331677a5e49750c162",
+        "_read_write.py": "3c194b83f7db92a0dca51c89e4d91982858b47d0c450733ed6c43306766c383f",
+        "_soft.py": "c9da56d79af78065b6901687863f05be7013430e7e91f5e7496c9885b11034a0",
+        "_soft_protocol.py": "a84336c7d373f7382e5f0c168d9b02b0f11f6ace67a87949fbfa07bc0334528e",
+        "_soft_rw/__init__.py": "fe4b691a654e6f3aef2f42b5fc4015dcb17b07d25aad8c56fa6c7f7b218f853d",
+        "_soft_rw/_async.py": "a0a0edf6382c45202fc7696cf5c03400dd8b9345a51dcedb7662934c236397d8",
+        "_soft_rw/_sync.py": "2c0f750569767e47e42c02c1b16a94bfea9a9456e83f86cf3ce62de62bc0fcc5",
+        "_strict.py": "41564e8e8253a0ac0ed146fdaebdbed94afa3f7d604bd6b0ce25410f8dc436df",
+        "_unix.py": "5bde6028b8d88af35960b4f7eb7e28ee5d2941fbd4f127415bfd82ddba3794bc",
+        "_util.py": "818f37f4e5c8b6da7524eafdf85ba12d36183a806d131901d8d9f9d2df28c584",
+        "_windows.py": "3318fda8b336f7537347a0d7b10fd04787f79245e06a92027b7a08bdaa9e064b",
+        "asyncio.py": "884e7ddc9f82814977c80006b27ce2b4877832d1c3b399defbe17c37ca12eb2b",
+        "version.py": "44c55dd38a2c5079263183692795ea4fab1f0e637f510dfd75da4cd3035c5b73"
+      },
+      "nodes": 839,
+      "edges": 2150,
+      "build_ms": 163.98410001420416
+    },
+    {
+      "package": "platformdirs",
+      "version": "4.11.4",
+      "source_hashes": {
+        "__init__.py": "53128fcef9f2d7a523eb2d1b8f2904582e656ae41bfcb3afd6c89cafa5eaba0b",
+        "__main__.py": "6ee225418c71b1e09733b7f2aff33076571b811c04e2cd301b1770368f364b04",
+        "_xdg.py": "0e7a687bf6e88e37ca51722ddf96bb08b2b63513e29ac43b65ef4bcfdd6ed42c",
+        "android.py": "8cf6397517d8a7f16591c8822682b462b4018248589cfa85b94f551cd69c688b",
+        "api.py": "0be1ad1f6d883a9430e48bebe759cc32e2840e295477267dbf665f6a421c5a4a",
+        "macos.py": "cc5d435a264049e55353b1670c617784587f06322809bf6249b9baa47ae6749c",
+        "unix.py": "31cd5a1a1ef599ccc800990c66e98678abb7117561352ec3f56730c35cbdafb7",
+        "version.py": "5684dde08422dcf696ee581d08c5e6c72a8dd61486051a59e69f7cb5a1b872d2",
+        "windows.py": "7a8f8ad7e204a0bbc646a913680bc6199d94f152ebdafe3e2e6235f6b7aab985"
+      },
+      "nodes": 413,
+      "edges": 809,
+      "build_ms": 53.959856973960996
+    }
+  ],
+  "cases": [
+    {
+      "id": "filelock-rollback",
+      "endpoint_unique": true,
+      "evidence_checks": {
+        "no_error": true,
+        "source_fidelity": true,
+        "budget": true,
+        "self._on_acquired(": true,
+        "self._release_with_fork_tracking()": true
+      },
+      "passed": true,
+      "elapsed_ms": 57.459,
+      "response_bytes": 7498,
+      "result": {
+        "operation": "context_pack",
+        "context_pack": [
+          {
+            "qualified_name": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+            "kind": "method",
+            "name": "_invoke_on_acquired",
+            "source_uri": "_api.py",
+            "content": "def _invoke_on_acquired(self) -> None:\n        # The wrapper runs in the backend executor for async locks, preserving the callback's documented thread.\n        if self._on_acquired is None or self._context.lock_counter != 1:\n            return\n        try:\n            self._on_acquired(cast(\"int\", self._context.lock_file_fd))\n        except BaseException as callback_error:  # arbitrary caller code; roll back on any failure\n            callback_context = callback_error.__context__\n            try:\n                self._release_with_fork_tracking()\n            except BaseException as release_error:  # ruff:ignore[blind-except]  # both errors surface via the group below\n                _raise_body_and_release(callback_error, release_error)\n            callback_error.__context__ = callback_context\n            raise",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 278,
+            "line_start": 1260,
+            "line_end": 1273,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::_api.py::BaseFileLock::on_acquired",
+            "kind": "method",
+            "name": "on_acquired",
+            "source_uri": "_api.py",
+            "content": "def on_acquired(self) -> Callable[[int], None] | None:\n        \"\"\"\n        The callback run with the borrowed lock descriptor once per physical acquisition, or ``None``.\n\n        Native locks only. It runs after the native lock is held and backend initialization finished, before\n        :meth:`~BaseFileLock.acquire` returns; a raise rolls back the acquisition. :class:`SoftFileLock` rejects it.\n\n        .. versionadded:: 3.30.0\n\n        \"\"\"\n        return self._on_acquired",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 187,
+            "line_start": 808,
+            "line_end": 818,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::asyncio.py::BaseAsyncFileLock::_acquire_with_fork_tracking_async",
+            "kind": "method",
+            "name": "_acquire_with_fork_tracking_async",
+            "source_uri": "asyncio.py",
+            "content": "async def _acquire_with_fork_tracking_async(self) -> None:\n        with _fork_transition(self):\n            try:\n                await cast(\"Callable[[], Awaitable[None]]\", self._acquire)()\n            except BaseException as acquisition_error:\n                await self._rollback_failed_acquire_async(acquisition_error)\n                raise\n            try:\n                self._register_context_descriptor()\n            except BaseException as registration_error:  # cancellation must roll back the descriptor\n                await self._rollback_failed_registration_async(registration_error)\n                raise\n        if self.is_locked:\n            await self._invoke_on_acquired_async()",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 256,
+            "line_start": 527,
+            "line_end": 540,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::_read_write.py::ReadWriteLock::release",
+            "kind": "method",
+            "name": "release",
+            "source_uri": "_read_write.py",
+            "content": "def release(self, *, force: bool = False) -> None:\n        \"\"\"\n        Release one level of the current lock.\n\n        When the lock level reaches zero the underlying SQLite transaction is rolled back, releasing the database lock.\n\n        :param force: if ``True``, release the lock completely regardless of the current lock level\n\n        :raises RuntimeError: if no lock is currently held and *force* is ``False``\n\n        \"\"\"\n        with _fork_transition():\n            _ensure_current_process()\n            if self._inherited:  # pragma: needs fork\n                return\n            self._raise_if_acquiring(\"release\")\n            self._release(force=force, close=False)",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 241,
+            "line_start": 410,
+            "line_end": 426,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::_api.py::BaseFileLock::_undo_acquire",
+            "kind": "method",
+            "name": "_undo_acquire",
+            "source_uri": "_api.py",
+            "content": "def _undo_acquire(self) -> None:\n        \"\"\"Roll back the counter after a failed acquire, dropping the registry entry once nothing holds the path.\"\"\"\n        self._context.lock_counter = max(0, self._context.lock_counter - 1)\n        if self._context.lock_counter == 0:\n            self._drop_registry_entry()",
+            "evidence": [
+              "search_match",
+              "out:calls:file::_api.py::BaseFileLock::_reconcile_failed_acquire"
+            ],
+            "token_count": 163,
+            "line_start": 1361,
+            "line_end": 1365,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::_api.py::BaseFileLock::_reconcile_failed_acquire",
+            "kind": "method",
+            "name": "_reconcile_failed_acquire",
+            "source_uri": "_api.py",
+            "content": "def _reconcile_failed_acquire(self, canonical: str) -> None:\n        # An acquire that raised while still holding the native lock (a hook that failed and whose rollback could not\n        # release) must keep the registry entry so a later release can retry the OS unlock; otherwise roll the counter\n        # back. is_locked was already reconciled by whichever release ran.\n        if self.is_locked:\n            self._commit_acquire(canonical)\n        else:\n            self._undo_acquire()",
+            "evidence": [
+              "search_match",
+              "in:calls:file::_api.py::BaseFileLock::_undo_acquire"
+            ],
+            "token_count": 210,
+            "line_start": 1251,
+            "line_end": 1258,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::_unix.py::UnixFileLock::_acquire_native",
+            "kind": "method",
+            "name": "_acquire_native",
+            "source_uri": "_unix.py",
+            "content": "            ensure_directory_exists(self.lock_file)\n            # Open without O_TRUNC and defer truncation and fchmod until after flock succeeds: a contender that loses\n            # the lock must not truncate the holder's file (erasing caller diagnostics) or change its mode. The winner\n            # truncates and normalizes mode once it owns the lock (#591).\n            open_flags = os.O_RDWR\n            if (o_nofollow := getattr(os, \"O_NOFOLLOW\", None)) is not None:\n                open_flags |= o_nofollow\n            open_flags |= os.O_CREAT\n            open_mode = self._open_mode()\n            try:\n                fd = os.open(self.lock_file, open_flags, open_mode)\n            except FileNotFoundError:\n                # On FUSE/NFS, os.open(O_CREAT) is not atomic; a split LOOKUP + CREATE lets a concurrent unlink()\n                # delete the file between them. For a valid path, treat ENOENT as transient contention. For an\n                # invalid path (e.g. empty string), re-raise to avoid an infinite retry loop.\n                if self.lock_file and Path(self.lock_file).parent.exists():\n                    return None\n                raise\n            except PermissionError:\n                # Sticky-bit dirs (e.g. /tmp): O_CREAT fails if the file is owned by another user (#317).\n                # Fall back to opening the existing file without O_CREAT.\n",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 417,
+            "line_start": 75,
+            "line_end": 95,
+            "source_truncated": true
+          }
+        ],
+        "total_tokens": 1752,
+        "total_items": 7,
+        "budget": 1800,
+        "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+        "token_budget_scope": "context_pack records, including metadata and token_count",
+        "source_scope": "indexed snapshot; line ranges identify returned content",
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500
+        },
+        "_index": {
+          "extraction_state": "missing",
+          "requires_rebuild": true
+        }
+      }
+    },
+    {
+      "id": "platformdirs-create",
+      "endpoint_unique": true,
+      "evidence_checks": {
+        "no_error": true,
+        "source_fidelity": true,
+        "budget": true,
+        "if self.ensure_exists:": true,
+        "mkdir(parents=True, exist_ok=True)": true
+      },
+      "passed": true,
+      "elapsed_ms": 27.95,
+      "response_bytes": 7658,
+      "result": {
+        "operation": "context_pack",
+        "context_pack": [
+          {
+            "qualified_name": "file::api.py::PlatformDirsABC::__init__",
+            "kind": "method",
+            "name": "__init__",
+            "source_uri": "api.py",
+            "content": "def __init__(  # ruff:ignore[too-many-arguments, too-many-positional-arguments]\n        self,\n        appname: str | None = None,\n        appauthor: str | Literal[False] | None = None,\n        version: str | None = None,\n        roaming: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n        multipath: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n        opinion: bool = True,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n        ensure_exists: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n        use_site_for_root: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n    ) -> None:\n        \"\"\"Create a new platform directory.\n\n        :param appname: See `appname`.\n        :param appauthor: See `appauthor`.\n        :param version: See `version`.\n        :param roaming: See `roaming`.\n        :param multipath: See `multipath`.\n        :param opinion: See `opinion`.\n        :param ensure_exists: See `ensure_exists`.\n        :param use_site_for_root: See `use_site_for_root`.\n\n        \"\"\"\n        self.appname = appname  #: The name of the application.\n        self.appauthor = appauthor\n        \"\"\"The name of the app author or distributing body for this application.\n\n        Typically, it is the owning company name. Defaults to `appname`. You may pass ``False`` to disable it.\n\n        .. note::\n\n            On Windows, the directory structure is ``<base>/<appauthor>/<appname>``. When ``appauthor`` is ``None`` (the\n            default), it falls back to ``appname``, resulting in ``<base>/<appname>/<appname>`` (e.g.\n            ``AppData/Local/myapp/myapp``). Pass ``appauthor=False`` to omit the author directory entirely and get\n            ``<base>/<appname>``.\n\n        \"\"\"\n        self.version = version\n        \"\"\"An optional version path element to append to the path.\n\n        You might want to use this if you want multiple versions of your app to be able to run independently. If used,\n        this would typically be ``<major>.<minor>``.\n\n        \"\"\"\n        self.roaming = roaming\n        \"\"\"Whether to use the roaming appdata directory on Windows.\n\n        That means that for users on a Windows network setup for roaming profiles, this user data will be synced on\n        login (see `here <https://technet.microsoft.com/en-us/library/cc766489(WS.10).aspx>`_).\n\n        \"\"\"\n        self.multipath = multipath\n        \"\"\"An optional parameter which indicates that the entire list of data dirs should be returned.\n\n        By default, the first item would only be returned. Only affects ``site_data_dir`` and ``site_config_dir`` on\n        Unix and macOS.\n\n        \"\"\"\n        self.opinion = opinion\n        \"\"\"Whether to use opinionated values.\n\n        When enabled, appends an additional subdirectory for certain directories: e.g. ``Cache`` for cache and ``Logs``\n        for logs on Windows, ``log`` for logs on Unix.\n\n        \"\"\"\n        self.ensure_exists = ensure_exists\n        \"\"\"Optionally create the directory (and any missing parents) upon access if it does not exist.\n\n        By default, no directories are created.\n\n        \"\"\"\n        self.use_site_for_root = use_site_for_root\n        \"\"\"Whether to redirect ``user_*_dir`` calls to their ``site_*_dir`` equivalents when running as root (uid 0).\n\n        Only has an effect on Unix. Disabled by default for backwards compatibility. When enabled, XDG user environment\n        variables (e.g. ``XDG_DATA_HOME``) are bypassed for the redirected directories.\n\n        \"\"\"",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 1036,
+            "line_start": 24,
+            "line_end": 101,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::__init__.py::site_applications_dir",
+            "kind": "function",
+            "name": "site_applications_dir",
+            "source_uri": "__init__.py",
+            "content": "def site_applications_dir(\n    multipath: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n    ensure_exists: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n) -> str:\n    \"\"\":param multipath: See `multipath <platformdirs.api.PlatformDirsABC.multipath>`.\n    :param ensure_exists: See `ensure_exists <platformdirs.api.PlatformDirsABC.ensure_exists>`.\n\n    :returns: applications directory shared by users\n\n    \"\"\"\n    return PlatformDirs(\n        multipath=multipath,\n        ensure_exists=ensure_exists,\n    ).site_applications_dir",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 237,
+            "line_start": 387,
+            "line_end": 400,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+            "kind": "method",
+            "name": "_optionally_create_directory",
+            "source_uri": "api.py",
+            "content": "def _optionally_create_directory(self, path: str) -> None:\n        if self.ensure_exists:\n            Path(path).mkdir(parents=True, exist_ok=True)",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 110,
+            "line_start": 113,
+            "line_end": 115,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::__init__.py::site_applications_path",
+            "kind": "function",
+            "name": "site_applications_path",
+            "source_uri": "__init__.py",
+            "content": "def site_applications_path(\n    multipath: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n    ensure_exists: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]\n) -> Path:\n    \"\"\":param multipath: See `multipath <platformdirs.api.PlatformDirsABC.multipath>`.\n    :param ensure_exists: See `ensure_exists <platformdirs.api.PlatformDirsABC.ensure_exists>`.\n\n    :returns: applications path shared by users\n\n    \"\"\"\n    return PlatformDirs(\n        multipath=multipath,\n        ensure_exists=ensure_exists,\n    ).site_applications_path",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 237,
+            "line_start": 788,
+            "line_end": 801,
+            "source_truncated": false
+          },
+          {
+            "qualified_name": "file::api.py::_unique",
+            "kind": "function",
+            "name": "_unique",
+            "source_uri": "api.py",
+            "content": "def _unique(dirs: Iterable[str]) -> Iterator[str]:\n    \"\"\":yield: ``dirs`` in order, skipping any directory already yielded.\"\"\"\n    # Lazy on purpose: under ensure_exists reading a site_*_dir creates it, so draining ``dirs`` up front would\n    # create directories for a caller that stops after the first entry.\n    seen: set[str] = set()\n    for path in dirs:\n        if path not in seen:\n            seen.add(path)\n            yield path",
+            "evidence": [
+              "search_match"
+            ],
+            "token_count": 172,
+            "line_start": 484,
+            "line_end": 492,
+            "source_truncated": false
+          }
+        ],
+        "total_tokens": 1792,
+        "total_items": 5,
+        "budget": 1800,
+        "token_estimator": "Per-record ASCII JSON bytes / 4 rounded up; envelope excluded",
+        "token_budget_scope": "context_pack records, including metadata and token_count",
+        "source_scope": "indexed snapshot; line ranges identify returned content",
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500
+        },
+        "_index": {
+          "extraction_state": "missing",
+          "requires_rebuild": true
+        }
+      }
+    },
+    {
+      "id": "platformdirs-ambiguous",
+      "passed": true,
+      "elapsed_ms": 3.814,
+      "response_bytes": 8495,
+      "result": {
+        "operation": "minimal_context",
+        "query": "user_cache_dir",
+        "resolution_method": "ranked_search",
+        "resolved_seeds": [
+          {
+            "id": 17,
+            "qualified_name": "file::__init__.py::user_cache_dir",
+            "name": "user_cache_dir",
+            "kind": "function",
+            "source_uri": "__init__.py",
+            "line_start": 161,
+            "line_end": 186,
+            "score": 0.032787,
+            "reasons": [
+              "name_match",
+              "bm25_match"
+            ]
+          },
+          {
+            "id": 80,
+            "qualified_name": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "name": "user_cache_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "line_start": 52,
+            "line_end": 56,
+            "score": 0.032258,
+            "reasons": [
+              "name_match",
+              "bm25_match"
+            ]
+          },
+          {
+            "id": 108,
+            "qualified_name": "file::android.py::Android::user_cache_dir",
+            "name": "user_cache_dir",
+            "kind": "method",
+            "source_uri": "android.py",
+            "line_start": 47,
+            "line_end": 49,
+            "score": 0.031746,
+            "reasons": [
+              "name_match",
+              "bm25_match"
+            ]
+          }
+        ],
+        "resolution_note": "Ranked candidates, not a unique symbol resolution",
+        "target": "file::__init__.py::user_cache_dir",
+        "mode": "review",
+        "nodes": [
+          {
+            "qualified_name": "file::__init__.py::user_cache_dir",
+            "kind": "function",
+            "name": "user_cache_dir",
+            "source_uri": "__init__.py",
+            "line_start": 161,
+            "line_end": 186,
+            "depth": 0
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "kind": "method",
+            "name": "user_cache_dir",
+            "source_uri": "_xdg.py",
+            "line_start": 52,
+            "line_end": 56,
+            "depth": 0
+          },
+          {
+            "qualified_name": "file::android.py::Android::user_cache_dir",
+            "kind": "method",
+            "name": "user_cache_dir",
+            "source_uri": "android.py",
+            "line_start": 47,
+            "line_end": 49,
+            "depth": 0
+          },
+          {
+            "qualified_name": "file::__init__.py",
+            "kind": "file",
+            "name": "__init__.py",
+            "source_uri": "__init__.py",
+            "line_start": 1,
+            "line_end": 918,
+            "depth": 1
+          },
+          {
+            "qualified_name": "call::PlatformDirs",
+            "kind": "function",
+            "name": "PlatformDirs",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 1,
+            "traversal_boundary": "unresolved_call"
+          },
+          {
+            "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+            "kind": "method",
+            "name": "_append_app_name_and_version",
+            "source_uri": "api.py",
+            "line_start": 103,
+            "line_end": 111,
+            "depth": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin",
+            "kind": "class",
+            "name": "XDGMixin",
+            "source_uri": "_xdg.py",
+            "line_start": 10,
+            "line_end": 166,
+            "depth": 1
+          },
+          {
+            "qualified_name": "call::strip",
+            "kind": "function",
+            "name": "strip",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 1,
+            "traversal_boundary": "unresolved_call"
+          },
+          {
+            "qualified_name": "stub::import::os::environ.get",
+            "kind": "function",
+            "name": "environ.get",
+            "source_uri": null,
+            "line_start": null,
+            "line_end": null,
+            "depth": 1,
+            "traversal_boundary": "external_stub"
+          },
+          {
+            "qualified_name": "file::android.py::_android_folder",
+            "kind": "function",
+            "name": "_android_folder",
+            "source_uri": "android.py",
+            "line_start": 171,
+            "line_end": 215,
+            "depth": 1
+          },
+          {
+            "qualified_name": "file::android.py::Android",
+            "kind": "class",
+            "name": "Android",
+            "source_uri": "android.py",
+            "line_start": 14,
+            "line_end": 167,
+            "depth": 1
+          },
+          {
+            "qualified_name": "stub::import::typing::cast",
+            "kind": "function",
+            "name": "cast",
+            "source_uri": null,
+            "line_start": null,
+            "line_end": null,
+            "depth": 1,
+            "traversal_boundary": "external_stub"
+          },
+          {
+            "qualified_name": "module::os",
+            "kind": "module",
+            "name": "os",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::sys",
+            "kind": "module",
+            "name": "sys",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::typing",
+            "kind": "module",
+            "name": "typing",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::.api",
+            "kind": "module",
+            "name": ".api",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::.version",
+            "kind": "module",
+            "name": ".version",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::pathlib",
+            "kind": "module",
+            "name": "pathlib",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::platformdirs.windows",
+            "kind": "module",
+            "name": "platformdirs.windows",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::platformdirs.macos",
+            "kind": "module",
+            "name": "platformdirs.macos",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "module::platformdirs.unix",
+            "kind": "module",
+            "name": "platformdirs.unix",
+            "source_uri": ".",
+            "line_start": 1,
+            "line_end": 1,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::_set_platform_dir_class",
+            "kind": "function",
+            "name": "_set_platform_dir_class",
+            "source_uri": "__init__.py",
+            "line_start": 32,
+            "line_end": 44,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::user_data_dir",
+            "kind": "function",
+            "name": "user_data_dir",
+            "source_uri": "__init__.py",
+            "line_start": 55,
+            "line_end": 80,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::site_data_dir",
+            "kind": "function",
+            "name": "site_data_dir",
+            "source_uri": "__init__.py",
+            "line_start": 83,
+            "line_end": 105,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::user_config_dir",
+            "kind": "function",
+            "name": "user_config_dir",
+            "source_uri": "__init__.py",
+            "line_start": 108,
+            "line_end": 133,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::site_config_dir",
+            "kind": "function",
+            "name": "site_config_dir",
+            "source_uri": "__init__.py",
+            "line_start": 136,
+            "line_end": 158,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::site_cache_dir",
+            "kind": "function",
+            "name": "site_cache_dir",
+            "source_uri": "__init__.py",
+            "line_start": 189,
+            "line_end": 211,
+            "depth": 2
+          },
+          {
+            "qualified_name": "file::__init__.py::user_state_dir",
+            "kind": "function",
+            "name": "user_state_dir",
+            "source_uri": "__init__.py",
+            "line_start": 214,
+            "line_end": 239,
+            "depth": 2
+          }
+        ],
+        "edges": [
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::user_cache_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py::user_cache_dir",
+            "target": "call::PlatformDirs",
+            "kind": "calls"
+          },
+          {
+            "source": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "target": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+            "kind": "calls"
+          },
+          {
+            "source": "file::_xdg.py::XDGMixin",
+            "target": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "target": "call::strip",
+            "kind": "calls"
+          },
+          {
+            "source": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "target": "stub::import::os::environ.get",
+            "kind": "calls"
+          },
+          {
+            "source": "file::android.py::Android::user_cache_dir",
+            "target": "file::android.py::_android_folder",
+            "kind": "calls"
+          },
+          {
+            "source": "file::android.py::Android",
+            "target": "file::android.py::Android::user_cache_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::android.py::Android::user_cache_dir",
+            "target": "stub::import::typing::cast",
+            "kind": "calls"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::os",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::sys",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::typing",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::.api",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::.version",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::pathlib",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::platformdirs.windows",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::platformdirs.macos",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "module::platformdirs.unix",
+            "kind": "imports"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::_set_platform_dir_class",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::user_data_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::site_data_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::user_config_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::site_config_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::site_cache_dir",
+            "kind": "defines"
+          },
+          {
+            "source": "file::__init__.py",
+            "target": "file::__init__.py::user_state_dir",
+            "kind": "defines"
+          }
+        ],
+        "token_budget": 1800,
+        "used_tokens": 1796,
+        "token_budget_scope": "nodes_and_edges",
+        "truncated": true,
+        "truncation_reasons": [
+          "node_limit",
+          "token_budget"
+        ],
+        "guardrails": {
+          "response_limit": 50,
+          "offset": 0,
+          "hard_limit": 500
+        },
+        "_index": {
+          "extraction_state": "missing",
+          "requires_rebuild": true
+        }
+      }
+    }
+  ],
+  "relations": [
+    {
+      "project": "filelock",
+      "path": "_api.py",
+      "caller": "BaseFileLock::_acquire_with_fork_tracking",
+      "callee": "BaseFileLock::_invoke_on_acquired",
+      "expected": true,
+      "endpoints_unique": true,
+      "observed": true,
+      "passed": true
+    },
+    {
+      "project": "filelock",
+      "path": "_api.py",
+      "caller": "BaseFileLock::_poll_delay",
+      "callee": "BaseFileLock::_invoke_on_acquired",
+      "expected": false,
+      "endpoints_unique": true,
+      "observed": false,
+      "passed": true
+    },
+    {
+      "project": "platformdirs",
+      "path": "api.py",
+      "caller": "PlatformDirsABC::_append_app_name_and_version",
+      "callee": "PlatformDirsABC::_optionally_create_directory",
+      "expected": true,
+      "endpoints_unique": true,
+      "observed": true,
+      "passed": true
+    },
+    {
+      "project": "platformdirs",
+      "path": "api.py",
+      "caller": "PlatformDirsABC::_optionally_create_directory",
+      "callee": "PlatformDirsABC::_append_app_name_and_version",
+      "expected": false,
+      "endpoints_unique": true,
+      "observed": false,
+      "passed": true
+    }
+  ],
+  "context_comparison": [
+    {
+      "id": "filelock-rollback",
+      "baseline": {
+        "elapsed_ms": 0.187,
+        "response_bytes": 7457,
+        "result": {
+          "operation": "minimal_context",
+          "target": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+          "mode": "review",
+          "nodes": [
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "kind": "method",
+              "name": "_invoke_on_acquired",
+              "source_uri": "_api.py",
+              "line_start": 1260,
+              "line_end": 1273,
+              "depth": 0
+            },
+            {
+              "qualified_name": "call::_on_acquired",
+              "kind": "function",
+              "name": "_on_acquired",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 1,
+              "traversal_boundary": "unresolved_call"
+            },
+            {
+              "qualified_name": "file::_api.py::_raise_body_and_release",
+              "kind": "function",
+              "name": "_raise_body_and_release",
+              "source_uri": "_api.py",
+              "line_start": 288,
+              "line_end": 293,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "method",
+              "name": "_release_with_fork_tracking",
+              "source_uri": "_api.py",
+              "line_start": 1335,
+              "line_end": 1340,
+              "depth": 1
+            },
+            {
+              "qualified_name": "stub::import::typing::cast",
+              "kind": "function",
+              "name": "cast",
+              "source_uri": null,
+              "line_start": null,
+              "line_end": null,
+              "depth": 1,
+              "traversal_boundary": "external_stub"
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock",
+              "kind": "class",
+              "name": "BaseFileLock",
+              "source_uri": "_api.py",
+              "line_start": 587,
+              "line_end": 1429,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_acquire_with_fork_tracking",
+              "kind": "method",
+              "name": "_acquire_with_fork_tracking",
+              "source_uri": "_api.py",
+              "line_start": 1275,
+              "line_end": 1288,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::_raise_grouped_errors",
+              "kind": "function",
+              "name": "_raise_grouped_errors",
+              "source_uri": "_api.py",
+              "line_start": 114,
+              "line_end": 126,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py",
+              "kind": "file",
+              "name": "_api.py",
+              "source_uri": "_api.py",
+              "line_start": 1,
+              "line_end": 1827,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release_in_context",
+              "kind": "method",
+              "name": "_release_in_context",
+              "source_uri": "_api.py",
+              "line_start": 963,
+              "line_end": 971,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::asyncio.py::BaseAsyncFileLock::_invoke_on_acquired_async",
+              "kind": "method",
+              "name": "_invoke_on_acquired_async",
+              "source_uri": "asyncio.py",
+              "line_start": 589,
+              "line_end": 601,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::asyncio.py::BaseAsyncFileLock::_release_in_context",
+              "kind": "method",
+              "name": "_release_in_context",
+              "source_uri": "asyncio.py",
+              "line_start": 651,
+              "line_end": 674,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_unregister_released_descriptor",
+              "kind": "method",
+              "name": "_unregister_released_descriptor",
+              "source_uri": "_api.py",
+              "line_start": 1354,
+              "line_end": 1359,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release",
+              "kind": "method",
+              "name": "_release",
+              "source_uri": "_api.py",
+              "line_start": 1427,
+              "line_end": 1429,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::_fork_transition",
+              "kind": "function",
+              "name": "_fork_transition",
+              "source_uri": "_api.py",
+              "line_start": 1565,
+              "line_end": 1576,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::release",
+              "kind": "method",
+              "name": "release",
+              "source_uri": "_api.py",
+              "line_start": 1099,
+              "line_end": 1129,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_rollback_failed_acquire",
+              "kind": "method",
+              "name": "_rollback_failed_acquire",
+              "source_uri": "_api.py",
+              "line_start": 1290,
+              "line_end": 1317,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_rollback_failed_registration",
+              "kind": "method",
+              "name": "_rollback_failed_registration",
+              "source_uri": "_api.py",
+              "line_start": 1319,
+              "line_end": 1333,
+              "depth": 2
+            },
+            {
+              "qualified_name": "type::contextlib.ContextDecorator",
+              "kind": "class",
+              "name": "contextlib.ContextDecorator",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 2,
+              "traversal_boundary": "unresolved_type"
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::__init_subclass__",
+              "kind": "method",
+              "name": "__init_subclass__",
+              "source_uri": "_api.py",
+              "line_start": 633,
+              "line_end": 639,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_reset_class_after_fork",
+              "kind": "method",
+              "name": "_reset_class_after_fork",
+              "source_uri": "_api.py",
+              "line_start": 642,
+              "line_end": 645,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::__init__",
+              "kind": "method",
+              "name": "__init__",
+              "source_uri": "_api.py",
+              "line_start": 647,
+              "line_end": 735,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::is_thread_local",
+              "kind": "method",
+              "name": "is_thread_local",
+              "source_uri": "_api.py",
+              "line_start": 737,
+              "line_end": 739,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::is_singleton",
+              "kind": "method",
+              "name": "is_singleton",
+              "source_uri": "_api.py",
+              "line_start": 742,
+              "line_end": 749,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::context_error_policy",
+              "kind": "method",
+              "name": "context_error_policy",
+              "source_uri": "_api.py",
+              "line_start": 752,
+              "line_end": 759,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::close_error_policy",
+              "kind": "method",
+              "name": "close_error_policy",
+              "source_uri": "_api.py",
+              "line_start": 762,
+              "line_end": 769,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_close_released_fd",
+              "kind": "method",
+              "name": "_close_released_fd",
+              "source_uri": "_api.py",
+              "line_start": 771,
+              "line_end": 779,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::fallback_to_soft",
+              "kind": "method",
+              "name": "fallback_to_soft",
+              "source_uri": "_api.py",
+              "line_start": 782,
+              "line_end": 792,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::preserve_lock_file",
+              "kind": "method",
+              "name": "preserve_lock_file",
+              "source_uri": "_api.py",
+              "line_start": 795,
+              "line_end": 805,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::on_acquired",
+              "kind": "method",
+              "name": "on_acquired",
+              "source_uri": "_api.py",
+              "line_start": 808,
+              "line_end": 818,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::lock_file",
+              "kind": "method",
+              "name": "lock_file",
+              "source_uri": "_api.py",
+              "line_start": 821,
+              "line_end": 823,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::timeout",
+              "kind": "method",
+              "name": "timeout",
+              "source_uri": "_api.py",
+              "line_start": 826,
+              "line_end": 833,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::timeout@836",
+              "kind": "method",
+              "name": "timeout",
+              "source_uri": "_api.py",
+              "line_start": 836,
+              "line_end": 843,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::blocking",
+              "kind": "method",
+              "name": "blocking",
+              "source_uri": "_api.py",
+              "line_start": 846,
+              "line_end": 853,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::blocking@856",
+              "kind": "method",
+              "name": "blocking",
+              "source_uri": "_api.py",
+              "line_start": 856,
+              "line_end": 863,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::poll_interval",
+              "kind": "method",
+              "name": "poll_interval",
+              "source_uri": "_api.py",
+              "line_start": 866,
+              "line_end": 873,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::poll_interval@876",
+              "kind": "method",
+              "name": "poll_interval",
+              "source_uri": "_api.py",
+              "line_start": 876,
+              "line_end": 883,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::lifetime",
+              "kind": "method",
+              "name": "lifetime",
+              "source_uri": "_api.py",
+              "line_start": 886,
+              "line_end": 896,
+              "depth": 2
+            }
+          ],
+          "edges": [],
+          "token_budget": 1800,
+          "used_tokens": 1782,
+          "token_budget_scope": "nodes_and_edges",
+          "truncated": true,
+          "truncation_reasons": [
+            "node_limit",
+            "token_budget"
+          ]
+        }
+      },
+      "current": {
+        "elapsed_ms": 0.305,
+        "response_bytes": 7512,
+        "result": {
+          "operation": "minimal_context",
+          "target": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+          "mode": "review",
+          "nodes": [
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "kind": "method",
+              "name": "_invoke_on_acquired",
+              "source_uri": "_api.py",
+              "line_start": 1260,
+              "line_end": 1273,
+              "depth": 0
+            },
+            {
+              "qualified_name": "file::_api.py::_raise_body_and_release",
+              "kind": "function",
+              "name": "_raise_body_and_release",
+              "source_uri": "_api.py",
+              "line_start": 288,
+              "line_end": 293,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "method",
+              "name": "_release_with_fork_tracking",
+              "source_uri": "_api.py",
+              "line_start": 1335,
+              "line_end": 1340,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock",
+              "kind": "class",
+              "name": "BaseFileLock",
+              "source_uri": "_api.py",
+              "line_start": 587,
+              "line_end": 1429,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_acquire_with_fork_tracking",
+              "kind": "method",
+              "name": "_acquire_with_fork_tracking",
+              "source_uri": "_api.py",
+              "line_start": 1275,
+              "line_end": 1288,
+              "depth": 1
+            },
+            {
+              "qualified_name": "call::_on_acquired",
+              "kind": "function",
+              "name": "_on_acquired",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 1,
+              "traversal_boundary": "unresolved_call"
+            },
+            {
+              "qualified_name": "stub::import::typing::cast",
+              "kind": "function",
+              "name": "cast",
+              "source_uri": null,
+              "line_start": null,
+              "line_end": null,
+              "depth": 1,
+              "traversal_boundary": "external_stub"
+            },
+            {
+              "qualified_name": "file::_api.py::_raise_grouped_errors",
+              "kind": "function",
+              "name": "_raise_grouped_errors",
+              "source_uri": "_api.py",
+              "line_start": 114,
+              "line_end": 126,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py",
+              "kind": "file",
+              "name": "_api.py",
+              "source_uri": "_api.py",
+              "line_start": 1,
+              "line_end": 1827,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release_in_context",
+              "kind": "method",
+              "name": "_release_in_context",
+              "source_uri": "_api.py",
+              "line_start": 963,
+              "line_end": 971,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::asyncio.py::BaseAsyncFileLock::_invoke_on_acquired_async",
+              "kind": "method",
+              "name": "_invoke_on_acquired_async",
+              "source_uri": "asyncio.py",
+              "line_start": 589,
+              "line_end": 601,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::asyncio.py::BaseAsyncFileLock::_release_in_context",
+              "kind": "method",
+              "name": "_release_in_context",
+              "source_uri": "asyncio.py",
+              "line_start": 651,
+              "line_end": 674,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_unregister_released_descriptor",
+              "kind": "method",
+              "name": "_unregister_released_descriptor",
+              "source_uri": "_api.py",
+              "line_start": 1354,
+              "line_end": 1359,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_release",
+              "kind": "method",
+              "name": "_release",
+              "source_uri": "_api.py",
+              "line_start": 1427,
+              "line_end": 1429,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::_fork_transition",
+              "kind": "function",
+              "name": "_fork_transition",
+              "source_uri": "_api.py",
+              "line_start": 1565,
+              "line_end": 1576,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::release",
+              "kind": "method",
+              "name": "release",
+              "source_uri": "_api.py",
+              "line_start": 1099,
+              "line_end": 1129,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_rollback_failed_acquire",
+              "kind": "method",
+              "name": "_rollback_failed_acquire",
+              "source_uri": "_api.py",
+              "line_start": 1290,
+              "line_end": 1317,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_rollback_failed_registration",
+              "kind": "method",
+              "name": "_rollback_failed_registration",
+              "source_uri": "_api.py",
+              "line_start": 1319,
+              "line_end": 1333,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::__init_subclass__",
+              "kind": "method",
+              "name": "__init_subclass__",
+              "source_uri": "_api.py",
+              "line_start": 633,
+              "line_end": 639,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::_reset_class_after_fork",
+              "kind": "method",
+              "name": "_reset_class_after_fork",
+              "source_uri": "_api.py",
+              "line_start": 642,
+              "line_end": 645,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::__init__",
+              "kind": "method",
+              "name": "__init__",
+              "source_uri": "_api.py",
+              "line_start": 647,
+              "line_end": 735,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::_api.py::BaseFileLock::is_thread_local",
+              "kind": "method",
+              "name": "is_thread_local",
+              "source_uri": "_api.py",
+              "line_start": 737,
+              "line_end": 739,
+              "depth": 2
+            }
+          ],
+          "edges": [
+            {
+              "source": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "target": "file::_api.py::_raise_body_and_release",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "target": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock",
+              "target": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_acquire_with_fork_tracking",
+              "target": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "target": "call::_on_acquired",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_invoke_on_acquired",
+              "target": "stub::import::typing::cast",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::_raise_body_and_release",
+              "target": "file::_api.py::_raise_grouped_errors",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py",
+              "target": "file::_api.py::_raise_body_and_release",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_release_in_context",
+              "target": "file::_api.py::_raise_body_and_release",
+              "kind": "calls"
+            },
+            {
+              "source": "file::asyncio.py::BaseAsyncFileLock::_invoke_on_acquired_async",
+              "target": "file::_api.py::_raise_body_and_release",
+              "kind": "calls"
+            },
+            {
+              "source": "file::asyncio.py::BaseAsyncFileLock::_release_in_context",
+              "target": "file::_api.py::_raise_body_and_release",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "target": "file::_api.py::BaseFileLock::_unregister_released_descriptor",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "target": "file::_api.py::BaseFileLock::_release",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "target": "file::_api.py::_fork_transition",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::release",
+              "target": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_rollback_failed_acquire",
+              "target": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock::_rollback_failed_registration",
+              "target": "file::_api.py::BaseFileLock::_release_with_fork_tracking",
+              "kind": "calls"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock",
+              "target": "file::_api.py::BaseFileLock::__init_subclass__",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock",
+              "target": "file::_api.py::BaseFileLock::_reset_class_after_fork",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock",
+              "target": "file::_api.py::BaseFileLock::__init__",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py::BaseFileLock",
+              "target": "file::_api.py::BaseFileLock::is_thread_local",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py",
+              "target": "file::_api.py::_raise_grouped_errors",
+              "kind": "defines"
+            },
+            {
+              "source": "file::_api.py",
+              "target": "file::_api.py::BaseFileLock",
+              "kind": "defines"
+            }
+          ],
+          "token_budget": 1800,
+          "used_tokens": 1797,
+          "token_budget_scope": "nodes_and_edges",
+          "truncated": true,
+          "truncation_reasons": [
+            "node_limit",
+            "token_budget"
+          ]
+        }
+      }
+    },
+    {
+      "id": "platformdirs-create",
+      "baseline": {
+        "elapsed_ms": 0.163,
+        "response_bytes": 7420,
+        "result": {
+          "operation": "minimal_context",
+          "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+          "mode": "review",
+          "nodes": [
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "method",
+              "name": "_optionally_create_directory",
+              "source_uri": "api.py",
+              "line_start": 113,
+              "line_end": 115,
+              "depth": 0
+            },
+            {
+              "qualified_name": "call::mkdir",
+              "kind": "function",
+              "name": "mkdir",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 1,
+              "traversal_boundary": "unresolved_call"
+            },
+            {
+              "qualified_name": "stub::import::pathlib::Path",
+              "kind": "function",
+              "name": "Path",
+              "source_uri": null,
+              "line_start": null,
+              "line_end": null,
+              "depth": 1,
+              "traversal_boundary": "external_stub"
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC",
+              "kind": "trait",
+              "name": "PlatformDirsABC",
+              "source_uri": "api.py",
+              "line_start": 15,
+              "line_end": 481,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::android.py::Android::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "android.py",
+              "line_start": 67,
+              "line_end": 73,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::android.py::Android::user_runtime_dir",
+              "kind": "method",
+              "name": "user_runtime_dir",
+              "source_uri": "android.py",
+              "line_start": 156,
+              "line_end": 162,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+              "kind": "method",
+              "name": "_append_app_name_and_version",
+              "source_uri": "api.py",
+              "line_start": 103,
+              "line_end": 111,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::unix.py::_UnixDefaults::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "unix.py",
+              "line_start": 79,
+              "line_end": 85,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::_append_parts",
+              "kind": "method",
+              "name": "_append_parts",
+              "source_uri": "windows.py",
+              "line_start": 37,
+              "line_end": 50,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "windows.py",
+              "line_start": 91,
+              "line_end": 97,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::site_log_dir",
+              "kind": "method",
+              "name": "site_log_dir",
+              "source_uri": "windows.py",
+              "line_start": 100,
+              "line_end": 106,
+              "depth": 1
+            },
+            {
+              "qualified_name": "type::ABC",
+              "kind": "class",
+              "name": "ABC",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 2,
+              "traversal_boundary": "unresolved_type"
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::__init__",
+              "kind": "method",
+              "name": "__init__",
+              "source_uri": "api.py",
+              "line_start": 24,
+              "line_end": 101,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_first_item_as_path_if_multipath",
+              "kind": "method",
+              "name": "_first_item_as_path_if_multipath",
+              "source_uri": "api.py",
+              "line_start": 117,
+              "line_end": 121,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_data_dir",
+              "kind": "method",
+              "name": "user_data_dir",
+              "source_uri": "api.py",
+              "line_start": 125,
+              "line_end": 126,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_data_dir",
+              "kind": "method",
+              "name": "site_data_dir",
+              "source_uri": "api.py",
+              "line_start": 130,
+              "line_end": 131,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_site_data_dirs",
+              "kind": "method",
+              "name": "_site_data_dirs",
+              "source_uri": "api.py",
+              "line_start": 134,
+              "line_end": 135,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_config_dir",
+              "kind": "method",
+              "name": "user_config_dir",
+              "source_uri": "api.py",
+              "line_start": 139,
+              "line_end": 140,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_config_dir",
+              "kind": "method",
+              "name": "site_config_dir",
+              "source_uri": "api.py",
+              "line_start": 144,
+              "line_end": 145,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_site_config_dirs",
+              "kind": "method",
+              "name": "_site_config_dirs",
+              "source_uri": "api.py",
+              "line_start": 148,
+              "line_end": 149,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_cache_dir",
+              "kind": "method",
+              "name": "user_cache_dir",
+              "source_uri": "api.py",
+              "line_start": 153,
+              "line_end": 154,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_cache_dir",
+              "kind": "method",
+              "name": "site_cache_dir",
+              "source_uri": "api.py",
+              "line_start": 158,
+              "line_end": 159,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_state_dir",
+              "kind": "method",
+              "name": "user_state_dir",
+              "source_uri": "api.py",
+              "line_start": 163,
+              "line_end": 164,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_state_dir",
+              "kind": "method",
+              "name": "site_state_dir",
+              "source_uri": "api.py",
+              "line_start": 168,
+              "line_end": 169,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "api.py",
+              "line_start": 173,
+              "line_end": 174,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_log_dir",
+              "kind": "method",
+              "name": "site_log_dir",
+              "source_uri": "api.py",
+              "line_start": 178,
+              "line_end": 179,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_documents_dir",
+              "kind": "method",
+              "name": "user_documents_dir",
+              "source_uri": "api.py",
+              "line_start": 183,
+              "line_end": 184,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_downloads_dir",
+              "kind": "method",
+              "name": "user_downloads_dir",
+              "source_uri": "api.py",
+              "line_start": 188,
+              "line_end": 189,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_pictures_dir",
+              "kind": "method",
+              "name": "user_pictures_dir",
+              "source_uri": "api.py",
+              "line_start": 193,
+              "line_end": 194,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_videos_dir",
+              "kind": "method",
+              "name": "user_videos_dir",
+              "source_uri": "api.py",
+              "line_start": 198,
+              "line_end": 199,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_music_dir",
+              "kind": "method",
+              "name": "user_music_dir",
+              "source_uri": "api.py",
+              "line_start": 203,
+              "line_end": 204,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_desktop_dir",
+              "kind": "method",
+              "name": "user_desktop_dir",
+              "source_uri": "api.py",
+              "line_start": 208,
+              "line_end": 209,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_projects_dir",
+              "kind": "method",
+              "name": "user_projects_dir",
+              "source_uri": "api.py",
+              "line_start": 213,
+              "line_end": 214,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_publicshare_dir",
+              "kind": "method",
+              "name": "user_publicshare_dir",
+              "source_uri": "api.py",
+              "line_start": 218,
+              "line_end": 219,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_templates_dir",
+              "kind": "method",
+              "name": "user_templates_dir",
+              "source_uri": "api.py",
+              "line_start": 223,
+              "line_end": 224,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_fonts_dir",
+              "kind": "method",
+              "name": "user_fonts_dir",
+              "source_uri": "api.py",
+              "line_start": 228,
+              "line_end": 229,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_preference_dir",
+              "kind": "method",
+              "name": "user_preference_dir",
+              "source_uri": "api.py",
+              "line_start": 233,
+              "line_end": 234,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_bin_dir",
+              "kind": "method",
+              "name": "user_bin_dir",
+              "source_uri": "api.py",
+              "line_start": 238,
+              "line_end": 239,
+              "depth": 2
+            }
+          ],
+          "edges": [],
+          "token_budget": 1800,
+          "used_tokens": 1777,
+          "token_budget_scope": "nodes_and_edges",
+          "truncated": true,
+          "truncation_reasons": [
+            "node_limit",
+            "token_budget"
+          ]
+        }
+      },
+      "current": {
+        "elapsed_ms": 0.279,
+        "response_bytes": 7495,
+        "result": {
+          "operation": "minimal_context",
+          "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+          "mode": "review",
+          "nodes": [
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "method",
+              "name": "_optionally_create_directory",
+              "source_uri": "api.py",
+              "line_start": 113,
+              "line_end": 115,
+              "depth": 0
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC",
+              "kind": "trait",
+              "name": "PlatformDirsABC",
+              "source_uri": "api.py",
+              "line_start": 15,
+              "line_end": 481,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::android.py::Android::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "android.py",
+              "line_start": 67,
+              "line_end": 73,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::android.py::Android::user_runtime_dir",
+              "kind": "method",
+              "name": "user_runtime_dir",
+              "source_uri": "android.py",
+              "line_start": 156,
+              "line_end": 162,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+              "kind": "method",
+              "name": "_append_app_name_and_version",
+              "source_uri": "api.py",
+              "line_start": 103,
+              "line_end": 111,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::unix.py::_UnixDefaults::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "unix.py",
+              "line_start": 79,
+              "line_end": 85,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::_append_parts",
+              "kind": "method",
+              "name": "_append_parts",
+              "source_uri": "windows.py",
+              "line_start": 37,
+              "line_end": 50,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::user_log_dir",
+              "kind": "method",
+              "name": "user_log_dir",
+              "source_uri": "windows.py",
+              "line_start": 91,
+              "line_end": 97,
+              "depth": 1
+            },
+            {
+              "qualified_name": "file::windows.py::Windows::site_log_dir",
+              "kind": "method",
+              "name": "site_log_dir",
+              "source_uri": "windows.py",
+              "line_start": 100,
+              "line_end": 106,
+              "depth": 1
+            },
+            {
+              "qualified_name": "call::mkdir",
+              "kind": "function",
+              "name": "mkdir",
+              "source_uri": ".",
+              "line_start": 1,
+              "line_end": 1,
+              "depth": 1,
+              "traversal_boundary": "unresolved_call"
+            },
+            {
+              "qualified_name": "stub::import::pathlib::Path",
+              "kind": "function",
+              "name": "Path",
+              "source_uri": null,
+              "line_start": null,
+              "line_end": null,
+              "depth": 1,
+              "traversal_boundary": "external_stub"
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::__init__",
+              "kind": "method",
+              "name": "__init__",
+              "source_uri": "api.py",
+              "line_start": 24,
+              "line_end": 101,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_first_item_as_path_if_multipath",
+              "kind": "method",
+              "name": "_first_item_as_path_if_multipath",
+              "source_uri": "api.py",
+              "line_start": 117,
+              "line_end": 121,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_data_dir",
+              "kind": "method",
+              "name": "user_data_dir",
+              "source_uri": "api.py",
+              "line_start": 125,
+              "line_end": 126,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_data_dir",
+              "kind": "method",
+              "name": "site_data_dir",
+              "source_uri": "api.py",
+              "line_start": 130,
+              "line_end": 131,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_site_data_dirs",
+              "kind": "method",
+              "name": "_site_data_dirs",
+              "source_uri": "api.py",
+              "line_start": 134,
+              "line_end": 135,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_config_dir",
+              "kind": "method",
+              "name": "user_config_dir",
+              "source_uri": "api.py",
+              "line_start": 139,
+              "line_end": 140,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_config_dir",
+              "kind": "method",
+              "name": "site_config_dir",
+              "source_uri": "api.py",
+              "line_start": 144,
+              "line_end": 145,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_site_config_dirs",
+              "kind": "method",
+              "name": "_site_config_dirs",
+              "source_uri": "api.py",
+              "line_start": 148,
+              "line_end": 149,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_cache_dir",
+              "kind": "method",
+              "name": "user_cache_dir",
+              "source_uri": "api.py",
+              "line_start": 153,
+              "line_end": 154,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::site_cache_dir",
+              "kind": "method",
+              "name": "site_cache_dir",
+              "source_uri": "api.py",
+              "line_start": 158,
+              "line_end": 159,
+              "depth": 2
+            },
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::user_state_dir",
+              "kind": "method",
+              "name": "user_state_dir",
+              "source_uri": "api.py",
+              "line_start": 163,
+              "line_end": 164,
+              "depth": 2
+            }
+          ],
+          "edges": [
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "defines"
+            },
+            {
+              "source": "file::android.py::Android::user_log_dir",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::android.py::Android::user_runtime_dir",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::unix.py::_UnixDefaults::user_log_dir",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::windows.py::Windows::_append_parts",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::windows.py::Windows::user_log_dir",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::windows.py::Windows::site_log_dir",
+              "target": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "kind": "calls"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "target": "call::mkdir",
+              "kind": "calls"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC::_optionally_create_directory",
+              "target": "stub::import::pathlib::Path",
+              "kind": "calls"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::__init__",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::_first_item_as_path_if_multipath",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::user_data_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::site_data_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::_site_data_dirs",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::user_config_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::site_config_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::_site_config_dirs",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::user_cache_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::site_cache_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::user_state_dir",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC",
+              "target": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+              "kind": "defines"
+            },
+            {
+              "source": "file::api.py::PlatformDirsABC::_first_item_as_path_if_multipath",
+              "target": "stub::import::pathlib::Path",
+              "kind": "calls"
+            }
+          ],
+          "token_budget": 1800,
+          "used_tokens": 1794,
+          "token_budget_scope": "nodes_and_edges",
+          "truncated": true,
+          "truncation_reasons": [
+            "node_limit",
+            "token_budget"
+          ]
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Two Python distributions only; no whole-graph recall claim",
+    "Callbacks are checked through source evidence, not invented concrete targets",
+    "Latency is in-process after indexing; RSS is cumulative process peak",
+    "The unchanged index is deliberately used for multi-file edits to verify old coordinates"
+  ],
+  "baseline_context_sha256": "f6aac43fca924807151b4308be193d00be478d5db9c741cdd8278db1cff1a07a",
+  "baseline_ref": "5ce62c73888d7f783f80ba6bc68e49c01e24eaad",
+  "multi_file_edit": {
+    "checks": {
+      "PlatformDirsABC::_append_app_name_and_version": true,
+      "_UnixDefaults::user_cache_dir": true
+    },
+    "snippet_checks": {
+      "api.py": true,
+      "unix.py": true
+    },
+    "passed": true,
+    "elapsed_ms": 8.253,
+    "response_bytes": 12503,
+    "result": {
+      "operation": "review_context",
+      "base": "HEAD",
+      "token_budget": 1800,
+      "used_tokens": 692,
+      "token_budget_scope": "snippet_records",
+      "analysis": {
+        "operation": "detect_changes",
+        "base": "HEAD",
+        "mode": "worktree",
+        "changed_files": [
+          "api.py",
+          "unix.py"
+        ],
+        "changed_ranges": [
+          {
+            "file": "api.py",
+            "old_file": "api.py",
+            "line_start": 104,
+            "line_end": 104,
+            "old_line_start": 104,
+            "old_line_end": 104,
+            "old_count": 1,
+            "new_count": 1,
+            "change_type": "modified"
+          },
+          {
+            "file": "unix.py",
+            "old_file": "unix.py",
+            "line_start": 61,
+            "line_end": 61,
+            "old_line_start": 61,
+            "old_line_end": 61,
+            "old_count": 1,
+            "new_count": 1,
+            "change_type": "modified"
+          }
+        ],
+        "changed_symbols": [
+          {
+            "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+            "kind": "method",
+            "source_uri": "api.py",
+            "line_start": 103,
+            "line_end": 111
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults",
+            "kind": "class",
+            "source_uri": "unix.py",
+            "line_start": 29,
+            "line_end": 259
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::user_cache_dir",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "line_start": 59,
+            "line_end": 61
+          }
+        ],
+        "changed_nodes": [
+          150,
+          278,
+          285
+        ],
+        "temporal": null,
+        "impacted": [
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::_site_config_dirs",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::_site_data_dirs",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::site_runtime_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_cache_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_config_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_data_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_runtime_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::_xdg.py::XDGMixin::user_state_dir",
+            "kind": "method",
+            "source_uri": "_xdg.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::android.py::Android::user_cache_dir",
+            "kind": "method",
+            "source_uri": "android.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::android.py::Android::user_config_dir",
+            "kind": "method",
+            "source_uri": "android.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::android.py::Android::user_data_dir",
+            "kind": "method",
+            "source_uri": "android.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::_base_site_dirs",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::_base_user_app_support_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::_site_cache_dirs",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::site_log_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::user_cache_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::user_log_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::user_preference_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::macos.py::_MacOSDefaults::user_runtime_dir",
+            "kind": "method",
+            "source_uri": "macos.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::Unix",
+            "kind": "class",
+            "source_uri": "unix.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::_site_config_dirs",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::_site_data_dirs",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::site_cache_dir",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::site_log_dir",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "distance": 1
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::site_runtime_dir",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "distance": 1
+          }
+        ],
+        "test_coverage": {
+          "covered": [],
+          "missing": [
+            {
+              "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+              "kind": "method",
+              "source_uri": "api.py",
+              "line_start": 103,
+              "line_end": 111,
+              "tests": []
+            },
+            {
+              "qualified_name": "file::unix.py::_UnixDefaults",
+              "kind": "class",
+              "source_uri": "unix.py",
+              "line_start": 29,
+              "line_end": 259,
+              "tests": []
+            },
+            {
+              "qualified_name": "file::unix.py::_UnixDefaults::user_cache_dir",
+              "kind": "method",
+              "source_uri": "unix.py",
+              "line_start": 59,
+              "line_end": 61,
+              "tests": []
+            }
+          ],
+          "missing_count": 3
+        },
+        "affected_flows": {
+          "hits": [
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::user_data_dir",
+              "entry": "file::_xdg.py::XDGMixin::user_data_dir"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::_site_data_dirs",
+              "entry": "file::_xdg.py::XDGMixin::_site_data_dirs"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::user_config_dir",
+              "entry": "file::_xdg.py::XDGMixin::user_config_dir"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::_site_config_dirs",
+              "entry": "file::_xdg.py::XDGMixin::_site_config_dirs"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::user_cache_dir",
+              "entry": "file::_xdg.py::XDGMixin::user_cache_dir"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::user_state_dir",
+              "entry": "file::_xdg.py::XDGMixin::user_state_dir"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::user_runtime_dir",
+              "entry": "file::_xdg.py::XDGMixin::user_runtime_dir"
+            },
+            {
+              "qualified_name": "flow::file::_xdg.py::XDGMixin::site_runtime_dir",
+              "entry": "file::_xdg.py::XDGMixin::site_runtime_dir"
+            },
+            {
+              "qualified_name": "flow::file::android.py::Android::user_data_dir",
+              "entry": "file::android.py::Android::user_data_dir"
+            },
+            {
+              "qualified_name": "flow::file::android.py::Android::user_config_dir",
+              "entry": "file::android.py::Android::user_config_dir"
+            },
+            {
+              "qualified_name": "flow::file::android.py::Android::user_cache_dir",
+              "entry": "file::android.py::Android::user_cache_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_data_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_data_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::_site_data_dirs",
+              "entry": "file::macos.py::_MacOSDefaults::_site_data_dirs"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_config_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_config_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::_site_config_dirs",
+              "entry": "file::macos.py::_MacOSDefaults::_site_config_dirs"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_cache_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_cache_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::_site_cache_dirs",
+              "entry": "file::macos.py::_MacOSDefaults::_site_cache_dirs"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_state_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_state_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::site_state_dir",
+              "entry": "file::macos.py::_MacOSDefaults::site_state_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_log_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_log_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::site_log_dir",
+              "entry": "file::macos.py::_MacOSDefaults::site_log_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_preference_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_preference_dir"
+            },
+            {
+              "qualified_name": "flow::file::macos.py::_MacOSDefaults::user_runtime_dir",
+              "entry": "file::macos.py::_MacOSDefaults::user_runtime_dir"
+            },
+            {
+              "qualified_name": "flow::file::unix.py::_UnixDefaults::user_data_dir",
+              "entry": "file::unix.py::_UnixDefaults::user_data_dir"
+            },
+            {
+              "qualified_name": "flow::file::unix.py::_UnixDefaults::_site_data_dirs",
+              "entry": "file::unix.py::_UnixDefaults::_site_data_dirs"
+            }
+          ],
+          "total": 34,
+          "truncated": true
+        },
+        "risk_score": 7.0,
+        "risk": "high",
+        "risk_assessments": [
+          {
+            "qualified_name": "file::api.py::PlatformDirsABC::_append_app_name_and_version",
+            "kind": "method",
+            "source_uri": "api.py",
+            "line_start": 103,
+            "line_end": 111,
+            "risk_score": 7.0,
+            "caller_count": 30,
+            "test_count": 0
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults",
+            "kind": "class",
+            "source_uri": "unix.py",
+            "line_start": 29,
+            "line_end": 259,
+            "risk_score": 2.5,
+            "caller_count": 1,
+            "test_count": 0
+          },
+          {
+            "qualified_name": "file::unix.py::_UnixDefaults::user_cache_dir",
+            "kind": "method",
+            "source_uri": "unix.py",
+            "line_start": 59,
+            "line_end": 61,
+            "risk_score": 2.0,
+            "caller_count": 0,
+            "test_count": 0
+          }
+        ],
+        "mapping_precision": "snapshot_verified",
+        "analysis_state": "complete",
+        "warnings": [],
+        "suggested_next_tools": [
+          "review_context",
+          "impact",
+          "traverse"
+        ],
+        "repository_root": "/tmp/graphician-review-eval-x7q6dnny/platformdirs",
+        "changed_files_count": 2,
+        "changed_symbols_count": 3,
+        "impacted_count": 36,
+        "unmapped_files": [],
+        "unverified_files": [],
+        "mapping_snapshots": [
+          {
+            "file": "api.py",
+            "indexed_path": "api.py",
+            "coordinates": "old"
+          },
+          {
+            "file": "unix.py",
+            "indexed_path": "unix.py",
+            "coordinates": "old"
+          }
+        ],
+        "truncated": true
+      },
+      "analysis_state": "complete",
+      "mapping_precision": "snapshot_verified",
+      "snippets": [
+        {
+          "path": "api.py",
+          "changed_ranges": [
+            {
+              "file": "api.py",
+              "old_file": "api.py",
+              "line_start": 104,
+              "line_end": 104,
+              "old_line_start": 104,
+              "old_line_end": 104,
+              "old_count": 1,
+              "new_count": 1,
+              "change_type": "modified"
+            }
+          ],
+          "snippet": "101:         \"\"\"\n102: \n103:     def _append_app_name_and_version(self, *base: str) -> str:\n104:         params = list(base[1:])  # review evaluation edit\n105:         if self.appname:\n106:             params.append(self.appname)\n107:             if self.version:\n108:                 params.append(self.version)\n109:         path = os.path.join(base[0], *params)  # ruff:ignore[os-path-join]\n110:         self._optionally_create_directory(path)\n111:         return path\n112: \n",
+          "source_truncated": true
+        },
+        {
+          "path": "unix.py",
+          "changed_ranges": [
+            {
+              "file": "unix.py",
+              "old_file": "unix.py",
+              "line_start": 61,
+              "line_end": 61,
+              "old_line_start": 61,
+              "old_line_end": 61,
+              "old_count": 1,
+              "new_count": 1,
+              "change_type": "modified"
+            }
+          ],
+          "snippet": "58:     @property\n59:     def user_cache_dir(self) -> str:\n60:         \"\"\"Cache directory tied to the user, e.g. ``~/.cache/$appname/$version`` or ``$XDG_CACHE_HOME/$appname/$version``.\"\"\"\n61:         return self._append_app_name_and_version(os.path.expanduser(\"~/.cache\"))  # review evaluation edit  # ruff:ignore[os-path-expanduser]\n62: \n63:     @property\n64:     def site_cache_dir(self) -> str:\n65:         \"\"\"Cache directory shared by users, e.g. ``/var/cache/$appname/$version``.\"\"\"\n66:         return self._append_app_name_and_version(\"/var/cache\")\n67: \n68:     @property\n69:     def user_state_dir(self) -> str:\n",
+          "source_truncated": true
+        },
+        {
+          "path": "_xdg.py",
+          "changed_ranges": [],
+          "snippet": "1: \"\"\"XDG environment variable mixin for Unix and macOS.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import os\n6: \n7: from .api import PlatformDirsABC\n8: \n9: \n10: class XDGMixin(PlatformDirsABC):\n11:     \"\"\"Mixin that checks XDG environment variables, falling back to platform-specific defaults via ``super()``.\"\"\"\n12: \n",
+          "source_truncated": true
+        },
+        {
+          "path": "android.py",
+          "changed_ranges": [],
+          "snippet": "1: \"\"\"Android.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import os\n6: import re\n7: import sys\n8: from functools import lru_cache\n9: from typing import TYPE_CHECKING, cast\n10: \n11: from .api import PlatformDirsABC\n12: \n",
+          "source_truncated": true
+        },
+        {
+          "path": "macos.py",
+          "changed_ranges": [],
+          "snippet": "1: \"\"\"macOS.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import os.path\n6: import sys\n7: from typing import TYPE_CHECKING\n8: \n9: if TYPE_CHECKING:\n10:     from collections.abc import Iterator\n11: \n12: from ._xdg import XDGMixin\n",
+          "source_truncated": true
+        }
+      ],
+      "omitted_files": [],
+      "truncated": false,
+      "truncation_reasons": [],
+      "guardrails": {
+        "response_limit": 50,
+        "offset": 0,
+        "hard_limit": 500,
+        "pagination": {
+          "snippets": {
+            "offset": 0,
+            "limit": 50,
+            "returned": 5,
+            "total": 5,
+            "has_more": false
+          }
+        }
+      },
+      "_index": {
+        "extraction_state": "missing",
+        "requires_rebuild": true
+      }
+    }
+  },
+  "summary": {
+    "passed": 8,
+    "total": 8,
+    "peak_rss_kib": 56536,
+    "rss_source": "/proc/self/status VmHWM"
+  },
+  "labels_sha256": "4cb77327cc0b359337b64f0a4a8d8fcbf7d034520c98c3b1544acc1e04f06679",
+  "evaluator_sha256": "825eab5fa053a9804c49ad23d23013500aed0e79ff9009485923d49ac1293ade",
+  "implementation_sha256": "7127bc39ea247cd99c452e3328a6561085c32788e09b8a0b008b169d1e649b90"
+}

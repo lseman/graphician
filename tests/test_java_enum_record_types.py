@@ -2,22 +2,19 @@
 
 import pytest
 
-from graphician._extract import HAS_RUST
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("declaration,role", [
     ("enum Choice implements Save { FIRST, SECOND }", "enum"),
     ("record Choice(int value) implements Save {}", "record"),
 ])
 def test_java_enum_and_record_type_definitions(tmp_path, native, declaration, role):
     if native:
-        if not HAS_RUST:
-            pytest.skip("native extension unavailable")
         from graphician._extract.extractors import extract_java_file as extract
     else:
-        from graphician.extraction.languages.parsers.java import extract_file as extract
+        from graphician._extract.extractors import extract_java_file as extract
     path = tmp_path / "Owner.java"
     path.write_text("interface Owner { " + declaration + " }")
     graph = Graph()

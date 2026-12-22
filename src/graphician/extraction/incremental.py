@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ..core.edge import Edge, EdgeKind
 from ..core.graph import Graph, NodeId
@@ -61,7 +62,7 @@ def interface_signature(fragment: Graph) -> str:
             {key: value for key, value in node.properties.items() if key not in ignored},
         ])
     edges = [
-        [fragment.node(source).qualified_name, fragment.node(target).qualified_name,
+        [_qualified(fragment, source), _qualified(fragment, target),
          edge.kind.value, edge.confidence.value, edge.properties]
         for _, source, target, edge in fragment.edges()
         if target not in placeholders and not (
@@ -107,6 +108,44 @@ class GraphDelta:
     linked: set[str] = field(default_factory=set)
     removed_edges: list[tuple[str, str, Edge]] = field(default_factory=list)
     added_edges: list[tuple[str, str, Edge]] = field(default_factory=list)
+    # Metadata-only edits whose complete resolver inputs remain identical.
+    file_extents: dict[str, tuple[int | None, int | None]] = field(default_factory=dict)
+
+
+def file_extent_delta(before: Graph, after: Graph) -> GraphDelta | None:
+    """Recognize exact raw-graph equality except for file end-line metadata.
+
+    No source, property, definition, call evidence, or callable location may
+    change. This commonly covers trailing comments beyond stored excerpts.
+    Any other edit retains the general resolution path.
+    """
+    old_nodes, new_nodes = list(before.nodes()), list(after.nodes())
+    if len(old_nodes) != len(new_nodes):
+        return None
+    delta = GraphDelta()
+    for (_, old), (_, new) in zip(old_nodes, new_nodes, strict=True):
+        if old.qualified_name != new.qualified_name:
+            return None
+        if old.kind is NodeKind.FILE and new.kind is NodeKind.FILE:
+            from dataclasses import replace
+
+            if _node_content(old) != _node_content(replace(new, line_end=old.line_end)):
+                return None
+            if old.line_end != new.line_end:
+                delta.file_extents[old.qualified_name] = old.line_end, new.line_end
+        elif _node_content(old) != _node_content(new):
+            return None
+    old_edges = [_edge_content(_qualified(before, src), _qualified(before, dst), edge)
+                 for _, src, dst, edge in before.edges()]
+    new_edges = [_edge_content(_qualified(after, src), _qualified(after, dst), edge)
+                 for _, src, dst, edge in after.edges()]
+    return delta if old_edges == new_edges else None
+
+
+def _qualified(graph: Graph, nid: NodeId) -> str:
+    node = graph.node(nid)
+    assert node is not None
+    return node.qualified_name
 
 
 def _node_content(node: Node | None) -> tuple | None:
@@ -132,7 +171,7 @@ def _find(graph: Graph, name: str) -> Node | None:
 
 def _edges_by_identity(graph: Graph) -> dict[int, tuple[str, str, Edge]]:
     return {
-        id(edge): (graph.node(source).qualified_name, graph.node(target).qualified_name, edge)
+        id(edge): (_qualified(graph, source), _qualified(graph, target), edge)
         for _, source, target, edge in graph.edges()
     }
 
@@ -215,13 +254,15 @@ def graph_delta(
     tokens = _mention_tokens(after)
     # Link targets before resolution, which removes the placeholders.
     old_targets, new_targets = (_link_targets(graph, tokens) for graph in (old, new))
+    from .call_resolution import share_resolution_indexes
+    share_resolution_indexes(old, new)
     resolve(old)
     resolve(new)
 
     old_nodes = {id(node): node for _, node in old.nodes()}
     new_nodes = {id(node): node for _, node in new.nodes()}
-    for key in old_nodes.keys() ^ new_nodes.keys():
-        name = (old_nodes.get(key) or new_nodes[key]).qualified_name
+    for identity in old_nodes.keys() ^ new_nodes.keys():
+        name = (old_nodes.get(identity) or new_nodes[identity]).qualified_name
         first, second = _find(old, name), _find(new, name)
         if _node_content(first) != _node_content(second):
             candidates.add(name)
@@ -231,10 +272,10 @@ def graph_delta(
 
     delta = GraphDelta()
     for name, bare in moved.items():
-        key = normalize_for_match(bare)
-        if key not in tokens:
+        token_key = normalize_for_match(bare)
+        if token_key not in tokens:
             continue
-        pairs = list(zip(old_targets[key], new_targets[key], strict=True))
+        pairs = list(zip(old_targets[token_key], new_targets[token_key], strict=True))
         if any(a is not None and b is not None and a != b for a, b in pairs):
             raise RebuildRequiredError(f"mentions of {bare} would link elsewhere")
         # A mention that links to a definition or import ignores stand-ins.
@@ -262,3 +303,99 @@ def graph_delta(
             delta.added_edges.append(item)
     delta.removed_edges = [item for items in removed.values() for item in items]
     return delta
+
+
+def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces: dict[str, Graph]) -> set[str]:
+    """Conservative name closure for declaration edits in existing files.
+
+    Raw interfaces retain unresolved placeholder names, including references a
+    new declaration can satisfy. Reopen duplicates and users of changed names,
+    then users of names touched by those files. Configuration, imports, type
+    surfaces and FFI require the existing clean-rebuild route.
+    """
+    from .cross_language import _detect_ffi_boundaries
+
+    def structure(graph):
+        nodes = [
+            (node.qualified_name, node.kind.value, node.name,
+             {k: v for k, v in node.properties.items()
+              if k not in _BODY_PROPERTIES and (node.kind is not NodeKind.FILE or k not in _SCOPE_PROPERTIES)})
+            for _, node in graph.nodes()
+            if node.kind not in _CALLABLES
+            and not node.qualified_name.startswith('call::')
+        ]
+        edges = [(_qualified(graph, src), _qualified(graph, dst),
+                  edge.kind.value, edge.properties)
+                 for _, src, dst, edge in graph.edges()
+                 if edge.kind not in {EdgeKind.CALLS, EdgeKind.DEFINES}]
+        return json.dumps((nodes, edges), sort_keys=True)
+
+    def public_names(node):
+        result = {node.name}
+        for key in ('exported_names', 'exported_locals', 'type_exported_locals'):
+            value = node.properties.get(key)
+            values = (*value.keys(), *value.values()) if isinstance(value, dict) else value
+            if isinstance(values, (list, tuple, set)):
+                result.update(name for name in values if isinstance(name, str))
+        return result
+
+    def names(graph):
+        result = set()
+        for _, node in graph.nodes():
+            if node.kind in _CALLABLES or node.qualified_name.startswith('call::'):
+                result.update(public_names(node))
+        # Alias and forwarding files may have no calls themselves. Original and
+        # local names are dependencies too; wildcard importers fail open.
+        for _, _, _, edge in graph.edges_of_kind(EdgeKind.IMPORTS):
+            for key in ('imported_symbols', 'type_imported_symbols', 'reexported_symbols', 'type_reexported_symbols'):
+                symbols = edge.properties.get(key)
+                if isinstance(symbols, dict):
+                    result.update(value.rsplit('.', 1)[-1] for value in (*symbols.keys(), *symbols.values())
+                                  if isinstance(value, str))
+        return result
+
+    changed = set()
+    for old, new in versions.values():
+        if structure(old) != structure(new):
+            raise RebuildRequiredError('import/type surface changed')
+        left = {node.qualified_name: node for _, node in old.nodes() if node.kind in _CALLABLES}
+        right = {node.qualified_name: node for _, node in new.nodes() if node.kind in _CALLABLES}
+        for qname in left.keys() | right.keys():
+            if _node_content(left.get(qname)) != _node_content(right.get(qname)):
+                for node in (left.get(qname), right.get(qname)):
+                    if node is not None:
+                        changed.update(public_names(node))
+        # A changed body's newly resolved calls can alter fan-in priors too.
+        changed.update(names(old) ^ names(new))
+    references = {path: names(graph) - {"*"} for path, graph in interfaces.items()}
+    wildcard_modules = {}
+    for path, graph in interfaces.items():
+        modules = []
+        for _, _, _, edge in graph.edges_of_kind(EdgeKind.IMPORTS):
+            symbols = edge.properties.get("imported_symbols", {})
+            if (isinstance(symbols, dict) and "*" in symbols.values()) or edge.properties.get("reexport_all"):
+                module = edge.properties.get("module_path")
+                if isinstance(module, str):
+                    modules.append(module)
+        wildcard_modules[path] = modules
+    from .call_resolution import _module_matches_source
+    suffixes = {Path(path).suffix.lower() for path in (*interfaces, *versions)}
+    if len(suffixes) > 1 and any(_detect_ffi_boundaries(graph) for graph in interfaces.values()):
+        raise RebuildRequiredError('mixed-language FFI surface requires whole-graph resolution')
+    affected = set(versions)
+    while True:
+        reached = {
+            path for path, tokens in references.items()
+            if path not in affected and (
+                tokens & changed or any(
+                    _module_matches_source(module, path, target, exact=True)
+                    or Path(path).suffix != ".py"
+                    for module in wildcard_modules[path] for target in affected
+                )
+            )
+        }
+        if not reached:
+            return affected
+        affected.update(reached)
+        for path in reached:
+            changed.update(references[path])

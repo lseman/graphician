@@ -1,4 +1,4 @@
-"""End-to-end benchmark for native and Python call-placeholder resolution."""
+"""End-to-end benchmark for the required native call-placeholder resolver."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from graphician.core.edge import Edge, EdgeKind
 from graphician.core.graph import Graph
 from graphician.core.node import Node, NodeKind
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_python,
     resolve_call_placeholders,
 )
 
@@ -63,17 +62,13 @@ def main() -> None:
 
     base = build_graph(args.calls)
     native = measure(base, args.iterations, resolve_call_placeholders)
-    python = measure(base, args.iterations, _resolve_call_placeholders_python)
     native_median = statistics.median(native)
-    python_median = statistics.median(python)
     print(
         json.dumps(
             {
                 "calls": args.calls,
                 "iterations": args.iterations,
                 "native_end_to_end_ms": round(native_median * 1_000, 3),
-                "python_end_to_end_ms": round(python_median * 1_000, 3),
-                "speedup": round(python_median / native_median, 3),
             },
             sort_keys=True,
         )

@@ -21,9 +21,10 @@ def rename_preview_json(graph, target: str, new_name: str) -> dict[str, Any] | N
     """
     from ....analysis import rename_preview as _rename_preview
 
-    result = _rename_preview(graph, target, new_name)
-    if not result:
+    preview = _rename_preview(graph, target, new_name)
+    if preview is None:
         return None
+    result = preview.to_dict()
 
     edits: list[dict[str, Any]] = []
     for e in result.get("edits", []):

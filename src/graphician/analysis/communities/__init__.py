@@ -9,19 +9,14 @@ Full Rust-port implementations:
 - Bridge node detection
 - Articulation points
 
-Shared infrastructure in core.py: WorkingGraph, edge kind weights,
-aggregation, connectivity enforcement.
+Core options configure the required Rust kernels; Python handles structured responses.
 """
 
 from __future__ import annotations
 
 from .core import (
     CommunityOptions,
-    WorkingGraph,
-    aggregate,
-    densify,
     edge_kind_weight,
-    enforce_connected,
 )
 from .gaps import knowledge_gaps
 from .leiden import (
@@ -53,17 +48,13 @@ __all__ = [
     "LOW_COHESION_THRESHOLD",
     "CommunityOptions",
     "CommunityQuality",
-    "WorkingGraph",
     "_find_community",
     "_to_networkx",
-    "aggregate",
     "community_cohesion",
     "community_quality",
     "compute_centrality",
-    "densify",
     "detect_communities",
     "edge_kind_weight",
-    "enforce_connected",
     "find_bridge_nodes",
     "find_god_nodes",
     "find_hub_nodes",

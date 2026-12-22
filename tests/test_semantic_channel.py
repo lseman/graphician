@@ -161,7 +161,7 @@ def test_hybrid_search_use_semantic_false_skips_channel(tmp_path):
     assert all("semantic_match" not in row["reasons"] for row in result["results"])
 
 
-def test_legacy_embeddings_schema_migrates_to_composite_key(tmp_path):
+def test_retired_embeddings_schema_is_rejected_without_changing_data(tmp_path):
     import sqlite3
 
     db_path = tmp_path / "legacy.db"
@@ -186,11 +186,11 @@ def test_legacy_embeddings_schema_migrates_to_composite_key(tmp_path):
     conn.commit()
     conn.close()
 
-    with GraphStore(db_path) as store:
-        # The legacy table allowed one model per node; after migration the
-        # hash model coexists with the preserved legacy row.
-        store.save_embeddings(DEFAULT_EMBEDDING_MODEL, {"app::first": [1.0, 0.0]})
-        assert store.embedding_models() == [(DEFAULT_EMBEDDING_MODEL, 1), ("legacy-model", 1)]
+    from graphician.persistence.store import IncompatibleDatabaseError
+    with pytest.raises(IncompatibleDatabaseError, match="fresh index"):
+        GraphStore(db_path)
+    with sqlite3.connect(db_path) as verify:
+        assert verify.execute("SELECT model FROM embeddings").fetchall() == [("legacy-model",)]
 
 
 def test_full_save_preserves_embeddings_for_surviving_symbols(tmp_path):

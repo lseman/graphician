@@ -29,7 +29,7 @@ def test_stub_resolution_respects_caller_language(
         Node.new(NodeKind.FUNCTION, f"{source_uri}::run").with_source(source_uri, 1, 2)
     )
     placeholder = graph.add_node(Node.new(NodeKind.FUNCTION, "call::append"))
-    graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
+    graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS).with_property("call_receiver", expected_stub.rsplit("::", 1)[-1]))
 
     assert resolve_library_stubs(graph) == 1
     stub = graph.find_by_qname(expected_stub)
@@ -104,3 +104,13 @@ def test_polyglot_resolution_does_not_reuse_another_language_stub(dialects):
         target = next(iter(graph.out_neighbors(caller)))[0]
         assert graph.node(target).qualified_name == f"stub::{dialect}::list"
         assert graph.node(target).properties["dialect"] == dialect
+
+
+@pytest.mark.parametrize("source_uri", ["app.rs", "app.ts", "app.cpp"])
+def test_ambiguous_library_calls_without_receiver_remain_unresolved(source_uri):
+    graph = Graph()
+    caller = graph.add_node(Node.new(NodeKind.FUNCTION, "app::run").with_source(source_uri, 1, 2))
+    placeholder = graph.add_node(Node.new(NodeKind.FUNCTION, "call::append"))
+    graph.add_edge(caller, placeholder, Edge.ambiguous(EdgeKind.CALLS))
+    assert resolve_library_stubs(graph) == 0
+    assert next(iter(graph.out_neighbors(caller)))[0] == placeholder

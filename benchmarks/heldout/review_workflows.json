@@ -1,0 +1,129 @@
+{
+  "authorship": "Source-authored before any Graphician indexing/querying in this evaluation. Local installed distributions, version and complete Python source hashes pinned. These become development fixtures after the first run.",
+  "projects": [
+    {
+      "package": "filelock",
+      "version": "3.32.4",
+      "root": "/tmp/graphician-goal-eval/filelock",
+      "source_hashes": {
+        "__init__.py": "644857d02a33bd1c45430b26f1861ceae88bbee2187be6a80f6d0009f8f28b38",
+        "_api.py": "5568ae5b6a161eb33d172df2465b31adef9d6978e99b309b24ee37885b989091",
+        "_async.py": "aceea0b7587a66f4f6830ff43f55e67f58d9b3cda4122a59f715f8feb2549b79",
+        "_async_read_write.py": "640249d360802e067aba18567b0e0379f4ed9c453b96c952a06f958e63290c1b",
+        "_descriptor.py": "b2cd457f2100cab675401dcb0d752d24793964501f48068275a6b9629d55ce4e",
+        "_error.py": "49f74bc107a8a21f358c83354b8775d35d1cb59cd7641601a3bf1b240d65119b",
+        "_identity.py": "819184e494b5b7cc8d193aee5e344fd41af4c7a0909fcea4b7cf50a80e7b6666",
+        "_lease.py": "9c48b8234d91cb7b7c4122d871cb6bdfa5d5e2357a78bc9a4f21e8eb305e48a1",
+        "_marker.py": "ed5256cb2ae1f305bc572c124cb2c847b382fff68d527e331677a5e49750c162",
+        "_read_write.py": "3c194b83f7db92a0dca51c89e4d91982858b47d0c450733ed6c43306766c383f",
+        "_soft.py": "c9da56d79af78065b6901687863f05be7013430e7e91f5e7496c9885b11034a0",
+        "_soft_protocol.py": "a84336c7d373f7382e5f0c168d9b02b0f11f6ace67a87949fbfa07bc0334528e",
+        "_soft_rw/__init__.py": "fe4b691a654e6f3aef2f42b5fc4015dcb17b07d25aad8c56fa6c7f7b218f853d",
+        "_soft_rw/_async.py": "a0a0edf6382c45202fc7696cf5c03400dd8b9345a51dcedb7662934c236397d8",
+        "_soft_rw/_sync.py": "2c0f750569767e47e42c02c1b16a94bfea9a9456e83f86cf3ce62de62bc0fcc5",
+        "_strict.py": "41564e8e8253a0ac0ed146fdaebdbed94afa3f7d604bd6b0ce25410f8dc436df",
+        "_unix.py": "5bde6028b8d88af35960b4f7eb7e28ee5d2941fbd4f127415bfd82ddba3794bc",
+        "_util.py": "818f37f4e5c8b6da7524eafdf85ba12d36183a806d131901d8d9f9d2df28c584",
+        "_windows.py": "3318fda8b336f7537347a0d7b10fd04787f79245e06a92027b7a08bdaa9e064b",
+        "asyncio.py": "884e7ddc9f82814977c80006b27ce2b4877832d1c3b399defbe17c37ca12eb2b",
+        "version.py": "44c55dd38a2c5079263183692795ea4fab1f0e637f510dfd75da4cd3035c5b73"
+      }
+    },
+    {
+      "package": "platformdirs",
+      "version": "4.11.4",
+      "root": "/tmp/graphician-goal-eval/platformdirs",
+      "source_hashes": {
+        "__init__.py": "53128fcef9f2d7a523eb2d1b8f2904582e656ae41bfcb3afd6c89cafa5eaba0b",
+        "__main__.py": "6ee225418c71b1e09733b7f2aff33076571b811c04e2cd301b1770368f364b04",
+        "_xdg.py": "0e7a687bf6e88e37ca51722ddf96bb08b2b63513e29ac43b65ef4bcfdd6ed42c",
+        "android.py": "8cf6397517d8a7f16591c8822682b462b4018248589cfa85b94f551cd69c688b",
+        "api.py": "0be1ad1f6d883a9430e48bebe759cc32e2840e295477267dbf665f6a421c5a4a",
+        "macos.py": "cc5d435a264049e55353b1670c617784587f06322809bf6249b9baa47ae6749c",
+        "unix.py": "31cd5a1a1ef599ccc800990c66e98678abb7117561352ec3f56730c35cbdafb7",
+        "version.py": "5684dde08422dcf696ee581d08c5e6c72a8dd61486051a59e69f7cb5a1b872d2",
+        "windows.py": "7a8f8ad7e204a0bbc646a913680bc6199d94f152ebdafe3e2e6235f6b7aab985"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "filelock-rollback",
+      "project": "filelock",
+      "query": "roll back acquired lock when user callback raises",
+      "path": "_api.py",
+      "symbol_suffix": "BaseFileLock::_invoke_on_acquired",
+      "source_contains": [
+        "self._on_acquired(",
+        "self._release_with_fork_tracking()"
+      ],
+      "kind": "semantic_and_callback_evidence"
+    },
+    {
+      "id": "platformdirs-create",
+      "project": "platformdirs",
+      "query": "create missing application directories only when ensure_exists enabled",
+      "path": "api.py",
+      "symbol_suffix": "PlatformDirsABC::_optionally_create_directory",
+      "source_contains": [
+        "if self.ensure_exists:",
+        "mkdir(parents=True, exist_ok=True)"
+      ],
+      "kind": "semantic"
+    },
+    {
+      "id": "platformdirs-ambiguous",
+      "project": "platformdirs",
+      "query": "user_cache_dir",
+      "minimum_seeds": 2,
+      "kind": "ambiguous"
+    }
+  ],
+  "relations": [
+    {
+      "project": "filelock",
+      "path": "_api.py",
+      "caller": "BaseFileLock::_acquire_with_fork_tracking",
+      "callee": "BaseFileLock::_invoke_on_acquired",
+      "expected": true
+    },
+    {
+      "project": "filelock",
+      "path": "_api.py",
+      "caller": "BaseFileLock::_poll_delay",
+      "callee": "BaseFileLock::_invoke_on_acquired",
+      "expected": false
+    },
+    {
+      "project": "platformdirs",
+      "path": "api.py",
+      "caller": "PlatformDirsABC::_append_app_name_and_version",
+      "callee": "PlatformDirsABC::_optionally_create_directory",
+      "expected": true
+    },
+    {
+      "project": "platformdirs",
+      "path": "api.py",
+      "caller": "PlatformDirsABC::_optionally_create_directory",
+      "callee": "PlatformDirsABC::_append_app_name_and_version",
+      "expected": false
+    }
+  ],
+  "multi_file_edit": {
+    "project": "platformdirs",
+    "edits": [
+      {
+        "path": "api.py",
+        "old": "        params = list(base[1:])",
+        "new": "        params = list(base[1:])  # review evaluation edit",
+        "symbol_suffix": "PlatformDirsABC::_append_app_name_and_version"
+      },
+      {
+        "path": "unix.py",
+        "old": "return self._append_app_name_and_version(os.path.expanduser(\"~/.cache\"))",
+        "new": "return self._append_app_name_and_version(os.path.expanduser(\"~/.cache\"))  # review evaluation edit",
+        "symbol_suffix": "_UnixDefaults::user_cache_dir"
+      }
+    ]
+  }
+}

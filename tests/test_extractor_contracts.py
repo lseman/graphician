@@ -5,8 +5,14 @@ from pathlib import Path
 
 import pytest
 
+from graphician._extract.extractors import (
+    extract_cpp_file,
+    extract_java_file,
+    extract_javascript_file,
+    extract_typescript_file,
+)
+from graphician._extract.python import extract_python_file
 from graphician.core import EdgeKind, Graph, Node, NodeKind
-from graphician.extraction.languages.parsers import cpp, java, javascript, python, typescript
 from graphician.extraction.manifests import cargo_toml, package_json, pyproject_toml
 
 
@@ -39,7 +45,7 @@ class Service(Base):
 def test_entry():
     Service()
 """,
-            python.extract_file,
+            extract_python_file,
             {"Service", "run", "finish", "test_entry"},
             {EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS, EdgeKind.INHERITS},
         ),
@@ -53,7 +59,7 @@ export class Service extends Base {
 }
 export const handler = (event) => helper(event);
 """,
-            javascript.extract_file,
+            extract_javascript_file,
             {"Service", "run", "finish", "handler"},
             {EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS, EdgeKind.INHERITS},
         ),
@@ -70,7 +76,7 @@ class Service extends Base implements Runner {
 }
 const handler = (event: Identifier) => helper(event);
 """,
-            typescript.extract_file,
+            extract_typescript_file,
             {"Runner", "Identifier", "State", "Service", "run", "handler"},
             {EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS},
         ),
@@ -86,7 +92,7 @@ public class Service extends Base implements Runner {
 }
 interface Runner { void run(String value); }
 """,
-            java.extract_file,
+            extract_java_file,
             {"Service", "Runner", "run", "finish"},
             {EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS},
         ),
@@ -103,7 +109,7 @@ public:
 int entry() { Service service; service.run(); return 0; }
 }
 """,
-            cpp.extract_file,
+            extract_cpp_file,
             {"demo", "Runner", "Service", "run", "entry"},
             {EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS},
         ),

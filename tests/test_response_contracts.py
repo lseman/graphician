@@ -112,34 +112,6 @@ class TestTokenSavings:
         assert tokens.raw > 0
 
 
-# ── cache ────────────────────────────────────────────────────────────
-
-
-class TestCache:
-    """Tests for the cache module."""
-
-    def test_cache_stats_empty(self) -> None:
-        from graphician.interfaces.transport.cache import cache_stats
-
-        stats = cache_stats()
-        assert "cache_size" in stats
-
-    def test_cache_clear(self) -> None:
-        from graphician.interfaces.transport.cache import clear_cache
-
-        clear_cache()  # Should not raise
-
-    def test_fingerprint_equality(self) -> None:
-        from graphician.interfaces.transport.cache import _DbFingerprint
-
-        fp1 = _DbFingerprint(main_mtime=1.0, main_len=1000)
-        fp2 = _DbFingerprint(main_mtime=1.0, main_len=1000)
-        fp3 = _DbFingerprint(main_mtime=2.0, main_len=2000)
-
-        assert fp1 == fp2
-        assert fp1 != fp3
-
-
 # ── temporal ─────────────────────────────────────────────────────────
 
 

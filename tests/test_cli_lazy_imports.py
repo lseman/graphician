@@ -18,5 +18,5 @@ def test_lazy_analysis_exports_remain_discoverable_and_importable():
         "import graphician.analysis as a; "
         "assert set(a.__all__) <= set(dir(a)); "
         "from graphician.analysis import *; "
-        "assert callable(compute_impact); assert callable(hybrid_search)",
+        "assert callable(find_impact); assert callable(hybrid_search)",
     ], check=True, capture_output=True, text=True)

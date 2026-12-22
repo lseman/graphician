@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from ..._extract import HAS_RUST
 from ...core.edge import Edge, EdgeKind
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
 from .entry_points import _is_framework_entry
-from .trace import _compute_criticality, _is_test_node, _trace_flow
+from .trace import _compute_criticality, _is_test_node
 from .types import FlowOptions
 
 
@@ -24,44 +23,17 @@ def compute_flows_with_options(
     if not entries:
         return 0
 
-    # Batch-trace all entries via native Rust if available
-    if HAS_RUST:
-        from ..native import native_graph
-
-        snapshot = native_graph(graph)
-        if snapshot is not None:
-            entry_ids = [e.value for e in entries]
-            # Collect placeholder IDs (call:: placeholder nodes act as BFS boundaries)
-            placeholder_ids = [
-                nid.value for nid, node in graph.nodes()
-                if node.qualified_name.startswith("call::")
-            ]
-            raw_flows = snapshot.trace_flows(
-                entry_ids,
-                placeholder_ids,
-                opts.max_depth,
-                opts.max_nodes_per_flow,
-            )
-            # Process each entry's flow result.
-            produced = 0
-            for entry, members_raw in zip(entries, raw_flows, strict=True):
-                if len(members_raw) < opts.min_flow_size:
-                    continue
-                # Native tracing returns original graph IDs, not dense indices.
-                members = [(NodeId(node_id), depth) for node_id, depth in members_raw]
-                _process_flow(graph, entry, members, opts)
-                produced += 1
-            return produced
-
-    # Fallback: trace entries one-by-one in Python
+    from ..native import native_graph
+    snapshot = native_graph(graph)
+    placeholders = [nid.value for nid, node in graph.nodes() if node.qualified_name.startswith("call::")]
+    raw_flows = snapshot.trace_flows([entry.value for entry in entries], placeholders,
+                                    opts.max_depth, opts.max_nodes_per_flow)
     produced = 0
-    for entry in entries:
-        members = _trace_flow(graph, entry, opts)
-        if len(members) < opts.min_flow_size:
+    for entry, members_raw in zip(entries, raw_flows, strict=True):
+        if len(members_raw) < opts.min_flow_size:
             continue
-        _process_flow(graph, entry, members, opts)
+        _process_flow(graph, entry, [(NodeId(nid), depth) for nid, depth in members_raw], opts)
         produced += 1
-
     return produced
 
 

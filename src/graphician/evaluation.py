@@ -103,7 +103,7 @@ def run_eval(
     for config, repo_root in targets:
         db_path = repo_root / "graphician.db"
         with GraphStore(db_path) as store:
-            if embed and store.embedding_stats()[0] == 0:
+            if embed and (store.get_embedding_stats() or (0, None))[0] == 0:
                 store.rebuild_embeddings()
             retrieval_rows = None
             for benchmark in selected:
@@ -191,8 +191,8 @@ def _build_performance(
             "_aggregate": True,
             "node_count": status["node_count"],
             "edge_count": status["edge_count"],
-            "embedding_count": store.embedding_stats()[0],
-            "embedding_model": store.embedding_stats()[1],
+            "embedding_count": (store.get_embedding_stats() or (0, None))[0],
+            "embedding_model": (store.get_embedding_stats() or (0, None))[1],
             "fts_indexed_nodes": store.fts_stats(),
             "store_load_p50_ms": _percentile(loads, 50),
             "store_load_p95_ms": _percentile(loads, 95),
@@ -344,9 +344,6 @@ def _impact_accuracy(repo: Path, store: GraphStore, config: dict[str, Any]) -> l
     return rows
 
 
-def _agent_baseline(repo: Path, store: GraphStore, config: dict[str, Any]) -> list[dict[str, Any]]:
-    """Compatibility alias; this measures retrieval, not agent task success."""
-    return _search_quality(repo, store, config)
 
 
 def _affected_files(graph: Any, seed: str) -> set[str]:
@@ -741,7 +738,6 @@ _RUNNERS: dict[str, Callable[[Path, GraphStore, dict[str, Any]], list[dict[str, 
     "retrieval_quality": _search_quality,
     "build_performance": _build_performance,
     "multi_hop_retrieval": _multi_hop,
-    "agent_baseline": _agent_baseline,
     "test_coverage": _test_coverage,
     "graph_coverage": _graph_coverage,
     "call_coverage": _call_coverage,

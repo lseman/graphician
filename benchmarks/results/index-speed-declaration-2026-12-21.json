@@ -1,0 +1,339 @@
+{
+  "packages": {
+    "before": "/tmp/graphician-index-speed-2026-12-21/baseline/src",
+    "after": "/home/seman/logician/ecosystem/graphician/src"
+  },
+  "builds": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6491.0696930019185,
+      "peak_rss_kib": 204092,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-before-0.stdout",
+      "variant": "before",
+      "repetition": 0,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6076.203330012504,
+      "peak_rss_kib": 213120,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-after-0.stdout",
+      "variant": "after",
+      "repetition": 0,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after-clean-1.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6028.77436199924,
+      "peak_rss_kib": 208580,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-after-1.stdout",
+      "variant": "after",
+      "repetition": 1,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before-clean-1.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6448.219695012085,
+      "peak_rss_kib": 203692,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-before-1.stdout",
+      "variant": "before",
+      "repetition": 1,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before-clean-2.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6380.184465000639,
+      "peak_rss_kib": 196636,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-before-2.stdout",
+      "variant": "before",
+      "repetition": 2,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after-clean-2.db",
+        "build",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 6021.945140004391,
+      "peak_rss_kib": 215600,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/build-after-2.stdout",
+      "variant": "after",
+      "repetition": 2,
+      "graph_sha256": "24c3fc33d43e1daca0164271e35dbd6bfb99ce3da330f3c1bdccb94246f1dc66",
+      "database_bytes": 46100480
+    }
+  ],
+  "updates": [
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1663.8569710194133,
+      "peak_rss_kib": 158568,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-0-before.stdout",
+      "variant": "before",
+      "iteration": 0,
+      "graph_sha256": "ba6cc86d670948c12dabd113e1f6776c85e9252035f6329c7ab71c87940f9f5c"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1559.3243809998967,
+      "peak_rss_kib": 153752,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-0-after.stdout",
+      "variant": "after",
+      "iteration": 0,
+      "graph_sha256": "ba6cc86d670948c12dabd113e1f6776c85e9252035f6329c7ab71c87940f9f5c"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1134.7263770003337,
+      "peak_rss_kib": 148684,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-1-after.stdout",
+      "variant": "after",
+      "iteration": 1,
+      "graph_sha256": "8c8785b79fed967ddc736499b0e4dec09fb783035d6047965859b79277482748"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1177.4668409780134,
+      "peak_rss_kib": 153724,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-1-before.stdout",
+      "variant": "before",
+      "iteration": 1,
+      "graph_sha256": "8c8785b79fed967ddc736499b0e4dec09fb783035d6047965859b79277482748"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1178.1287759949919,
+      "peak_rss_kib": 153424,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-2-before.stdout",
+      "variant": "before",
+      "iteration": 2,
+      "graph_sha256": "dd76ee9842df29883798d238d18866d7dca2d166147a9770adf9114e92b33bba"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1127.7972800016869,
+      "peak_rss_kib": 148040,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-2-after.stdout",
+      "variant": "after",
+      "iteration": 2,
+      "graph_sha256": "dd76ee9842df29883798d238d18866d7dca2d166147a9770adf9114e92b33bba"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1180.1637000171468,
+      "peak_rss_kib": 147904,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-3-after.stdout",
+      "variant": "after",
+      "iteration": 3,
+      "graph_sha256": "dc287766d429af6382170e765cab451e8fff5b1dee9590189c0893180346c4d4"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1201.2985339970328,
+      "peak_rss_kib": 153772,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-3-before.stdout",
+      "variant": "before",
+      "iteration": 3,
+      "graph_sha256": "dc287766d429af6382170e765cab451e8fff5b1dee9590189c0893180346c4d4"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/before.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1184.7221210191492,
+      "peak_rss_kib": 153640,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-4-before.stdout",
+      "variant": "before",
+      "iteration": 4,
+      "graph_sha256": "651ec2ac95f925cbaf491b82591f5678ebba4202e650c5c6ad4796d0301b87cd"
+    },
+    {
+      "command": [
+        "/home/seman/logician/ecosystem/graphician/.venv/bin/python",
+        "-m",
+        "graphician",
+        "--db",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/after.db",
+        "update",
+        "/tmp/graphician-index-speed-2026-12-21/release-declaration/source"
+      ],
+      "cwd": null,
+      "status": "ok",
+      "wall_ms": 1130.2567409875337,
+      "peak_rss_kib": 146696,
+      "returncode": 0,
+      "stdout": "/tmp/graphician-index-speed-2026-12-21/release-declaration/update-4-after.stdout",
+      "variant": "after",
+      "iteration": 4,
+      "graph_sha256": "651ec2ac95f925cbaf491b82591f5678ebba4202e650c5c6ad4796d0301b87cd"
+    }
+  ],
+  "all_graphs_equal": true,
+  "edit_kind": "declaration",
+  "build_repetitions": 3
+}

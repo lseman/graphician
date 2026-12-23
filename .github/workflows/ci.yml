@@ -29,6 +29,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --extra dev
+      - name: Check native engine
+        if: matrix.python-version == '3.12'
+        working-directory: graphician-native
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          uv run cargo test --no-default-features
       - run: uv run ruff check src tests
       - run: uv run mypy src/graphician
       - run: uv run pytest

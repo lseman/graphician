@@ -1,16 +1,11 @@
 """Rust aliases retain lexical identity and exact source in both backends."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_rust_type_alias_definitions(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_type_alias_definitions(tmp_path):
+    from graphician._extract.extractors import extract_rust_file as extract
     source = """type Alias<T> = Vec<T>;
 mod nested { type Alias = u32; }
 fn run() { type Alias = u64; }

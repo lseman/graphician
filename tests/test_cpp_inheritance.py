@@ -5,13 +5,9 @@ import pytest
 from graphician.core import EdgeKind, Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("keyword", ["class", "struct"])
-def test_cpp_multiple_qualified_and_template_bases(tmp_path, native, keyword):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_multiple_qualified_and_template_bases(tmp_path, keyword):
+    from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "a.cpp"
     path.write_text(f"{keyword} Child : public Base, virtual ns::Other<int> {{}};")
     graph = Graph()

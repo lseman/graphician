@@ -825,8 +825,9 @@ Native (Rust/PyO3) vs. pure-Python implementations, measured on this repository:
 
 The bundled Rust extension is required for Python, Rust, TypeScript, JavaScript,
 Java, C++, and Go extraction and graph analysis. Missing or incompatible native
-code is an explicit error; there is no Python backend switch. The installed wheel loads as `cp311-abi3` across
-supported CPython versions.
+code raises an import error. The wheel uses the `cp312-abi3` ABI. See the
+[native engine guide](graphician-native/README.md) for build instructions and
+the current snapshot and path query APIs.
 
 ### Coverage baseline
 

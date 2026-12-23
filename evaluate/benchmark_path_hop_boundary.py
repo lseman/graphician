@@ -12,17 +12,20 @@ import time
 from pathlib import Path
 
 from graphician._extract import NativeGraph
+from graphician.analysis.paths import PathQuery
+from graphician.core import NodeId
 
 
 def benchmark(fanout, repetitions):
     graph = NativeGraph(list(range(fanout + 2)),
-                        [(0, node, "calls", "extracted") for node in range(1, fanout + 1)])
+                        [(0, node, "calls", "extracted", 1.0) for node in range(1, fanout + 1)])
     results = {}
     for hops in (0, 1):
+        query = PathQuery(NodeId(0), NodeId(fanout + 1), max_hops=hops)
         samples = []
         for _ in range(repetitions):
             started = time.perf_counter()
-            paths = graph.top_paths(0, fanout + 1, hops, None, 0.0, 10, 200_000)
+            paths = graph.top_paths(query)
             samples.append(time.perf_counter() - started)
             assert paths == []
         results[str(hops)] = {"seconds": samples, "median_seconds": statistics.median(samples)}

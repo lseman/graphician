@@ -5,7 +5,6 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("expression,name,receiver", [
     ("convert::<u32>()", "convert", None),
     ("service.save::<u32>()", "save", "service"),
@@ -15,11 +14,8 @@ from graphician.core import Graph
     ("crate::api::work()", "work", "crate::api"),
     ("crate::api::work::<u32>()", "work", "crate::api"),
 ])
-def test_rust_generic_and_parenthesized_calls(tmp_path, native, expression, name, receiver):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_generic_and_parenthesized_calls(tmp_path, expression, name, receiver):
+    from graphician._extract.extractors import extract_rust_file as extract
     path = tmp_path / "sample.rs"
     path.write_text("fn run() { " + expression + "; }")
     graph = Graph()

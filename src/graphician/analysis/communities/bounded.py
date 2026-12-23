@@ -46,9 +46,9 @@ def bounded_communities(
         nodes.append(nid.value)
         if len(nodes) % 256 == 0 and monotonic() >= deadline:
             return expired()
-    for eid, src, dst, edge in graph.edges():
-        edge._watch_native_snapshot(graph, eid.value)
-        edges.append((src.value, dst.value, edge.kind.value, edge.confidence.value, edge.score()))
+    for eid, src, dst, edge in graph.edge_records():
+        edge._watch_native_snapshot(graph, eid)
+        edges.append((src, dst, edge.kind.value, edge.confidence.value, edge.score()))
         if len(edges) % 256 == 0 and monotonic() >= deadline:
             return expired()
     payload = json.dumps({"nodes": nodes, "edges": edges, "options": asdict(options)})

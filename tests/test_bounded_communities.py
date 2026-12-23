@@ -1,6 +1,7 @@
 """Deadline, generation, options, and worker equivalence for bridge detection."""
 import json
 import subprocess
+from itertools import pairwise
 from types import SimpleNamespace
 
 from graphician.analysis.communities.bounded import bounded_communities
@@ -118,8 +119,7 @@ def test_worker_uses_native_primitives_without_building_python_graph(monkeypatch
         [57, 99, 'imports', 'ambiguous', 0.0],
     ], 'options': {}}
     expected = worker.community_detection_leiden_from_native(
-        worker.NativeGraph(payload['nodes'], [tuple(e[:4]) for e in payload['edges']],
-                           [e[4] for e in payload['edges']]), worker.NativeCommunityOptions())
+        worker.NativeGraph(payload['nodes'], list(map(tuple, payload['edges']))), worker.NativeCommunityOptions())
     def unexpected_graph(*args, **kwargs):
         raise AssertionError('primitive native worker must not reconstruct a Python Graph')
     monkeypatch.setattr(worker, 'Graph', unexpected_graph, raising=False)
@@ -130,3 +130,23 @@ def test_worker_uses_native_primitives_without_building_python_graph(monkeypatch
         return {frozenset(n for n, c in labels.items() if c == label) for label in labels.values()}
     assert set(observed) == set(payload['nodes'])
     assert groups(observed) == groups(expected)
+
+
+def test_bridge_rankings_exclude_unresolved_calls_but_keep_real_symbols(monkeypatch):
+    from graphician.analysis.communities import bounded, find_bridge_nodes
+    from graphician.analysis.scoring import bridge_scores
+
+    graph = Graph()
+    ids = [graph.add_node(Node.new(NodeKind.FUNCTION, name))
+           for name in ("app::a", "call::get", "app::get", "app::b")]
+    for src, dst in pairwise(ids):
+        graph.add_edge(src, dst, Edge.extracted(EdgeKind.CALLS))
+    labels = {nid: i // 2 for i, nid in enumerate(ids)}
+    monkeypatch.setattr(bounded, "bounded_communities", lambda *args, **kwargs: (labels, {}))
+
+    result = bridge_nodes_json(graph, limit=1)
+    assert result["total"] == 1
+    assert result["hits"][0]["qualified_name"] == "app::get"
+    assert result["hits"][0]["communities"] == 2
+    assert [n["qualified_name"] for n in find_bridge_nodes(graph)["bridge_nodes"]] == ["app::get"]
+    assert ids[1] not in {row.node for row in bridge_scores(graph, labels)}

@@ -1,16 +1,11 @@
 """Rust use trees preserve full imported paths without importing comments/aliases."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_rust_use_tree_dependencies(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_use_tree_dependencies(tmp_path):
+    from graphician._extract.extractors import extract_rust_file as extract
     path = tmp_path / "sample.rs"
     path.write_text('''use std::{self, fmt, collections::{HashMap as Map, /* note */ HashSet}};
 use crate::models::*;

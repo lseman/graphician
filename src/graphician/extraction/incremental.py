@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,7 +20,7 @@ from ..core.graph import Graph, NodeId
 from ..core.node import Node, NodeKind
 from .cross_language import _detect_ffi_boundaries
 from .documents.document_utils import _CODE_KINDS, normalize_for_match
-from .pipeline import _LANG_FAMILY
+from .pipeline import ExtractionPipeline, _family
 
 # Node properties no other file's resolution reads.
 _BODY_PROPERTIES = frozenset({
@@ -209,15 +209,11 @@ def _is_stand_in(name: str) -> bool:
     return name.startswith(("call::", "stub::")) and not name.startswith("stub::import::")
 
 
-def _family(node: Node) -> str | None:
-    return _LANG_FAMILY.get((node.source_uri or "").rsplit(".", 1)[-1])
-
-
 def graph_delta(
     before: Sequence[Graph],
     after: Sequence[Graph],
     changed_names: set[str],
-    resolve: Callable[[Graph], None],
+    pipeline: ExtractionPipeline,
 ) -> GraphDelta:
     """Compare the resolved graphs of two fragment sequences.
 
@@ -254,10 +250,10 @@ def graph_delta(
     tokens = _mention_tokens(after)
     # Link targets before resolution, which removes the placeholders.
     old_targets, new_targets = (_link_targets(graph, tokens) for graph in (old, new))
-    from .call_resolution import share_resolution_indexes
-    share_resolution_indexes(old, new)
-    resolve(old)
-    resolve(new)
+    from .call_resolution import shared_resolution_indexes
+    indexes = shared_resolution_indexes(old, new)
+    pipeline.resolve_contribution(old, indexes)
+    pipeline.resolve_contribution(new, indexes)
 
     old_nodes = {id(node): node for _, node in old.nodes()}
     new_nodes = {id(node): node for _, node in new.nodes()}
@@ -378,7 +374,7 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
                 if isinstance(module, str):
                     modules.append(module)
         wildcard_modules[path] = modules
-    from .call_resolution import _module_matches_source
+    from .module_paths import module_matches_source
     suffixes = {Path(path).suffix.lower() for path in (*interfaces, *versions)}
     if len(suffixes) > 1 and any(_detect_ffi_boundaries(graph) for graph in interfaces.values()):
         raise RebuildRequiredError('mixed-language FFI surface requires whole-graph resolution')
@@ -388,7 +384,7 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
             path for path, tokens in references.items()
             if path not in affected and (
                 tokens & changed or any(
-                    _module_matches_source(module, path, target, exact=True)
+                    module_matches_source(module, path, target, exact=True)
                     or Path(path).suffix != ".py"
                     for module in wildcard_modules[path] for target in affected
                 )

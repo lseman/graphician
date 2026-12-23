@@ -143,10 +143,9 @@ mod tests {
         let graph = NativeGraph::new(
             vec![1, 2, 3],
             vec![
-                (1, 2, "calls".into(), "extracted".into()),
-                (2, 3, "calls".into(), "extracted".into()),
+                (1, 2, "calls".into(), "extracted".into(), 1.0),
+                (2, 3, "calls".into(), "extracted".into(), 1.0),
             ],
-            None,
         )
         .unwrap();
         let metrics = community_quality_metrics(&graph, vec![(1, 0), (2, 0), (3, 1)], 1.0);

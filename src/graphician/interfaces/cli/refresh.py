@@ -253,7 +253,7 @@ def update_in_place(
             after.append(shared)
 
     try:
-        delta = graph_delta(before, after, names, pipeline.resolve_contribution)
+        delta = graph_delta(before, after, names, pipeline)
         apply_delta(
             store, delta, fragment_key=key, fragments=added, interfaces=interfaces,
             revision=revision,

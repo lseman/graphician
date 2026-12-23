@@ -14,15 +14,10 @@ from graphician.persistence.store import GraphStore
     ("java", ".java", "class Sample { void good() {} }\n", "Sample::good"),
     ("cpp", ".cpp", "void good() {}\n", "good"),
 ])
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("broken", [False, True])
-def test_remaining_language_diagnostics(tmp_path, language, suffix, source, good, native, broken):
-    if native:
-        module = importlib.import_module("graphician._extract.extractors")
-        extract = getattr(module, "extract_" + language + "_file")
-    else:
-        module = importlib.import_module("graphician.extraction.languages.parsers." + language)
-        extract = module.extract_file
+def test_remaining_language_diagnostics(tmp_path, language, suffix, source, good, broken):
+    module = importlib.import_module("graphician._extract.extractors")
+    extract = getattr(module, "extract_" + language + "_file")
     path = tmp_path / ("sample" + suffix)
     invalid = "int broken = ;\n" if language == "cpp" else "@ @ @ ;\n"
     path.write_text(source + (invalid * 32 if broken else ""))

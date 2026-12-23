@@ -14,26 +14,16 @@ def language(request):
     return request.param
 
 
-@pytest.fixture(params=[True])
-def extract(request, language):
-    if request.param:
-        if language == "python":
-            from graphician._extract.python import extract_python_file
-            return extract_python_file
-        if language == "go":
-            from graphician._extract.extractors import extract_go_file
-            return extract_go_file
-        from graphician._extract.extractors import extract_javascript_file, extract_typescript_file
-        return extract_javascript_file if language == "javascript" else extract_typescript_file
+@pytest.fixture
+def extract(language):
     if language == "python":
-        from graphician._extract.python import extract_python_file as extract_file
-    elif language == "go":
-        from graphician._extract.extractors import extract_go_file as extract_file
-    elif language == "javascript":
-        from graphician._extract.extractors import extract_javascript_file as extract_file
-    else:
-        from graphician._extract.extractors import extract_typescript_file as extract_file
-    return extract_file
+        from graphician._extract.python import extract_python_file
+        return extract_python_file
+    if language == "go":
+        from graphician._extract.extractors import extract_go_file
+        return extract_go_file
+    from graphician._extract.extractors import extract_javascript_file, extract_typescript_file
+    return extract_javascript_file if language == "javascript" else extract_typescript_file
 
 
 def parse(tmp_path, language, extract, broken=False, graph=None, name="main"):

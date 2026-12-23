@@ -13,14 +13,11 @@ def language(request):
     return request.param
 
 
-@pytest.fixture(params=[True])
-def extract(request, language):
-    if request.param:
-        module = importlib.import_module("graphician._extract.python" if language == "python"
-                                         else "graphician._extract.extractors")
-        return getattr(module, "extract_" + language + "_file")
-    module = importlib.import_module("graphician.extraction.languages.parsers." + language)
-    return module.extract_file
+@pytest.fixture
+def extract(language):
+    module = importlib.import_module("graphician._extract.python" if language == "python"
+                                     else "graphician._extract.extractors")
+    return getattr(module, "extract_" + language + "_file")
 
 
 @pytest.mark.parametrize("shape", ["empty", "single", "multiline", "trailing", "crlf", "capped"])

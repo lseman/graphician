@@ -24,7 +24,7 @@ CARGO    ?= cargo
 # Derived paths
 NATIVE_DIR  := graphician-native
 SO_DIR      := src/graphician/_extract
-# PyO3 targets abi3-py311, so one extension works on every supported CPython
+# PyO3 targets abi3-py312, so one extension works on every supported CPython
 # version instead of embedding the build interpreter's minor version.
 SO_FILE     := $(SO_DIR)/graphician_native.abi3.so
 

@@ -1,16 +1,11 @@
 """Rust trait and foreign signatures remain visible without inventing bodies."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_rust_required_method_and_foreign_signature(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_required_method_and_foreign_signature(tmp_path):
+    from graphician._extract.extractors import extract_rust_file as extract
     path = tmp_path / "sample.rs"
     path.write_text('trait Save { fn save(&self); fn defaulted(&self) {} }\n'
                     'unsafe extern "C" { fn foreign(value: i32); }')

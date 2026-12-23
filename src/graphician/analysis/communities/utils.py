@@ -57,33 +57,59 @@ def _to_networkx(graph: Graph) -> nx.DiGraph:
     return nx_graph
 
 
-def _modularity(graph: nx.DiGraph, communities: dict[int, set[int]]) -> float:
-    """Compute modularity of community assignment."""
+def _undirected_graph(graph: Graph) -> nx.Graph:
+    """Build only the topology used by unweighted community metrics."""
     import networkx as nx
-    ug = graph.to_undirected()
-    try:
-        return nx.algorithms.community.modularity(ug, communities.values())
-    except Exception:  # noqa: BLE001 -- networkx raises varied errors on degenerate partitions
-        return 0.0
+
+    topology = nx.Graph()
+    topology.add_nodes_from(nid.value for nid, _ in graph.nodes())
+    topology.add_edges_from((src, dst) for _, src, dst, _ in graph.edge_records())
+    return topology
 
 
-def _find_cross_community_edges(
-    graph: Graph,
-    communities: dict[int, set[int]],
-) -> list[dict[str, Any]]:
-    """Find edges that cross community boundaries."""
+def _community_report(
+    graph: Graph, algorithm: str, assignments: dict[NodeId, int],
+) -> dict[str, Any]:
+    """Summarize a complete partition, limiting only the displayed samples."""
+    from collections import defaultdict
+
+    import networkx as nx
+
+    groups: dict[int, set[int]] = defaultdict(set)
+    for nid, cid in assignments.items():
+        groups[cid].add(nid.value)
+
+    topology = _undirected_graph(graph)
+    quality = 0.0
+    if topology.number_of_edges():
+        quality = nx.algorithms.community.modularity(topology, groups.values())
+
     cross: list[dict[str, Any]] = []
     for _, src, dst, edge in graph.edges():
-        src_comm = _find_community(src.value, communities)
-        dst_comm = _find_community(dst.value, communities)
+        src_comm = assignments[src]
+        dst_comm = assignments[dst]
         if src_comm != dst_comm:
-            src_node = graph.node(src)
-            dst_node = graph.node(dst)
             cross.append({
-                "source": src_node.qualified_name if src_node else "?",
-                "target": dst_node.qualified_name if dst_node else "?",
+                "source": _qualified_name_or_fallback(graph, src),
+                "target": _qualified_name_or_fallback(graph, dst),
                 "kind": edge.kind.value,
                 "from_community": src_comm,
                 "to_community": dst_comm,
             })
-    return cross[:50]  # Limit
+            if len(cross) == 50:
+                break
+
+    return {
+        "algorithm": algorithm,
+        "quality": quality,
+        "community_count": len(groups),
+        "communities": [
+            {
+                "id": cid,
+                "size": len(nodes),
+                "nodes": [_node_summary(graph, nid) for nid in sorted(nodes)[:20]],
+            }
+            for cid, nodes in sorted(groups.items())
+        ],
+        "cross_community_edges": cross,
+    }

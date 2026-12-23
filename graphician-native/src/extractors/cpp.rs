@@ -3,8 +3,8 @@
 
 use pyo3::prelude::*;
 
-use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
+use super::{children, result_to_dict, text};
 use crate::{is_test_file_path, is_test_name};
 
 #[pyfunction]
@@ -56,7 +56,7 @@ pub fn extract_cpp_file(
         source_uri: Some(file_path.to_string()),
         line_start: 0,
         line_end: lines,
-        source_text: Some(source_str.clone()),
+        source_text: Some(source_str),
         properties: std::iter::once(("dialect".to_string(), "cpp".to_string()))
             .chain(crate::parse_quality_properties(root))
             .collect(),
@@ -64,7 +64,6 @@ pub fn extract_cpp_file(
 
     walk_scope(
         &root,
-        &source_str,
         &file_qn_full,
         file_path,
         &[],
@@ -121,7 +120,6 @@ pub fn extract_cpp_file(
 
 fn walk_scope(
     node: &tree_sitter::Node,
-    source_str: &str,
     file_qn: &str,
     file_path: &str,
     scope: &[String],
@@ -133,11 +131,7 @@ fn walk_scope(
     for child in node.children(&mut cursor) {
         match child.kind() {
             "class_specifier" | "struct_specifier" => {
-                let kind = if child.kind() == "struct_specifier" {
-                    "class"
-                } else {
-                    "class"
-                };
+                let kind = "class";
                 let name_node = child
                     .child_by_field_name("name")
                     .or_else(|| child.child_by_field_name("declarator"));
@@ -153,8 +147,8 @@ fn walk_scope(
                 } else {
                     format!("{}::{}::{}", file_qn, scope.join("::"), name)
                 };
-                let start = (child.start_position().row + 1) as usize;
-                let end = (child.end_position().row + 1) as usize;
+                let start = child.start_position().row + 1;
+                let end = child.end_position().row + 1;
                 let src_text = super::javascript::scope_source(child, source);
 
                 result.nodes.push(ExtractedNode {
@@ -217,7 +211,6 @@ fn walk_scope(
                     child_scope.push(name);
                     walk_scope(
                         &body,
-                        source_str,
                         file_qn,
                         file_path,
                         &child_scope,
@@ -265,8 +258,8 @@ fn walk_scope(
                 } else {
                     format!("{}::{}::{}", file_qn, scope.join("::"), name)
                 };
-                let start = (child.start_position().row + 1) as usize;
-                let end = (child.end_position().row + 1) as usize;
+                let start = child.start_position().row + 1;
+                let end = child.end_position().row + 1;
                 let src_text = super::javascript::scope_source(child, source);
 
                 let mut props = vec![("dialect".to_string(), "cpp".to_string())];
@@ -337,7 +330,6 @@ fn walk_scope(
                     child_scope.push(name);
                     walk_scope(
                         &body,
-                        source_str,
                         file_qn,
                         file_path,
                         &child_scope,
@@ -355,7 +347,6 @@ fn walk_scope(
             | "field_declaration" => {
                 walk_scope(
                     &child,
-                    source_str,
                     file_qn,
                     file_path,
                     scope,

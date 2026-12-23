@@ -69,7 +69,6 @@ def test_projection_cache_tracks_graph_edits_without_sharing_mutable_data():
     assert refreshed.find_by_qname("app::new") is not None
 
 
-@pytest.mark.skipif(not True, reason="native extension unavailable")
 def test_community_detection_retains_native_snapshot_between_queries():
     graph, _ = fixture_graph()
     assert graph._native_snapshot is None

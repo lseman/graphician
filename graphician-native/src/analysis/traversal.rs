@@ -2,9 +2,37 @@
 
 use crate::graph::{NativeEdge, NativeGraph};
 use pyo3::exceptions::PyKeyError;
-use pyo3::PyResult;
+use pyo3::{FromPyObject, PyResult};
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
+
+pub(crate) type RankedPath = (Vec<u64>, f64, Vec<(String, f64)>);
+pub(crate) type ImpactRow = (u64, f32, usize, Vec<String>);
+
+// Decode the Python dataclasses once before releasing the GIL.
+#[derive(FromPyObject)]
+struct NodeId {
+    value: u64,
+}
+
+#[derive(FromPyObject)]
+pub(crate) struct PathQuery {
+    from_id: NodeId,
+    to_id: Option<NodeId>,
+    max_hops: usize,
+    edge_kinds: Option<Vec<String>>,
+    min_confidence: f32,
+}
+
+impl PathQuery {
+    fn allows(&self, edge: &NativeEdge) -> bool {
+        edge.confidence >= self.min_confidence
+            && self
+                .edge_kinds
+                .as_ref()
+                .is_none_or(|kinds| kinds.iter().any(|kind| kind == edge.kind.as_ref()))
+    }
+}
 
 fn start_index(graph: &NativeGraph, id: u64) -> PyResult<usize> {
     graph
@@ -37,7 +65,7 @@ pub(crate) fn traverse(
             continue;
         }
         for edge in &adjacency[node] {
-            if edge_kind.is_some_and(|kind| edge.kind != kind) {
+            if edge_kind.is_some_and(|kind| edge.kind.as_ref() != kind) {
                 continue;
             }
             if edge.confidence < min_confidence {
@@ -54,18 +82,13 @@ pub(crate) fn traverse(
     Ok(result)
 }
 
-pub(crate) fn paths(
-    graph: &NativeGraph,
-    start: u64,
-    target: Option<u64>,
-    max_hops: usize,
-    edge_kinds: Option<&[String]>,
-    min_confidence: f32,
-) -> PyResult<Vec<Vec<u64>>> {
-    let start = start_index(graph, start)?;
-    let target = target.map(|id| start_index(graph, id)).transpose()?;
-    let allowed: Option<HashSet<&str>> =
-        edge_kinds.map(|kinds| kinds.iter().map(String::as_str).collect());
+pub(crate) fn paths(graph: &NativeGraph, query: PathQuery) -> PyResult<Vec<Vec<u64>>> {
+    let start = start_index(graph, query.from_id.value)?;
+    let target = query
+        .to_id
+        .as_ref()
+        .map(|id| start_index(graph, id.value))
+        .transpose()?;
     let mut queue = VecDeque::from([vec![start]]);
     let mut result = Vec::new();
     while let Some(path) = queue.pop_front() {
@@ -74,16 +97,11 @@ pub(crate) fn paths(
         if hops > 0 && target.is_none_or(|target| target == node) {
             result.push(path.iter().map(|&index| graph.node_ids[index]).collect());
         }
-        if hops >= max_hops || target == Some(node) {
+        if hops >= query.max_hops || target == Some(node) {
             continue;
         }
         for edge in &graph.adjacency[node] {
-            if edge.confidence < min_confidence
-                || allowed
-                    .as_ref()
-                    .is_some_and(|kinds| !kinds.contains(edge.kind.as_str()))
-                || path.contains(&edge.target)
-            {
+            if !query.allows(edge) || path.contains(&edge.target) {
                 continue;
             }
             let mut next = path.clone();
@@ -119,23 +137,20 @@ pub(crate) fn max_depth(graph: &NativeGraph, start: u64, max_hops: usize) -> PyR
 // Returns weighted paths as (node_ids, cost, edge_info) tuples.
 pub(crate) fn top_paths(
     graph: &NativeGraph,
-    start: u64,
-    target: Option<u64>,
-    max_hops: usize,
-    edge_kinds: Option<Vec<String>>,
-    min_confidence: f32,
+    query: PathQuery,
     limit: usize,
     expansion_budget: usize,
-) -> PyResult<Vec<(Vec<u64>, f64, Vec<(String, f64)>)>> {
-    if limit == 0 {
+) -> PyResult<Vec<RankedPath>> {
+    if limit == 0 || expansion_budget == 0 {
         return Ok(Vec::new());
     }
-
-    let start = start_index(graph, start)?;
-    let target = target.map(|id| start_index(graph, id)).transpose()?;
-    let allowed: Option<std::collections::HashSet<String>> = edge_kinds
+    let max_hops = query.max_hops;
+    let start = start_index(graph, query.from_id.value)?;
+    let target = query
+        .to_id
         .as_ref()
-        .map(|kinds| kinds.iter().cloned().collect());
+        .map(|id| start_index(graph, id.value))
+        .transpose()?;
 
     let mut heap = BinaryHeap::from([TopPathCandidate {
         cost: 0.0,
@@ -143,16 +158,12 @@ pub(crate) fn top_paths(
         edge_indices: Vec::new(),
     }]);
 
-    let mut chosen: Vec<(Vec<u64>, f64, Vec<(String, f64)>)> = Vec::new();
+    let mut chosen: Vec<RankedPath> = Vec::new();
     let mut node_expansions: HashMap<usize, usize> = HashMap::new();
     let mut expansions = 0usize;
 
-    while (!heap.is_empty()) && (chosen.len() < limit * 3) {
-        let cand = heap.pop();
-        let cand = match cand {
-            Some(c) => c,
-            None => break,
-        };
+    while chosen.len() < limit.saturating_mul(3) {
+        let Some(cand) = heap.pop() else { break };
 
         if cand.nodes.len() - 1 > max_hops {
             continue;
@@ -175,7 +186,7 @@ pub(crate) fn top_paths(
                     .map(|i| {
                         let src = cand.nodes[i];
                         let edge = &graph.adjacency[src][cand.edge_indices[i]];
-                        (edge.kind.clone(), edge.confidence as f64)
+                        (edge.kind.to_string(), edge.confidence as f64)
                     })
                     .collect();
 
@@ -186,35 +197,26 @@ pub(crate) fn top_paths(
         }
 
         // A boundary path can be recorded, but its successors cannot qualify.
-        if cand.nodes.len() - 1 >= max_hops {
+        if cand.nodes.len() > max_hops {
             continue;
         }
 
         if expansions >= expansion_budget {
             continue;
         }
-        if let Some(&count) = node_expansions.get(&last) {
-            if count >= limit {
-                continue;
-            }
+        let count = node_expansions.entry(last).or_default();
+        if *count >= limit {
+            continue;
         }
-        node_expansions.insert(last, node_expansions.get(&last).copied().unwrap_or(0) + 1);
+        *count += 1;
         expansions += 1;
 
-        if heap.len() > 4 * expansion_budget {
+        if heap.len() > expansion_budget.saturating_mul(4) {
             break;
         }
 
         for (edge_index, edge) in graph.adjacency[last].iter().enumerate() {
-            if cand.nodes.contains(&edge.target) {
-                continue;
-            }
-            if let Some(ref allowed) = allowed {
-                if !allowed.contains(&edge.kind) {
-                    continue;
-                }
-            }
-            if edge.confidence < min_confidence {
+            if !query.allows(edge) || cand.nodes.contains(&edge.target) {
                 continue;
             }
             let new_cost = cand.cost + path_edge_cost(&edge.kind, edge.confidence) as f64;
@@ -325,11 +327,7 @@ impl PartialOrd for ImpactState {
     }
 }
 
-pub(crate) fn impact(
-    graph: &NativeGraph,
-    seed: u64,
-    max_hops: usize,
-) -> PyResult<Vec<(u64, f32, usize, Vec<String>)>> {
+pub(crate) fn impact(graph: &NativeGraph, seed: u64, max_hops: usize) -> PyResult<Vec<ImpactRow>> {
     let seed = start_index(graph, seed)?;
     let mut heap = BinaryHeap::from([ImpactState {
         cost: 0.0,
@@ -375,7 +373,7 @@ fn push_impact(
     cost: f32,
 ) {
     let mut via = state.via.clone();
-    via.push(edge.kind.clone());
+    via.push(edge.kind.to_string());
     heap.push(ImpactState {
         cost: state.cost + cost,
         distance: state.distance + 1,
@@ -385,7 +383,7 @@ fn push_impact(
 }
 
 fn impact_cost(edge: &NativeEdge) -> f32 {
-    let base = match edge.kind.as_str() {
+    let base = match edge.kind.as_ref() {
         "calls" => 1.0,
         "defines" => 1.25,
         "imports" | "depends_on" => 1.6,
@@ -403,7 +401,7 @@ fn impact_cost(edge: &NativeEdge) -> f32 {
 }
 
 fn forward_impact_cost(edge: &NativeEdge) -> Option<f32> {
-    let base = match edge.kind.as_str() {
+    let base = match edge.kind.as_ref() {
         "calls" => 2.25,
         "imports" | "depends_on" => 2.5,
         "inherits" | "implements" => 1.75,

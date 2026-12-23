@@ -6,14 +6,9 @@ from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [True])
-@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("has_function", [False, True])
-def test_rust_macro_namespace_and_resolution(tmp_path, native, engine, has_function):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_macro_namespace_and_resolution(tmp_path, has_function):
+    from graphician._extract.extractors import extract_rust_file as extract
     definition = "macro_rules! work { () => { 1 }; }"
     path = tmp_path / "sample.rs"
     path.write_text(definition + (" fn work() {}" if has_function else "")
@@ -23,7 +18,7 @@ def test_rust_macro_namespace_and_resolution(tmp_path, native, engine, has_funct
     macro = graph.node(graph.find_by_qname("file::sample::macro::work"))
     assert macro.properties["role"] == "macro"
     assert macro.source_text == definition
-    getattr(call_resolution, "_resolve_call_placeholders_" + engine)(graph)
+    call_resolution.resolve_call_placeholders(graph)
     calls = {graph.node(dst).qualified_name for _, _, dst, edge in graph.edges()
              if str(edge.kind) == "calls"}
     assert calls == ({"file::sample::work"} if has_function else {"call::work"})

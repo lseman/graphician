@@ -119,3 +119,18 @@ class TestResolveTypePlaceholders:
             resolve_type_placeholders(graph)
         assert graph.find_by_qname("type::Base") is not None
         assert any(target == placeholder for target, _ in graph.out_neighbors(owner))
+
+    def test_keeps_placeholder_with_unrelated_incoming_or_outgoing_edges(self):
+        graph = Graph()
+        owner = graph.add_node(Node.new(NodeKind.CLASS, "Owner"))
+        for name in ("Base", "Other"):
+            placeholder = graph.add_node(Node.new(NodeKind.CLASS, f"type::{name}"))
+            graph.add_node(Node.new(NodeKind.CLASS, f"pkg::{name}"))
+            graph.add_edge(owner, placeholder, Edge.extracted(EdgeKind.INHERITS))
+            src, dst = (owner, placeholder) if name == "Base" else (placeholder, owner)
+            graph.add_edge(src, dst, Edge.extracted(EdgeKind.MENTIONS))
+
+        assert resolve_type_placeholders(graph) == 2
+        assert graph.find_by_qname("type::Base") is not None
+        assert graph.find_by_qname("type::Other") is not None
+        assert graph.edge_count() == 4

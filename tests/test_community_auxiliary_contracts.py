@@ -43,7 +43,9 @@ def test_graphml_export_is_valid_escaped_and_declares_community_data() -> None:
 
 def test_community_node_rankings_work_without_scipy() -> None:
     graph, ids = _fixture_graph()
-    assert find_bridge_nodes(graph)["total"] >= 1
+    bridge = find_bridge_nodes(graph)["bridge_nodes"][0]
+    assert bridge["degree"] == 5
+    assert bridge["betweenness"] == 0.9
     assert find_hub_nodes(graph, top=1)["hub_nodes"][0]["qualified_name"] == "app::n0"
     assert find_god_nodes(graph, top=2)["total"] == 2
     centrality = compute_centrality(graph)
@@ -85,3 +87,39 @@ def test_edgeless_knowledge_gaps_support_sparse_graph_ids():
     result = gaps.knowledge_gaps(graph)
     assert result["thin_communities"] == [{"community_id": 0, "size": 1}]
     assert result["isolated_nodes"][0]["qualified_name"] == "keep"
+
+
+def test_surprises_use_members_beyond_the_report_preview(monkeypatch) -> None:
+    from graphician.analysis.communities import detect_communities, native
+    from graphician.analysis.scoring import compute_surprise_scoring
+
+    graph = Graph()
+    ids = [graph.add_node(Node.new(NodeKind.FUNCTION, f"app::n{i}")) for i in range(22)]
+    graph.add_edge(ids[20], ids[21], Edge.extracted(EdgeKind.CALLS))
+    labels = {nid: int(i == 21) for i, nid in enumerate(ids)}
+    monkeypatch.setattr(native, "detect_native", lambda *args: labels)
+
+    group = detect_communities(graph)["communities"][0]
+    assert group["size"] == 21
+    assert len(group["nodes"]) == 20
+    result = compute_surprise_scoring(graph)
+    assert result["total"] == 1
+    assert result["surprises"][0]["source"] == "app::n20"
+
+
+def test_community_report_preserves_edge_order_and_limits_samples(monkeypatch) -> None:
+    from graphician.analysis.communities import detect_communities, native
+
+    graph = Graph()
+    ids = [graph.add_node(Node.new(NodeKind.FUNCTION, f"app::n{i}")) for i in range(52)]
+    labels = {nid: i for i, nid in enumerate(ids)}
+    monkeypatch.setattr(native, "detect_native", lambda *args: labels)
+    assert detect_communities(graph)["quality"] == 0.0
+    for target in ids[1:]:
+        graph.add_edge(ids[0], target, Edge.extracted(EdgeKind.CALLS))
+
+    for algorithm in ("louvain", "infomap", "leiden"):
+        report = detect_communities(graph, algorithm)
+        assert report["algorithm"] == algorithm
+        assert report["community_count"] == 52
+        assert [e["to_community"] for e in report["cross_community_edges"]] == list(range(1, 51))

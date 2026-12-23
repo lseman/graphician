@@ -22,21 +22,24 @@ from pathlib import Path
 from pickle import PicklingError
 from typing import Any
 
+from .._extract import plan_edge_cleanup
 from .._extract.python import extract_data_flow as _native_extract_data_flow
 from ..core.edge import Edge, EdgeKind
 from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
-from ..core.id import NodeId
+from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
 from ..core.source import source_snapshot
-from .call_resolution import _module_matches_source, resolve_call_placeholders
+from .call_resolution import ResolutionIndexes, resolve_call_placeholders
 from .documents import extract_html, extract_markdown, resolve_mentions
 from .documents.svg import extract_svg
 from .fragments import FragmentCache, encode_fragment
+from .import_resolution import ImportVisibility
 from .languages import Language, LanguageRegistry
 from .languages.tsconfig_resolver import resolve_ts_path_aliases
-from .library_stubs import resolve_library_stubs_batch
+from .library_stubs import resolve_library_stubs
 from .manifests import extract_manifest
+from .module_paths import module_matches_source
 from .parallel import MIN_FILES, extract_in_processes, worker_count
 from .type_resolution import resolve_type_placeholders
 
@@ -229,11 +232,10 @@ _LANG_FAMILY: dict[str, str] = {
     ".cxx": "c", ".hh": "c", ".hxx": "c",
     ".cs": "cs", ".swift": "swift", ".lua": "lua", ".rb": "rb", ".php": "php",
 }
-# Relations that need phantom filtering: unresolved targets can bind to same-
-# named nodes in other languages, creating false connectivity.
-_PHANTOM_RELATIONS = frozenset({"calls", "imports", "imports_from", "mentions"})
-# Generic relations that should lose to specific ones (e.g. calls > references).
-_GENERIC_RELATIONS = frozenset({"mentions", "describes"})
+
+
+def _family(node: Node) -> str | None:
+    return _LANG_FAMILY.get(os.path.splitext(node.source_uri or "")[1].lower())
 
 
 def _dedicated_extractors() -> dict[Language, Any]:
@@ -407,16 +409,7 @@ class ExtractionPipeline:
             self._source_inputs.clear()
             self._known_hashes.clear()
 
-        # Post-extraction: resolve calls, resolve types, detect patterns, build flows
-        self._resolve_calls()
-        self._resolve_type_placeholders()
-        self._derive_tested_by_edges()
-        resolve_ts_path_aliases(self.graph, root)
-        resolve_mentions(self.graph)
-        # Edge quality filtering
-        self._filter_cross_language_phantoms()
-        self._dedup_generic_relations()
-        self._create_stub_nodes()
+        self._finish_extraction(root)
 
         logger.info(
             "Graph built: %d nodes, %d edges",
@@ -425,23 +418,21 @@ class ExtractionPipeline:
         )
         return self.graph
 
-    def resolve_contribution(self, graph: Graph) -> None:
+    def resolve_contribution(self, graph: Graph, indexes: ResolutionIndexes | None = None) -> None:
         """Run the passes whose results an unchanged interface leaves open.
 
         For comparing two versions of a file against the other files'
         interfaces: type, path-alias and mention results cannot differ then.
         """
         self.graph = graph
-        self._resolve_calls()
+        self._resolve_calls(indexes)
         # Placeholders of the other files, whose calls are left out here.
         graph.remove_nodes([
             nid for nid, node in graph.nodes()
             if node.qualified_name.startswith("call::")
             and not any(graph.in_neighbors(nid)) and not any(graph.out_neighbors(nid))
         ])
-        self._derive_tested_by_edges()
-        self._filter_cross_language_phantoms()
-        self._dedup_generic_relations()
+        self._clean_edges()
 
     def _process_files(self, files: list[Path], root: Path) -> None:
         """Merge each file's fragment in discovery order, reusing saved ones.
@@ -615,7 +606,7 @@ class ExtractionPipeline:
             # repository file. Most updates affect a small dependency closure.
             dependents[target].update(source for source, reference in import_references
                                       if source != target
-                                      and _module_matches_source(reference, source, target, exact=True))
+                                      and module_matches_source(reference, source, target, exact=True))
             for dependent in sorted(dependents.get(target, ())):
                 if dependent not in affected:
                     affected.add(dependent)
@@ -648,14 +639,7 @@ class ExtractionPipeline:
                  if path not in deleted_paths
                  and (root / path).is_file() and self.is_supported(root / path)]
         self._process_files(files, root)
-        self._resolve_calls()
-        self._resolve_type_placeholders()
-        self._derive_tested_by_edges()
-        resolve_ts_path_aliases(self.graph, root)
-        resolve_mentions(self.graph)
-        self._filter_cross_language_phantoms()
-        self._dedup_generic_relations()
-        self._create_stub_nodes()
+        self._finish_extraction(root)
         return self.graph
 
     def _process_file(self, file_path: Path, root: Path) -> None:
@@ -1178,19 +1162,15 @@ class ExtractionPipeline:
 
     # ── Post-extraction ──────────────────────────────────────────────
 
-    def _resolve_calls(self) -> None:
-        """Resolve call:: placeholders via 7-tier heuristic resolver + cross-language (Tier 8)."""
-        resolved = resolve_call_placeholders(self.graph)
+    def _resolve_calls(self, indexes: ResolutionIndexes | None = None) -> ImportVisibility:
+        """Call and stub rewrites preserve imports and lexical bindings."""
+        indexes = indexes or ResolutionIndexes.build(self.graph)
+        visibility = ImportVisibility(self.graph, indexes.imports)
+        resolved = resolve_call_placeholders(self.graph, indexes, visibility)
         logger.info("Call resolution: %d resolved", resolved)
-        # Tier 7: library stubs — resolve remaining call:: placeholders
-        # against known library type methods (Vec, HashMap, list, dict, etc.)
-        stub_stats = resolve_library_stubs_batch(self.graph)
-        if stub_stats["resolved"]:
-            logger.info(
-                "Library stub resolution: %d resolved, %d remaining",
-                stub_stats["resolved"],
-                stub_stats["unresolved_remaining"],
-            )
+        added = resolve_library_stubs(self.graph, visibility=visibility)
+        if added:
+            logger.info("Library stub resolution: %d resolved", added)
 
         # Tier 8: Cross-language call resolution
         try:
@@ -1204,115 +1184,40 @@ class ExtractionPipeline:
         except Exception:
             logger.warning("Cross-language resolution failed", exc_info=True)
 
-    def _resolve_type_placeholders(self) -> None:
-        """Resolve type:: placeholders left by supertype extraction."""
-        resolved = resolve_type_placeholders(self.graph)
+        return visibility
+
+    def _finish_extraction(self, root: Path) -> None:
+        """Run the same post-extraction passes for builds and updates."""
+        visibility = self._resolve_calls()
+        resolved = resolve_type_placeholders(self.graph, visibility=visibility)
         if resolved:
             logger.info("Type resolution: %d edges rewired", resolved)
+        resolve_ts_path_aliases(self.graph, root)
+        resolve_mentions(self.graph)
+        self._clean_edges()
+        self._create_stub_nodes()
 
     def _enrich_cross_language(self) -> dict[str, int]:
         """Run cross-language call resolution (Tier 8)."""
         from .cross_language import enrich_with_cross_language_data
         return enrich_with_cross_language_data(self.graph)
 
-    def _derive_tested_by_edges(self) -> None:
-        """Reverse every test_fn -[CALLS]-> production_fn edge into a
-        production_fn -[TESTED_BY]-> test_fn edge.
-
-        "Test" is the *calling* node having is_test=true. Placeholder
-        targets (qualified names starting with "call::") are ignored —
-        they're never real definitions. Idempotent: an existing TESTED_BY
-        edge between the same pair is left alone.
-        """
-        existing = {
-            (source_id, target_id)
-            for _, source_id, target_id, edge in self.graph.edges()
-            if edge.kind == EdgeKind.TESTED_BY
-        }
-
-        seen: set[tuple[NodeId, NodeId]] = set()
-        for _, source_id, target_id, edge in list(self.graph.edges()):
-            if edge.kind != EdgeKind.CALLS:
-                continue
-            source = self.graph.node(source_id)
-            target = self.graph.node(target_id)
-            if source is None or target is None:
-                continue
-            if not source.properties.get("is_test"):
-                continue
-            if target.properties.get("is_test"):
-                continue
-            if target.qualified_name.startswith("call::"):
-                continue
-            pair = (target_id, source_id)
-            if pair in existing or pair in seen:
-                continue
-            seen.add(pair)
-            self.graph.add_edge(target_id, source_id, Edge.extracted(EdgeKind.TESTED_BY))
-
-    # ── Edge quality filtering ──────────────────────────────────────
-
-    def _filter_cross_language_phantoms(self) -> None:
-        """Remove cross-language phantom edges.
-
-        Unresolved `call::name` targets can accidentally bind to same-named
-        nodes in other languages (e.g. Python `import time` → `time.ts`).
-        We drop `calls`, `imports`, and `mentions` edges when both
-        endpoints are from different language families.
-
-        Edges survive when both endpoints are in the same family (JS/TS
-        imports, C/C++ header calls), are between a code node and a
-        non-code node (e.g. file → document), or when one endpoint has no
-        language (documents, concepts).
-        """
-        def _family(nid: NodeId) -> str | None:
-            node = self.graph.node(nid)
-            if node is None:
-                return None
-            src = node.source_uri or ""
-            ext = src.rsplit(".", 1)[-1] if "." in src else ""
-            return _LANG_FAMILY.get(ext)
-
-        for _, src_id, dst_id, edge in list(self.graph.edges()):
-            if edge.kind.value not in _PHANTOM_RELATIONS:
-                continue
-            fam_src = _family(src_id)
-            fam_dst = _family(dst_id)
-            if fam_src is None or fam_dst is None:
-                continue
-            if fam_src == fam_dst:
-                continue
-            self.graph.remove_edge_by_kind(src_id, dst_id, edge.kind)
-        kept = sum(
-            1
-            for _, _, _, e in self.graph.edges()
-            if e.kind.value in _PHANTOM_RELATIONS
+    def _clean_edges(self) -> None:
+        """Apply the native filter, coverage and deduplication plan in graph order."""
+        remove, tests = plan_edge_cleanup(
+            [
+                (nid.value, _family(node), bool(node.properties.get("is_test")),
+                 node.qualified_name.startswith("call::"))
+                for nid, node in self.graph.nodes()
+            ],
+            [
+                (eid, src, dst, edge.kind.value, bool(edge.properties.get("cross_language")))
+                for eid, src, dst, edge in self.graph.edge_records()
+            ],
         )
-        logger.info(
-            "Cross-language phantom filter: %d edges remain after filtering",
-            kept,
-        )
-
-    def _dedup_generic_relations(self) -> None:
-        """Deduplicate edges where generic relations lose to specific ones.
-
-        When the same node pair has both a specific relation (e.g. `calls`)
-        and a generic one (e.g. `mentions`, `describes`), keep only the
-        specific relation and drop the generic one.
-        """
-        pair_edges: dict[tuple[NodeId, NodeId], list[Edge]] = {}
-        for _, src_id, dst_id, edge in self.graph.edges():
-            key = (src_id, dst_id)
-            pair_edges.setdefault(key, []).append(edge)
-
-        for (src_id, dst_id), edges in pair_edges.items():
-            has_specific = any(
-                e.kind.value not in _GENERIC_RELATIONS for e in edges
-            )
-            if has_specific:
-                for edge in edges:
-                    if edge.kind.value in _GENERIC_RELATIONS:
-                        self.graph.remove_edge_by_kind(src_id, dst_id, edge.kind)
+        self.graph.remove_edges_by_id([EdgeId(eid) for eid in remove])
+        for target, test in tests:
+            self.graph.add_edge(NodeId(target), NodeId(test), Edge.extracted(EdgeKind.TESTED_BY))
 
     def _create_stub_nodes(self) -> int:
         """Create stub nodes for edges that point to non-existent targets.
@@ -1323,10 +1228,12 @@ class ExtractionPipeline:
         """
         stub_count = 0
 
-        for _, src_id, dst_id, edge in list(self.graph.edges()):
-            dst = self.graph.node(dst_id)
-            if dst is not None:
-                continue
+        dangling = [
+            (NodeId(src), NodeId(dst), edge)
+            for _, src, dst, edge in self.graph.edge_records()
+            if self.graph.node_by_value(dst) is None
+        ]
+        for src_id, dst_id, edge in dangling:
             # Dangling edge: remove it and create a stub node instead
             stub_name = f"{edge.kind.value}::{dst_id}"
             stub = Node.new(

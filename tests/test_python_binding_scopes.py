@@ -6,18 +6,15 @@ import pytest
 
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_native,
     resolve_call_placeholders,
 )
 from graphician.extraction.library_stubs import resolve_library_stubs
 
 
-@pytest.fixture(params=[True])
-def backend(request):
+@pytest.fixture
+def backend():
     from graphician._extract.python import extract_python_file as extract_file
-    if request.param:
-        from graphician._extract.python import extract_python_file as extract_file
-    return extract_file, _resolve_call_placeholders_native if request.param else resolve_call_placeholders
+    return extract_file, resolve_call_placeholders
 
 
 def resolved(tmp_path, backend, source, caller="run"):

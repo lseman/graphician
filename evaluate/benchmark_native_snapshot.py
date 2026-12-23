@@ -14,7 +14,7 @@ import time
 import tracemalloc
 from itertools import pairwise
 
-from graphician._extract import HAS_RUST, NativeGraph
+from graphician._extract import NativeGraph
 from graphician.analysis.native import native_graph
 from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 
@@ -23,7 +23,7 @@ def legacy_snapshot(graph):
     if graph._native_snapshot is not None and graph._native_snapshot_key == graph._native_revision:
         return graph._native_snapshot
     snapshot = NativeGraph([nid.value for nid, _ in graph.nodes()],
-                           [(src.value, dst.value, edge.kind.value, edge.confidence.value)
+                           [(src.value, dst.value, edge.kind.value, edge.confidence.value, edge.score())
                             for _, src, dst, edge in graph.edges()])
     graph._native_snapshot = snapshot
     graph._native_snapshot_key = graph._native_revision
@@ -80,8 +80,6 @@ if __name__ == "__main__":
     parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument("--cached-calls", type=int, default=20000)
     args = parser.parse_args()
-    if not HAS_RUST or NativeGraph is None:
-        parser.error("native graph extension is required")
     if min(args.edges, args.repetitions, args.cached_calls) < 1:
         parser.error("all dimensions must be positive")
     print(json.dumps(benchmark(args.edges, args.repetitions, args.cached_calls), indent=2))

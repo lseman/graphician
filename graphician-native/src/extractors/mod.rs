@@ -36,6 +36,18 @@ pub fn scoped_qname(file_qn: &str, scope: &[String], name: &str) -> String {
 
 /// Convert ExtractionResult to Python dict.
 pub fn result_to_dict(py: Python, result: &ExtractionResult) -> PyResult<PyObject> {
+    serialize_result(py, result, false)
+}
+
+pub(crate) fn python_result_to_dict(py: Python, result: &ExtractionResult) -> PyResult<PyObject> {
+    serialize_result(py, result, true)
+}
+
+fn serialize_result(
+    py: Python,
+    result: &ExtractionResult,
+    numeric_properties: bool,
+) -> PyResult<PyObject> {
     let output = PyDict::new(py);
     let nodes_list = PyList::empty(py);
     for node in &result.nodes {
@@ -53,6 +65,14 @@ pub fn result_to_dict(py: Python, result: &ExtractionResult) -> PyResult<PyObjec
                 props_dict.set_item(k, true)?;
             } else if v == "false" {
                 props_dict.set_item(k, false)?;
+            } else if numeric_properties {
+                if let Ok(n) = v.parse::<i64>() {
+                    props_dict.set_item(k, n)?;
+                } else if let Ok(f) = v.parse::<f64>() {
+                    props_dict.set_item(k, f)?;
+                } else {
+                    props_dict.set_item(k, v)?;
+                }
             } else {
                 props_dict.set_item(k, v)?;
             }
@@ -88,7 +108,7 @@ pub fn result_to_dict(py: Python, result: &ExtractionResult) -> PyResult<PyObjec
     output.set_item("nodes", nodes_list)?;
     output.set_item("edges", edges_list)?;
     output.set_item("calls", calls_list)?;
-    Ok(output.into_any().unbind().into())
+    Ok(output.into_any().unbind())
 }
 
 // Language-specific extractors

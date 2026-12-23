@@ -26,7 +26,7 @@ def detect_native(
     options: CommunityOptions,
     algorithm: str,
 ) -> dict[NodeId, int]:
-    """Run a native algorithm, or return ``None`` when the extension is absent."""
+    """Run a community algorithm on the shared native snapshot."""
     snapshot = native_graph(graph)
     if graph.node_count() == 0:
         return {}
@@ -40,7 +40,7 @@ def detect_native(
     )
 
     # Dispatch to the native-from-native-graph function
-    functions: dict[str, Callable[..., dict[int, int]] | None] = {
+    functions: dict[str, Callable[..., dict[int, int]]] = {
         "louvain": community_detection_louvain_from_native,
         "leiden": community_detection_leiden_from_native,
         "infomap": community_detection_infomap_from_native,

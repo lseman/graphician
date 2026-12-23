@@ -7,15 +7,13 @@ import pytest
 from graphician._extract.python import extract_python_file as extract_file
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_native,
     resolve_call_placeholders,
 )
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("consumer", ["from pkg import fetch as load\ndef run(): load()\n",
                                       "import pkg\ndef run(): pkg.fetch()\n"])
-def test_package_reexports_follow_aliases(tmp_path, native, consumer):
+def test_package_reexports_follow_aliases(tmp_path, consumer):
     graph = Graph()
     sources = {
         "main.py": consumer,
@@ -29,7 +27,7 @@ def test_package_reexports_follow_aliases(tmp_path, native, consumer):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         extract_file(path, graph, file_qn="file::" + relative, source_path=Path(relative))
-    resolver = _resolve_call_placeholders_native if native else resolve_call_placeholders
+    resolver = resolve_call_placeholders
     resolver(graph)
     caller = graph.find_by_qname("file::main.py::run")
     target = graph.find_by_qname("file::pkg/api.py::get")
@@ -37,8 +35,7 @@ def test_package_reexports_follow_aliases(tmp_path, native, consumer):
                for _, source, destination, edge in graph.edges())
 
 
-@pytest.mark.parametrize("native", [True])
-def test_package_import_cycle_does_not_guess(tmp_path, native):
+def test_package_import_cycle_does_not_guess(tmp_path):
     graph = Graph()
     for relative, text in {
         "main.py": "from pkg import fetch\ndef run(): fetch()\n",
@@ -50,13 +47,12 @@ def test_package_import_cycle_does_not_guess(tmp_path, native):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         extract_file(path, graph, file_qn="file::" + relative, source_path=Path(relative))
-    resolver = _resolve_call_placeholders_native if native else resolve_call_placeholders
+    resolver = resolve_call_placeholders
     assert resolver(graph) == 0
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("override", [False, True])
-def test_imported_class_keeps_identity_through_inheritance(tmp_path, native, override):
+def test_imported_class_keeps_identity_through_inheritance(tmp_path, override):
     graph = Graph()
     sources = {
         "main.py": "from pkg import Store as S\ndef run(): S.save()\n",
@@ -70,7 +66,7 @@ def test_imported_class_keeps_identity_through_inheritance(tmp_path, native, ove
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         extract_file(path, graph, file_qn="file::" + relative, source_path=Path(relative))
-    resolver = _resolve_call_placeholders_native if native else resolve_call_placeholders
+    resolver = resolve_call_placeholders
     resolver(graph)
     caller = graph.find_by_qname("file::main.py::run")
     expected = "file::pkg/storage.py::Store::save" if override else "file::pkg/base.py::Base::save"
@@ -79,7 +75,6 @@ def test_imported_class_keeps_identity_through_inheritance(tmp_path, native, ove
     assert targets == {expected}
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("statement,receiver,package", [
     ("import pkg.tools", "pkg.tools.Base", ""),
     ("import pkg.tools as tools", "tools.Base", ""),
@@ -87,7 +82,7 @@ def test_imported_class_keeps_identity_through_inheritance(tmp_path, native, ove
     ("import pkg", "pkg.tools.Base", "from . import tools\n"),
     ("from pkg.tools import Outer as O", "O.Inner", ""),
 ])
-def test_qualified_python_module_and_nested_class_bindings(tmp_path, native, statement, receiver, package):
+def test_qualified_python_module_and_nested_class_bindings(tmp_path, statement, receiver, package):
     from graphician.extraction.type_resolution import resolve_type_placeholders
 
     graph = Graph()
@@ -102,7 +97,7 @@ def test_qualified_python_module_and_nested_class_bindings(tmp_path, native, sta
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         extract_file(path, graph, file_qn="file::" + relative, source_path=Path(relative))
-    resolver = _resolve_call_placeholders_native if native else resolve_call_placeholders
+    resolver = resolve_call_placeholders
     resolver(graph)
     resolve_type_placeholders(graph)
     expected_class = "file::pkg/tools.py::" + ("Outer::Inner" if receiver == "O.Inner" else "Base")
@@ -115,8 +110,7 @@ def test_qualified_python_module_and_nested_class_bindings(tmp_path, native, sta
             if edge.kind is EdgeKind.INHERITS} == {expected_class}
 
 
-@pytest.mark.parametrize("native", [True])
-def test_explicit_package_export_wins_over_same_named_submodule(tmp_path, native):
+def test_explicit_package_export_wins_over_same_named_submodule(tmp_path):
     graph = Graph()
     sources = {
         "main.py": "import pkg\ndef run(): pkg.tools.Base.save()\n",
@@ -129,7 +123,7 @@ def test_explicit_package_export_wins_over_same_named_submodule(tmp_path, native
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         extract_file(path, graph, file_qn="file::" + relative, source_path=Path(relative))
-    resolver = _resolve_call_placeholders_native if native else resolve_call_placeholders
+    resolver = resolve_call_placeholders
     resolver(graph)
     caller = graph.find_by_qname("file::main.py::run")
     assert {graph.node(destination).qualified_name for _, source, destination, edge in graph.edges()

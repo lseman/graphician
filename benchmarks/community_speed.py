@@ -25,7 +25,10 @@ NATIVE_RUNNER = '''import hashlib,importlib.util,json,sys,time
 spec=importlib.util.spec_from_file_location('graphician_native',sys.argv[1])
 native=importlib.util.module_from_spec(spec); spec.loader.exec_module(native)
 payload=json.load(sys.stdin)
-snapshot=native.NativeGraph(payload['nodes'], [tuple(e[:4]) for e in payload['edges']], [e[4] for e in payload['edges']])
+if sys.argv[2] == 'baseline':
+    snapshot=native.NativeGraph(payload['nodes'], [tuple(e[:4]) for e in payload['edges']], [e[4] for e in payload['edges']])
+else:
+    snapshot=native.NativeGraph(payload['nodes'], list(map(tuple, payload['edges'])))
 print(json.dumps({'event':'ready'}),flush=True)
 started=time.perf_counter()
 labels=native.community_detection_leiden_from_native(snapshot,native.CommunityOptions(**payload['options']))
@@ -49,8 +52,8 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_native(extension, payload, timeout):
-    process = subprocess.Popen([sys.executable, '-c', NATIVE_RUNNER, str(extension)],
+def run_native(extension, payload, timeout, variant="current"):
+    process = subprocess.Popen([sys.executable, '-c', NATIVE_RUNNER, str(extension), variant],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         process.stdin.write(payload)
@@ -129,7 +132,7 @@ def main():
     for iteration in range(args.repeats):
         report['native_current'].append(run_native(Path(native.__file__), encoded, 5))
         if args.baseline_extension and iteration < 3:
-            report['native_baseline'].append(run_native(args.baseline_extension, encoded, args.baseline_timeout))
+            report['native_baseline'].append(run_native(args.baseline_extension, encoded, args.baseline_timeout, "baseline"))
         for variant in (('baseline', 'current') if iteration % 2 == 0 else ('current', 'baseline')):
             row = run_worker(baseline_worker if variant == 'baseline' else current_worker,
                              encoded, set(payload['nodes']))

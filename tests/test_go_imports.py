@@ -1,16 +1,11 @@
 """Go imports retain dependency edges for all import syntaxes."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_go_import_dependencies(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_go_import_dependencies(tmp_path):
+    from graphician._extract.extractors import extract_go_file as extract
 
     path = tmp_path / "main.go"
     path.write_text('''package main

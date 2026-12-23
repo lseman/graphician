@@ -113,7 +113,7 @@ fn assigned_edges_match(
             return true;
         };
         graph.adjacency[source].iter().any(|edge| {
-            edge.target == target && kind.as_ref().is_none_or(|kind| edge.kind == *kind)
+            edge.target == target && kind.as_ref().is_none_or(|kind| edge.kind.as_ref() == kind)
         })
     })
 }
@@ -127,10 +127,9 @@ mod tests {
         let graph = NativeGraph::new(
             vec![1, 2, 3],
             vec![
-                (1, 2, "calls".into(), "extracted".into()),
-                (1, 3, "imports".into(), "extracted".into()),
+                (1, 2, "calls".into(), "extracted".into(), 1.0),
+                (1, 3, "imports".into(), "extracted".into(), 1.0),
             ],
-            None,
         )
         .unwrap();
         let matches = motif_matches(

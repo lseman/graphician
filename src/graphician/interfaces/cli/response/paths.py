@@ -32,7 +32,7 @@ def handle_paths(graph, params: dict[str, Any]) -> dict[str, Any]:
     limit = int(params.get("limit", 10))
 
     from ....analysis.paths import PathQuery, find_top_paths
-    paths = find_top_paths(graph, PathQuery(from_id=from_id, to_id=to_id, max_hops=max_hops), limit)
+    paths = find_top_paths(graph, PathQuery(from_id=from_id, to_id=to_id, max_hops=max_hops), limit=limit)
 
     result_paths: list[dict[str, Any]] = []
     for path in paths:

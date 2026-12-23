@@ -8,8 +8,7 @@ import pytest
 from graphician._extract import NativeGraph
 from graphician.analysis import native as native_module
 from graphician.analysis.paths import PathQuery, callers_of, find_paths, find_top_paths
-from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
-from graphician.persistence import store as store_module
+from graphician.core import Edge, EdgeKind, Graph, Node, NodeId, NodeKind
 from graphician.persistence.store import GraphStore
 
 
@@ -22,10 +21,7 @@ def fixture(score=0.7):
     return graph, edge, source, target
 
 
-@pytest.mark.parametrize("native", [True])
-def test_paths_and_callers_use_numeric_inference_scores(monkeypatch, native):
-    if not native:
-        monkeypatch.setattr(native_module, "native_graph", lambda _: None)
+def test_paths_and_callers_use_numeric_inference_scores():
     graph, _, source, target = fixture()
     assert find_paths(graph, PathQuery(source, target, min_confidence=0.5)) == [[source, target]]
     assert find_paths(graph, PathQuery(source, target, min_confidence=0.8)) == []
@@ -45,7 +41,7 @@ def test_invalid_scores_cannot_promote_an_inferred_edge(score):
 def test_score_dictionary_changes_invalidate_native_snapshots(operation):
     graph, edge, source, target = fixture()
     first = native_module.native_graph(graph)
-    assert first.paths(source.value, target.value, min_confidence=0.5)
+    assert first.paths(PathQuery(source, target, min_confidence=0.5))
     if operation == "set":
         edge.properties["score"] = 0.2
     elif operation == "delete":
@@ -64,7 +60,7 @@ def test_score_dictionary_changes_invalidate_native_snapshots(operation):
         edge.properties = {"score": 0.2}
     second = native_module.native_graph(graph)
     assert second is not first
-    assert second.paths(source.value, target.value, min_confidence=0.5) == []
+    assert second.paths(PathQuery(source, target, min_confidence=0.5)) == []
 
 
 def test_non_score_metadata_preserves_snapshot_and_serialization():
@@ -82,11 +78,7 @@ def test_non_score_metadata_preserves_snapshot_and_serialization():
     assert native_module.native_graph(graph) is snapshot
 
 
-@pytest.mark.parametrize("native", [True])
-def test_sqlite_scores_roundtrip_and_incremental_update(tmp_path, monkeypatch, native):
-    if not native:
-        for name in ["save_graph_sqlite", "save_graph_incremental_sqlite", "load_graph_sqlite"]:
-            monkeypatch.setattr(store_module, name, None)
+def test_sqlite_scores_roundtrip_and_incremental_update(tmp_path):
     graph, edge, _, _ = fixture()
     with GraphStore(tmp_path / "graph.db") as store:
         store.save_graph(graph)
@@ -100,13 +92,16 @@ def test_sqlite_scores_roundtrip_and_incremental_update(tmp_path, monkeypatch, n
         assert next(store.load_graph().edges())[3].score() == 0.8
 
 
-def test_native_constructor_accepts_explicit_scores_and_preserves_legacy_shape():
-    edges = [(0, 1, "calls", "inferred")]
-    assert NativeGraph([0, 1], edges, [0.7]).paths(0, 1, min_confidence=0.5) == [[0, 1]]
-    assert NativeGraph([0, 1], edges).paths(0, 1, min_confidence=0.5) == []
-    for scores in [[], [float("nan")], [-1], [1.1]]:
-        with pytest.raises(ValueError, match="confidence_scores"):
-            NativeGraph([0, 1], edges, scores)
+def test_native_edges_keep_their_own_confidence_scores():
+    query = PathQuery(NodeId(0), NodeId(1), min_confidence=0.5)
+    graph = NativeGraph([0, 1], [(0, 1, "calls", "inferred", 0.7)])
+    assert graph.paths(query) == [[0, 1]]
+    for confidence, score in [
+        ("inferred", float("nan")), ("inferred", -1), ("inferred", 1.1),
+        ("extracted", 0.2), ("ambiguous", 1.0), ("unknown", 0.2),
+    ]:
+        with pytest.raises(ValueError, match="confidence"):
+            NativeGraph([0, 1], [(0, 1, "calls", confidence, score)])
 
 
 def test_setdefault_after_score_removal_restores_native_threshold_behavior():
@@ -114,9 +109,9 @@ def test_setdefault_after_score_removal_restores_native_threshold_behavior():
     native_module.native_graph(graph)
     del edge.properties["score"]
     previous = native_module.native_graph(graph)
-    assert previous.paths(source.value, target.value, min_confidence=0.5) == []
+    assert previous.paths(PathQuery(source, target, min_confidence=0.5)) == []
     edge.properties.setdefault("score", 0.9)
-    assert native_module.native_graph(graph).paths(source.value, target.value, min_confidence=0.5)
+    assert native_module.native_graph(graph).paths(PathQuery(source, target, min_confidence=0.5))
 
 
 def test_python_pending_transaction_is_visible_to_graph_load(tmp_path):
@@ -152,4 +147,4 @@ def test_partial_dictionary_update_failure_still_refreshes_native_snapshot():
         edge.properties.update([("score", 0.1), ("malformed",)])
     assert edge.score() == 0.1
     assert native_module.native_graph(graph) is not first
-    assert native_module.native_graph(graph).paths(source.value, target.value, min_confidence=0.5) == []
+    assert native_module.native_graph(graph).paths(PathQuery(source, target, min_confidence=0.5)) == []

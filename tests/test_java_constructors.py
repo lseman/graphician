@@ -1,16 +1,11 @@
 """Explicit Java constructors are definitions with their own call ownership."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_java_constructor_definition_and_calls(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_java_file as extract
-    else:
-        from graphician._extract.extractors import extract_java_file as extract
+def test_java_constructor_definition_and_calls(tmp_path):
+    from graphician._extract.extractors import extract_java_file as extract
     constructor = "Sample(int value) { initialize(value); }"
     path = tmp_path / "Sample.java"
     path.write_text("class Sample { " + constructor + " void work() { execute(); } }")

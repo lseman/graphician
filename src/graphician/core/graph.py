@@ -45,7 +45,7 @@ class Graph:
         self._next_edge_id: int = 0
         # Native analysis snapshots are cached by ``analysis.native``.  Keep
         # the cache opaque here so the core graph does not depend on the
-        # optional extension, while still giving every structural mutation a
+        # native extension, while still giving every structural mutation a
         # cheap and authoritative invalidation token.
         self._native_revision: int = 0
         self._native_snapshot: object | None = None

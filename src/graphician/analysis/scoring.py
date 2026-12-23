@@ -14,7 +14,6 @@ from ..core.edge import Confidence
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import NodeKind
-from .communities.utils import _find_community
 
 
 @dataclass
@@ -56,7 +55,9 @@ def bridge_scores(
             touched_by_node[target].add(communities[source])
 
     rows: list[BridgeScore] = []
-    for nid, _ in graph.nodes():
+    for nid, node in graph.nodes():
+        if node.qualified_name.startswith("call::"):
+            continue
         touched = touched_by_node.get(nid, set())
         degree = degree_by_node.get(nid, 0)
         approx_bw_val = between.get(nid, 0.0)
@@ -99,15 +100,14 @@ def compute_surprise_scoring(
          signals unusual dependency (0.20)
     """
     if communities is None:
-        from .communities.louvain import detect_communities
-        comm_result = detect_communities(graph)
-        communities = {}
-        for comm in comm_result.get("communities", []):
-            for node_info in comm.get("nodes", []):
-                qn = node_info.get("qualified_name", "")
-                nid = graph.find_by_qname(qn)
-                if nid:
-                    communities.setdefault(comm["id"], set()).add(nid.value)
+        from .communities.louvain import louvain
+
+        labels = louvain(graph)
+    else:
+        labels = {}
+        for cid, members in communities.items():
+            for member in members:
+                labels.setdefault(NodeId(member), cid)
 
     # Pre-compute node degrees for peripheral→hub scoring
     node_degrees: dict[int, int] = {}
@@ -123,18 +123,15 @@ def compute_surprise_scoring(
     surprises: list[dict[str, Any]] = []
 
     for _, src, dst, edge in graph.edges():
-        src_comm = _find_community(src.value, communities)
-        dst_comm = _find_community(dst.value, communities)
+        src_comm = labels.get(src, -1)
+        dst_comm = labels.get(dst, -1)
+        if src_comm == dst_comm or src_comm < 0 or dst_comm < 0:
+            continue
         src_node = graph.node(src)
         dst_node = graph.node(dst)
         if not src_node or not dst_node:
             continue
 
-        # Only cross-community edges qualify as surprising
-        if not (src_comm != dst_comm and src_comm >= 0 and dst_comm >= 0):
-            continue
-
-        score = 0.0
         factors: dict[str, float] = {}
 
         # 1. Confidence weight — INFERRED/AMBIGUOUS edges are more notable

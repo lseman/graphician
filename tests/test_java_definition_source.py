@@ -5,13 +5,9 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("crlf", [False, True])
-def test_java_exact_definition_source(tmp_path, native, crlf):
-    if native:
-        from graphician._extract.extractors import extract_java_file as extract
-    else:
-        from graphician._extract.extractors import extract_java_file as extract
+def test_java_exact_definition_source(tmp_path, crlf):
+    from graphician._extract.extractors import extract_java_file as extract
     method = "void work() {\n helper();\n}"
     declaration = "class Sample { " + method + " void neighbor() {} }"
     if crlf:

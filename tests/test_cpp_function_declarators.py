@@ -5,17 +5,13 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("definition,name", [
     ("void Api::run() { helper(); }", "Api::run"),
     ("int* produce() { helper(); return nullptr; }", "produce"),
     ("int& access() { helper(); return value; }", "access"),
 ])
-def test_cpp_function_declarator_identity(tmp_path, native, definition, name):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_function_declarator_identity(tmp_path, definition, name):
+    from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text("namespace api { " + definition + " }")
     graph = Graph()

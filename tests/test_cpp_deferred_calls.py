@@ -5,17 +5,13 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("declaration,extra", [
     ("auto task = [] { deferred(); };", set()),
     ("auto task = [value = prepare()] { deferred(); };", {"call::prepare"}),
     ("struct Local { void work() { deferred(); } };", set()),
 ])
-def test_cpp_deferred_bodies_and_capture_initializers(tmp_path, native, declaration, extra):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_deferred_bodies_and_capture_initializers(tmp_path, declaration, extra):
+    from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text("void run() { " + declaration + " immediate(); }")
     graph = Graph()

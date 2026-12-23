@@ -5,7 +5,6 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("expression,name,receiver", [
     ("convert<int>()", "convert", None),
     ("service.save<int>()", "save", "service"),
@@ -16,11 +15,8 @@ from graphician.core import Graph
     ("service.save()", "save", "service"), ("pointer->save()", "save", "pointer"),
     ("api::nested::work()", "work", "api::nested"),
 ])
-def test_cpp_call_target_and_receiver(tmp_path, native, expression, name, receiver):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_call_target_and_receiver(tmp_path, expression, name, receiver):
+    from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text("void run() { " + expression + "; }")
     graph = Graph()

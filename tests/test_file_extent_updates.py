@@ -54,9 +54,9 @@ def test_changed_source_or_callable_coordinates_keep_general_resolution(tmp_path
     path.write_text(replacement)
     calls = []
     resolve = cli.ExtractionPipeline.resolve_contribution
-    def counted(self, graph):
+    def counted(self, graph, indexes=None):
         calls.append(True)
-        return resolve(self, graph)
+        return resolve(self, graph, indexes)
     monkeypatch.setattr(cli.ExtractionPipeline, 'resolve_contribution', counted)
     cli.cmd_update(args)
     assert calls

@@ -2,16 +2,12 @@
 
 import pytest
 
-from graphician.analysis import native as native_module
 from graphician.analysis.paths import PathQuery, find_top_paths
 from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("filter_kind", [False, True])
-def test_weighted_path_reports_the_edge_used_for_its_cost(monkeypatch, native, filter_kind):
-    if not native:
-        monkeypatch.setattr(native_module, "native_graph", lambda _: None)
+def test_weighted_path_reports_the_edge_used_for_its_cost(filter_kind):
     graph = Graph()
     source = graph.add_node(Node.new(NodeKind.FUNCTION, "source"))
     target = graph.add_node(Node.new(NodeKind.FUNCTION, "target"))
@@ -19,7 +15,7 @@ def test_weighted_path_reports_the_edge_used_for_its_cost(monkeypatch, native, f
     graph.add_edge(source, target, Edge.inferred(EdgeKind.IMPORTS, 0.1))
     graph.add_edge(source, target, Edge.inferred(EdgeKind.CALLS, 0.8))
     query = PathQuery(source, target, min_confidence=0.5,
-                      edge_kinds=[EdgeKind.CALLS] if filter_kind else None)
+                      edge_kinds=(EdgeKind.CALLS,) if filter_kind else None)
     path = find_top_paths(graph, query, limit=1)[0]
     assert path.nodes == [source, target]
     assert path.cost == pytest.approx(1.25)
@@ -27,11 +23,8 @@ def test_weighted_path_reports_the_edge_used_for_its_cost(monkeypatch, native, f
     assert path.edges[0][1] == pytest.approx(0.8)
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("sparse_ids", [False, True])
-def test_path_diversity_is_independent_of_node_id_layout(monkeypatch, native, sparse_ids):
-    if not native:
-        monkeypatch.setattr(native_module, "native_graph", lambda _: None)
+def test_path_diversity_is_independent_of_node_id_layout(sparse_ids):
     graph = Graph()
     if sparse_ids:
         removed = [graph.add_node(Node.new(NodeKind.FUNCTION, f"removed_{i}"))

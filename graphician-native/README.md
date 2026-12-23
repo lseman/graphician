@@ -1,85 +1,51 @@
-# Graphician Native Engine
+# Graphician native engine
 
-High-performance code extraction and graph analysis exposed to Python through PyO3.
+The PyO3 extension parses source files, plans graph mutations, and runs graph
+analysis. Python owns the mutable graph. Traversals use an immutable Rust
+snapshot and release the GIL during the search.
 
-## Quick Start
+## Local development
 
-```python
-from graphician._extract import extract_python_file
+Use Python 3.12 or newer and Rust 1.85 or newer (edition 2024). From the
+repository root, run the following commands on Linux.
 
-source = b"def foo(x): return x + 1"
-result = extract_python_file(source, file_path="test.py")
-
-# Result contains:
-# - nodes: list of extracted symbols (functions, classes, methods, etc.)
-# - edges: list of relationship edges (defines, imports, inherits)
-# - calls: list of call placeholders
-```
-
-## Features
-
-- **Faster parsing**: 1.5x+ speedup over Python AST walker
-- **Full symbol extraction**: functions, classes, methods, traits, types, modules
-- **Decorator detection**: extracts all decorators including attribute-based ones
-- **Inheritance tracking**: handles Protocol, ABC, TypedDict, and regular inheritance
-- **TypeVar detection**: identifies TypeVar assignments as type aliases
-- **Test detection**: marks test functions and test methods
-- **Call extraction**: extracts function calls with receivers
-
-## Integration with Graph
-
-The Rust extraction can be used directly or through the Python wrapper:
-
-```python
-from graphician._extract.python import extract_python_file
-from graphician.core.graph import Graph
-
-graph = Graph()
-extract_python_file(Path("my_module.py"), graph)
-
-# Graph now contains all nodes and edges from the Rust extraction
-```
-
-## Building
-
-### Prerequisites
-
-- Rust toolchain (1.75+)
-- Python 3.11+ with development headers
-
-### Build steps
-
-```bash
+```sh
+uv sync --extra dev
+make build
+uv run pytest
 cd graphician-native
-cargo build --release
-cp target/release/libgraphician_native.so \
-  ../src/graphician/_extract/graphician_native.abi3.so
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test --no-default-features
 ```
 
-The `.so` file is platform-specific. For deployment, build on each target platform.
+The default Cargo feature builds a Python extension. Disable it for Rust tests
+so the test executable links to Python. Rebuild after native API changes.
+Importing Graphician requires the extension. The old `available()` probe has
+been removed.
 
-## Architecture
+## Path queries
 
-- `src/lib.rs` - Rust library with tree-sitter parsing logic
-- `src/graphician/_extract/` - Python wrapper and module initialization
-- `src/graphician/_extract/python.py` - Graph integration layer
+Application code can call `find_paths(graph, query)` and
+`find_top_paths(graph, query, limit=5)` from `graphician.analysis.paths`.
+Both use the graph's cached snapshot. For direct native calls, pass one
+five-field tuple per edge. The score follows the confidence class in each
+tuple, replacing the separate score list.
 
-## Performance
+```python
+from graphician._extract import NativeGraph
+from graphician.analysis.paths import PathQuery
+from graphician.core import EdgeKind, NodeId
 
-On a typical codebase:
-- Small files (< 100 lines): 1.5x speedup
-- Medium files (100-500 lines): 2-3x speedup
-- Large files (500+ lines): 3-5x speedup
+snapshot = NativeGraph([1, 2], [(1, 2, "calls", "inferred", 0.9)])
+query = PathQuery(
+    NodeId(1), NodeId(2), edge_kinds=(EdgeKind.CALLS,), min_confidence=0.5
+)
+assert snapshot.paths(query) == [[1, 2]]
+ranked = snapshot.top_paths(query, limit=5, expansion_budget=1000)
+```
 
-The speedup comes from:
-1. Avoiding Python object creation overhead in tree-sitter callbacks
-2. Native string handling without UTF-8 encoding/decoding
-3. Efficient memory allocation for node/edge data
-
-## Future Work
-
-- [ ] Add Rust parser extraction
-- [ ] Add TypeScript/JavaScript parser extraction
-- [ ] Add C++ parser extraction
-- [ ] Parallel file extraction using rayon
-- [ ] Streaming extraction for very large files
+Extracted edges require a score of 1, ambiguous edges require 0, and inferred
+edges accept finite scores from 0 through 1. Both searches take a single query.
+Omit `edge_kinds` to allow all kinds or pass `()` to allow none. The ranked
+search takes `limit` and `expansion_budget` as keyword arguments only.

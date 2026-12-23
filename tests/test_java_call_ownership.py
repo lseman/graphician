@@ -5,7 +5,6 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("deferred,extra", [
     ("Runnable task = () -> deferred();", set()),
     ("class Local { void nested() { deferred(); } }", set()),
@@ -13,11 +12,8 @@ from graphician.core import Graph
     ("Runnable task = new Runnable() { { prepare(); } public void run() { deferred(); } };",
      {"call::prepare"}),
 ])
-def test_java_deferred_calls_do_not_leak_to_enclosing_method(tmp_path, native, deferred, extra):
-    if native:
-        from graphician._extract.extractors import extract_java_file as extract
-    else:
-        from graphician._extract.extractors import extract_java_file as extract
+def test_java_deferred_calls_do_not_leak_to_enclosing_method(tmp_path, deferred, extra):
+    from graphician._extract.extractors import extract_java_file as extract
     path = tmp_path / "Api.java"
     path.write_text("class Api { void run() { " + deferred + " immediate(); } }")
     graph = Graph()

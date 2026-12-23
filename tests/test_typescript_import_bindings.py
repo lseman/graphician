@@ -4,20 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract.extractors import extract_typescript_file as extract_file
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_native,
     resolve_call_placeholders,
 )
 
 
-@pytest.fixture(params=["native"])
-def backend(request):
-    if request.param == "native":
-        from graphician._extract.extractors import extract_typescript_file
-        return extract_typescript_file, _resolve_call_placeholders_native
-    return extract_file, resolve_call_placeholders
+@pytest.fixture
+def backend():
+    from graphician._extract.extractors import extract_typescript_file
+    return extract_typescript_file, resolve_call_placeholders
 
 
 def modules(tmp_path, backend, sources):

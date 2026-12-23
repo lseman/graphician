@@ -203,3 +203,33 @@ class TestGraphSummary:
         summary = graph_summary(graph)
         assert summary["node_count"] == 2
         assert summary["edge_count"] == 1
+
+
+def test_pipeline_filters_parallel_relations_and_derives_test_edges_once() -> None:
+    from graphician.extraction.languages import LanguageRegistry
+    from graphician.extraction.pipeline import ExtractionPipeline
+
+    pipeline = ExtractionPipeline(LanguageRegistry())
+    graph = pipeline.graph
+    test = graph.add_node(Node.new(NodeKind.FUNCTION, "test_run").with_source(
+        "test.py", 1, 2).with_property("is_test", True))
+    fn = graph.add_node(Node.new(NodeKind.FUNCTION, "run").with_source("app.py", 1, 2))
+    js = graph.add_node(Node.new(NodeKind.FUNCTION, "other").with_source("app.js", 1, 2))
+    for _ in range(2):
+        graph.add_edge(test, fn, Edge.extracted(EdgeKind.CALLS))
+        graph.add_edge(test, fn, Edge.extracted(EdgeKind.MENTIONS))
+        graph.add_edge(test, js, Edge.extracted(EdgeKind.CALLS))
+    graph.add_edge(fn, js, Edge.extracted(EdgeKind.DESCRIBES))
+    explicit = Edge.inferred(EdgeKind.CALLS, 0.5).with_property("cross_language", True)
+    graph.add_edge(js, fn, explicit)
+    pipeline._clean_edges()
+    pipeline._clean_edges()
+
+    assert [(src, dst, e.kind) for _, src, dst, e in graph.edges()] == [
+        (test, fn, EdgeKind.CALLS),
+        (test, fn, EdgeKind.CALLS),
+        (fn, js, EdgeKind.DESCRIBES),
+        (js, fn, EdgeKind.CALLS),
+        (fn, test, EdgeKind.TESTED_BY),
+    ]
+    assert [src for src, _ in graph.in_neighbors(js)] == [fn]

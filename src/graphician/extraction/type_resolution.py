@@ -19,68 +19,61 @@ from ..core.id import EdgeId, NodeId
 from ..core.node import NodeKind
 from .call_resolution import (
     _build_imported_symbol_modules,
-    _module_matches_source,
-    _visible_imports,
 )
-from .import_resolution import ModuleResolver
+from .import_resolution import ImportVisibility, ModuleResolver
 
 logger = logging.getLogger(__name__)
 
 
-def resolve_type_placeholders(graph: Graph) -> int:
+def resolve_type_placeholders(graph: Graph, *, visibility: ImportVisibility | None = None) -> int:
     """Resolve ``type::<Name>`` placeholders left by supertype extraction.
 
     Returns the number of edges rewired (not removed).
     """
-    constraints = _source_constraints(graph)
+    by_name: dict[str, list[NodeId]] = {}
+    types = []
+    placeholders = set()
+    for nid, node in graph.nodes():
+        if node.kind not in {NodeKind.CLASS, NodeKind.TRAIT}:
+            continue
+        if node.properties.get("_stub") or node.properties.get("declaration_variant"):
+            continue
+        types.append((nid.value, node.kind.value, node.name, node.qualified_name))
+        if not node.qualified_name.startswith("type::"):
+            by_name.setdefault(node.name, []).append(nid)
+        elif node.kind is NodeKind.CLASS:
+            placeholders.add(nid.value)
+    if not placeholders:
+        return 0
+
+    # Even unrelated edge kinds can keep a placeholder alive.
+    edges = [
+        (eid, src, dst, edge.kind.value)
+        for eid, src, dst, edge in graph.edge_records()
+        if src in placeholders or dst in placeholders
+    ]
+    visibility = visibility or ImportVisibility(graph, _build_imported_symbol_modules(graph))
+    constraints = _source_constraints(visibility, by_name)
     rewires, orphaned = plan_type_resolution(
-        [
-            (nid.value, "stub" if node.properties.get("_stub") or node.properties.get("declaration_variant") else node.kind.value, node.name, node.qualified_name)
-            for nid, node in graph.nodes()
-        ],
-        [
-            (eid.value, src.value, dst.value, edge.kind.value)
-            for eid, src, dst, edge in graph.edges()
-        ],
+        types, edges,
         [(eid.value, [target.value for target in targets]) for eid, targets in constraints.items()],
     )
-    original_edges = {eid.value: edge for eid, _, _, edge in graph.edges()}
-    for _edge_id, src, dst, _kind in rewires:
-        graph.add_edge(NodeId(src), NodeId(dst), original_edges[_edge_id])
+    for edge_id, src, dst, _kind in rewires:
+        edge = graph.edge(EdgeId(edge_id))
+        assert edge is not None
+        graph.add_edge(NodeId(src), NodeId(dst), edge)
     graph.remove_edges_by_id([EdgeId(edge_id) for edge_id, *_ in rewires])
-    for node_id in orphaned:
-        graph.remove_node(NodeId(node_id))
+    graph.remove_nodes(NodeId(nid) for nid in orphaned)
     return len(rewires)
 
 
-
-
-def _build_real_type_by_name(graph: Graph) -> dict[str, list[NodeId]]:
-    """Map bare type name → every non-placeholder Class/Trait node with that name."""
-    by_name: dict[str, list[NodeId]] = {}
-    for nid, node in graph.nodes():
-        if (
-            node.kind in (NodeKind.CLASS, NodeKind.TRAIT)
-            and not node.qualified_name.startswith("type::")
-            and not node.properties.get("_stub")
-            and not node.properties.get("declaration_variant")
-        ):
-            by_name.setdefault(node.name, []).append(nid)
-    return by_name
-
-
-def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
+def _source_constraints(visibility: ImportVisibility, types: dict[str, list[NodeId]]) -> dict[EdgeId, list[NodeId]]:
     """Resolve Python/JavaScript/TypeScript supertypes in their import scope."""
-    imports = _build_imported_symbol_modules(graph)
-    types = _build_real_type_by_name(graph)
-    modules = ModuleResolver(graph, types, imports,
-                             lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
-    type_imports = None
+    graph = visibility.graph
+    modules = ModuleResolver(visibility, types)
     type_modules = None
     constraints = {}
-    for eid, source, target, edge in graph.edges():
-        if edge.kind not in {EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}:
-            continue
+    for eid, source, target, edge in graph.edges_of_kind(EdgeKind.INHERITS, EdgeKind.IMPLEMENTS):
         owner, placeholder = graph.node(source), graph.node(target)
         if (owner is None or not owner.source_uri or placeholder is None
                 or not placeholder.qualified_name.startswith("type::")):
@@ -98,15 +91,12 @@ def _source_constraints(graph: Graph) -> dict[EdgeId, list[NodeId]]:
                 if alias_node.kind is NodeKind.TYPE and alias_node.properties.get("role") == "type_alias":
                     type_types.setdefault(alias_node.name, []).append(nid)
             type_modules = ModuleResolver(
-                graph, type_types, type_imports,
-                lambda module, caller, target: _module_matches_source(module, caller, target, exact=True),
+                ImportVisibility(graph, type_imports), type_types,
                 include_type_exports=True,
             )
-        visible_imports, resolver = imports, modules
-        if type_context:
-            assert type_imports is not None and type_modules is not None
-            visible_imports, resolver = type_imports, type_modules
-        bindings, shadowed = _visible_imports(graph, source, root, visible_imports)
+        resolver = type_modules if type_context else modules
+        assert resolver is not None
+        bindings, shadowed = resolver.visibility.lookup(source, root)
         allowed = []
         alternatives = []
         for module, original in bindings:

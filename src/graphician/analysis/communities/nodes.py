@@ -8,51 +8,30 @@ from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
 from ..centrality import _BUILTIN_NOISE, _JSON_KEY_NOISE
-from .utils import _qualified_name_or_fallback, _to_networkx
+from .utils import _qualified_name_or_fallback, _to_networkx, _undirected_graph
 
 
 def find_bridge_nodes(
     graph: Graph,
     top: int = 20,
 ) -> dict[str, Any]:
-    """Find bridge/chokepoint nodes.
-
-    Nodes whose removal would disconnect the graph or increase
-    the number of weakly connected components.
-    """
+    """Rank articulation points and nodes with betweenness above 0.1."""
     import networkx as nx
-    nx_graph = _to_networkx(graph)
-    ug = nx_graph.to_undirected()
 
-    # Find articulation points
+    ug = _undirected_graph(graph)
     articulation = set(nx.articulation_points(ug))
-
-    # Compute betweenness centrality
-    betweenness = nx.betweenness_centrality(ug)
-
-    # Bridge nodes: high betweenness + articulation point
     bridges: list[dict[str, Any]] = []
-    for nid in articulation:
+    for nid, score in nx.betweenness_centrality(ug).items():
+        if nid not in articulation and score <= 0.1:
+            continue
         node = graph.node(NodeId(nid))
-        if node:
+        if node and not node.qualified_name.startswith("call::"):
             bridges.append({
                 "qualified_name": node.qualified_name,
                 "kind": node.kind.value,
-                "betweenness": round(betweenness.get(nid, 0), 4),
-                "degree": betweenness.get(nid, 0),
+                "betweenness": round(score, 4),
+                "degree": ug.degree[nid],
             })
-
-    # Also include high-betweenness nodes even if not articulation points
-    for nid, score in sorted(betweenness.items(), key=lambda x: x[1], reverse=True):
-        if nid not in articulation:
-            node = graph.node(NodeId(nid))
-            if node and score > 0.1:
-                bridges.append({
-                    "qualified_name": node.qualified_name,
-                    "kind": node.kind.value,
-                    "betweenness": round(score, 4),
-                    "degree": score,
-                })
 
     bridges.sort(key=lambda x: x["betweenness"], reverse=True)
     return {

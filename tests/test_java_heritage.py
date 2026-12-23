@@ -1,16 +1,11 @@
 """Java heritage clauses retain base names without keywords/type arguments."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_java_class_and_interface_heritage(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_java_file as extract
-    else:
-        from graphician._extract.extractors import extract_java_file as extract
+def test_java_class_and_interface_heritage(tmp_path):
+    from graphician._extract.extractors import extract_java_file as extract
     path = tmp_path / "Child.java"
     path.write_text("class Child extends api.Base<String> implements Save, api.Load<Integer> {}\n"
                     "interface Both extends Save, api.Load<String> {}")

@@ -1,16 +1,11 @@
 """Rust const/static values are searchable, scoped, non-function definitions."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_rust_constants_and_statics(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_constants_and_statics(tmp_path):
+    from graphician._extract.extractors import extract_rust_file as extract
     source = """const VALUE: u32 = 1;
 static STORAGE: u32 = 2;
 mod nested { const VALUE: u32 = 3; }

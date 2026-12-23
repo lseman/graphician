@@ -11,10 +11,12 @@ from graphician.analysis.dedup.minhash import MinHash, shingle
 from graphician.analysis.motifs import engine as motif_engine
 from graphician.analysis.motifs.dsl import Motif
 from graphician.analysis.native import native_graph
+from graphician.analysis.paths import PathQuery
 from graphician.analysis.search import search as search_module
 from graphician.analysis.search.fuzzy import _fuzzy_score
 from graphician.core.edge import Confidence, Edge, EdgeKind
 from graphician.core.graph import Graph
+from graphician.core.id import NodeId
 from graphician.core.node import Node, NodeKind
 from graphician.extraction.data_flow import extract_data_flow as python_extract_data_flow
 from graphician.extraction.flows import compute_flows
@@ -22,15 +24,13 @@ from graphician.extraction.flows.trace import trace_flow
 from graphician.extraction.flows.types import FlowOptions
 from graphician.extraction.library_stubs import resolve_library_stubs
 
-pytestmark = pytest.mark.skipif(not True, reason="Rust extension is not built")
-
 
 def test_native_graph_validates_ids_and_preserves_ambiguous_edges() -> None:
     graph = NativeGraph(
         [10, 20, 30],
         [
-            (10, 20, "calls", "extracted"),
-            (10, 30, "calls", "ambiguous"),
+            (10, 20, "calls", "extracted", 1.0),
+            (10, 30, "calls", "ambiguous", 0.0),
         ],
     )
 
@@ -39,7 +39,7 @@ def test_native_graph_validates_ids_and_preserves_ambiguous_edges() -> None:
     assert graph.traverse(10, max_hops=1) == [20, 30]
     with pytest.raises(ValueError, match="unique"):
         NativeGraph([10, 10], [])
-    dangling = NativeGraph([10], [(10, 20, "calls", "extracted")])
+    dangling = NativeGraph([10], [(10, 20, "calls", "extracted", 1.0)])
     assert dangling.edge_count == 0
     assert dangling.skipped_edges == 1
 
@@ -48,8 +48,8 @@ def test_native_graph_personalized_pagerank_biases_seed() -> None:
     graph = NativeGraph(
         [0, 1, 2],
         [
-            (0, 1, "calls", "extracted"),
-            (2, 1, "calls", "extracted"),
+            (0, 1, "calls", "extracted", 1.0),
+            (2, 1, "calls", "extracted", 1.0),
         ],
     )
 
@@ -63,16 +63,16 @@ def test_native_graph_traversal_and_structure_share_snapshot() -> None:
     graph = NativeGraph(
         [0, 1, 2, 3],
         [
-            (0, 1, "calls", "extracted"),
-            (1, 2, "calls", "extracted"),
-            (2, 0, "calls", "extracted"),
-            (2, 3, "calls", "extracted"),
+            (0, 1, "calls", "extracted", 1.0),
+            (1, 2, "calls", "extracted", 1.0),
+            (2, 0, "calls", "extracted", 1.0),
+            (2, 3, "calls", "extracted", 1.0),
         ],
     )
 
     assert graph.traverse(0, "calls", max_hops=1) == [1]
     assert graph.traverse(2, "calls", reverse=True, max_hops=2) == [1, 0]
-    assert graph.paths(0, target=3, max_hops=3) == [[0, 1, 2, 3]]
+    assert graph.paths(PathQuery(NodeId(0), NodeId(3), max_hops=3)) == [[0, 1, 2, 3]]
     assert graph.max_depth(0) == 3
     assert graph.cyclic_components() == [[0, 1, 2]]
     assert graph.core_numbers() == {0: 2, 1: 2, 2: 2, 3: 1}
@@ -112,15 +112,15 @@ def test_native_snapshot_detects_direct_edge_state_mutation() -> None:
     second = native_graph(graph)
 
     assert second is not first
-    assert second.paths(source.value, target.value, min_confidence=0.5) == []
+    assert second.paths(PathQuery(source, target, min_confidence=0.5)) == []
 
 
 def test_native_graph_impact_prioritizes_reverse_dependants() -> None:
     graph = NativeGraph(
         [0, 1, 2],
         [
-            (0, 1, "calls", "extracted"),
-            (1, 2, "calls", "extracted"),
+            (0, 1, "calls", "extracted", 1.0),
+            (1, 2, "calls", "extracted", 1.0),
         ],
     )
 

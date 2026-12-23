@@ -4,6 +4,7 @@
 //! with proper edge weights, multi-level aggregation, and Leiden-style refinement.
 //! All algorithms are in core.rs with PyO3 bindings.
 
+pub mod bindings;
 pub mod centrality;
 pub mod community_metrics;
 pub mod core;

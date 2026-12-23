@@ -5,8 +5,8 @@
 use pyo3::prelude::*;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
-use super::{result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
+use super::{result_to_dict, text};
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
@@ -115,14 +115,14 @@ pub fn extract_go_file(
         };
         let start = declaration.start_position().row + 1;
         let end = declaration.end_position().row + 1;
-        let src_text = super::javascript::scope_source(declaration, source.as_ref());
+        let src_text = super::javascript::scope_source(declaration, source);
 
         match cn {
             "function" | "method" => {
                 let Some(name_node) = node.child_by_field_name("name") else {
                     continue;
                 };
-                let name = text(&name_node, source.as_ref());
+                let name = text(&name_node, source);
                 if name.is_empty() || name == "_" {
                     continue;
                 }
@@ -138,7 +138,7 @@ pub fn extract_go_file(
 
                 // For methods, extract receiver type
                 let receiver_type = if is_method {
-                    extract_go_receiver(&node, source.as_ref())
+                    extract_go_receiver(&node, source)
                 } else {
                     None
                 };
@@ -173,7 +173,7 @@ pub fn extract_go_file(
 
                 // Calls
                 if let Some(body) = node.child_by_field_name("body") {
-                    emit_calls(&body, source.as_ref(), &qn, &mut result);
+                    emit_calls(&body, source, &qn, &mut result);
                 }
 
                 // If we extracted a receiver type, add it as a node
@@ -205,7 +205,7 @@ pub fn extract_go_file(
                 let Some(name_node) = node.child_by_field_name("name") else {
                     continue;
                 };
-                let name = text(&name_node, source.as_ref());
+                let name = text(&name_node, source);
                 if name.is_empty() || name == "_" {
                     continue;
                 }
@@ -243,10 +243,7 @@ pub fn extract_go_file(
                 });
             }
             "var" => {
-                let name = text(
-                    &node.child_by_field_name("spec").unwrap_or(node),
-                    source.as_ref(),
-                );
+                let name = text(&node.child_by_field_name("spec").unwrap_or(node), source);
                 if name.is_empty() || name == "_" {
                     continue;
                 }
@@ -271,10 +268,7 @@ pub fn extract_go_file(
                 });
             }
             "const" => {
-                let name = text(
-                    &node.child_by_field_name("spec").unwrap_or(node),
-                    source.as_ref(),
-                );
+                let name = text(&node.child_by_field_name("spec").unwrap_or(node), source);
                 if name.is_empty() || name == "_" {
                     continue;
                 }
@@ -303,13 +297,7 @@ pub fn extract_go_file(
     }
 
     // Extract imports
-    extract_imports(
-        &root,
-        &file_qn_full,
-        file_path,
-        source.as_ref(),
-        &mut result,
-    );
+    extract_imports(&root, &file_qn_full, file_path, source, &mut result);
 
     result_to_dict(py, &result)
 }

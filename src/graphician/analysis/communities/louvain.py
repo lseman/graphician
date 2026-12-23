@@ -17,7 +17,7 @@ from ...core.id import NodeId
 from .core import (
     CommunityOptions,
 )
-from .utils import _find_cross_community_edges, _modularity, _node_summary, _to_networkx
+from .utils import _community_report
 
 
 def louvain(
@@ -64,31 +64,4 @@ def detect_communities(
         communities = infomap_with_options(graph, CommunityOptions())
     else:
         raise ValueError(f"Unknown community algorithm: {algorithm}")
-
-    # Group native assignments for structured responses
-    # communities is dict[NodeId, int] → set-based dict[int, set[int]]
-    set_communities: dict[int, set[int]] = {}
-    for nid, cid in communities.items():
-        set_communities.setdefault(cid, set()).add(nid.value)
-
-    ug = _to_networkx(graph).to_undirected()
-    quality = _modularity(ug, set_communities)
-    cross_edges = _find_cross_community_edges(graph, set_communities)
-
-    return {
-        "algorithm": algorithm,
-        "quality": quality,
-        "community_count": len(set_communities),
-        "communities": [
-            {
-                "id": cid,
-                "size": len(nodes),
-                "nodes": [
-                    _node_summary(graph, nid)
-                    for nid in sorted(nodes)[:20]
-                ],
-            }
-            for cid, nodes in sorted(set_communities.items())
-        ],
-        "cross_community_edges": cross_edges,
-    }
+    return _community_report(graph, algorithm, communities)

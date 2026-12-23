@@ -5,6 +5,7 @@ Mirrors the Rust ``analysis.rs`` module.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any
 
 from ....core.edge import Confidence
@@ -26,35 +27,28 @@ def bridge_nodes_json(graph, limit: int = 25, *, timeout_ms: int = 5000) -> dict
     if communities is None:
         return {"operation": "bridge_nodes", "hits": [], "total": None, **state}
 
-    # Find nodes connecting multiple communities
-    node_comms: dict[int, set] = {}
-    for _, src, dst, _ in graph.edges():
-        comm_a = communities.get(src)
-        comm_b = communities.get(dst)
-        if comm_a is not None:
-            node_comms.setdefault(src, set()).add(comm_a)
-            node_comms.setdefault(dst, set()).add(comm_a)
-        if comm_b is not None:
-            node_comms.setdefault(dst, set()).add(comm_b)
-            node_comms.setdefault(src, set()).add(comm_b)
+    # Keep first-edge order for ties. The worker guarantees a complete partition.
+    labels = {nid.value: cid for nid, cid in communities.items()}
+    neighbors: dict[int, set[int]] = defaultdict(set)
+    for _, src, dst, _ in graph.edge_records():
+        neighbors[src].add(labels[dst])
+        neighbors[dst].add(labels[src])
 
     bridges = []
-    for nid, comms in node_comms.items():
-        if len(comms) > 1:
-            node = graph.node(nid) if hasattr(graph, "node") else None
-            if node is None:
-                for _, n in graph.nodes():
-                    if _ids_match(n, nid):
-                        node = n
-                        break
-            if node:
-                bridges.append({
-                    "score": len(comms),
-                    "qualified_name": node.qualified_name,
-                    "kind": str(node.kind),
-                    "source_uri": node.source_uri,
-                    "communities": len(comms),
-                })
+    for nid, comms in neighbors.items():
+        comms.add(labels[nid])
+        if len(comms) < 2:
+            continue
+        node = graph.node_by_value(nid)
+        if node is None or node.qualified_name.startswith("call::"):
+            continue
+        bridges.append({
+            "score": len(comms),
+            "qualified_name": node.qualified_name,
+            "kind": str(node.kind),
+            "source_uri": node.source_uri,
+            "communities": len(comms),
+        })
 
     bridges.sort(key=lambda x: -x["score"])
     return {

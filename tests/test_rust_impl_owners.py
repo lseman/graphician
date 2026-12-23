@@ -5,13 +5,9 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("generic", [False, True])
-def test_rust_trait_impl_methods_do_not_collapse_across_types(tmp_path, native, generic):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_trait_impl_methods_do_not_collapse_across_types(tmp_path, generic):
+    from graphician._extract.extractors import extract_rust_file as extract
     parameters = "<T>" if generic else ""
     source = (f"impl{parameters} Save for First{parameters} {{ fn save(&self) {{ first_work(); }} }}\n"
               f"impl{parameters} Save for Second{parameters} {{ fn save(&self) {{ second_work(); }} }}\n")

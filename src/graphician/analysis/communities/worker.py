@@ -13,9 +13,7 @@ from ..._extract import (
 
 def main() -> None:
     payload = json.load(sys.stdin)
-    edges = [(src, dst, kind, confidence) for src, dst, kind, confidence, _ in payload['edges']]
-    scores = [score for *_, score in payload['edges']]
-    snapshot = NativeGraph(payload['nodes'], edges, scores)
+    snapshot = NativeGraph(payload["nodes"], list(map(tuple, payload["edges"])))
     labels = community_detection_leiden_from_native(snapshot, NativeCommunityOptions(**payload['options']))
     json.dump(list(labels.items()), sys.stdout)
 

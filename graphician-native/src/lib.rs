@@ -710,17 +710,22 @@ fn emit_calls(
     }
 }
 
+struct PythonFile<'a> {
+    file_qn: &'a str,
+    path: &'a str,
+    source: &'a [u8],
+    file_is_test: bool,
+}
+
 fn walk_scope(
     node: &Node,
-    file_qn: &str,
-    path: &str,
+    file: &PythonFile,
     parent_qn: &str,
     scope: &[String],
     parent_is_class: bool,
-    file_is_test: bool,
-    source: &[u8],
     result: &mut ExtractionResult,
 ) {
+    let source = file.source;
     for child in node.children(&mut node.walk()) {
         match child.kind() {
             "decorated_definition" => {
@@ -729,26 +734,15 @@ fn walk_scope(
                 // Find the actual definition (class/function) inside decorated_definition
                 for def in child.children(&mut child.walk()) {
                     match def.kind() {
-                        "class_definition" => handle_class(
-                            &def,
-                            file_qn,
-                            path,
-                            parent_qn,
-                            scope,
-                            file_is_test,
-                            source,
-                            result,
-                            Some(&decorators),
-                        ),
+                        "class_definition" => {
+                            handle_class(&def, file, parent_qn, scope, result, Some(&decorators))
+                        }
                         "function_definition" => handle_function(
                             &def,
-                            file_qn,
-                            path,
+                            file,
                             parent_qn,
                             scope,
                             parent_is_class,
-                            file_is_test,
-                            source,
                             result,
                             Some(&decorators),
                         ),
@@ -756,26 +750,13 @@ fn walk_scope(
                     }
                 }
             }
-            "class_definition" => handle_class(
-                &child,
-                file_qn,
-                path,
-                parent_qn,
-                scope,
-                file_is_test,
-                source,
-                result,
-                None,
-            ),
+            "class_definition" => handle_class(&child, file, parent_qn, scope, result, None),
             "function_definition" => handle_function(
                 &child,
-                file_qn,
-                path,
+                file,
                 parent_qn,
                 scope,
                 parent_is_class,
-                file_is_test,
-                source,
                 result,
                 None,
             ),
@@ -792,17 +773,7 @@ fn walk_scope(
             | "while_statement"
             | "match_statement"
             | "case_clause" => {
-                walk_scope(
-                    &child,
-                    file_qn,
-                    path,
-                    parent_qn,
-                    scope,
-                    parent_is_class,
-                    file_is_test,
-                    source,
-                    result,
-                );
+                walk_scope(&child, file, parent_qn, scope, parent_is_class, result);
             }
             _ => {}
         }
@@ -811,15 +782,18 @@ fn walk_scope(
 
 fn handle_class(
     node: &Node,
-    file_qn: &str,
-    path: &str,
+    file: &PythonFile,
     parent_qn: &str,
     scope: &[String],
-    file_is_test: bool,
-    source: &[u8],
     result: &mut ExtractionResult,
     provided_decorators: Option<&Vec<String>>,
 ) {
+    let PythonFile {
+        file_qn,
+        path,
+        source,
+        ..
+    } = *file;
     let name_node = match child_by_field(node, "name") {
         Some(n) => n,
         None => return,
@@ -858,8 +832,8 @@ fn handle_class(
     if let Some(r) = role {
         props.push(("role".to_string(), r.to_string()));
     }
-    let node_lines = (node.start_position().row + 1) as usize;
-    let node_end = (node.end_position().row + 1) as usize;
+    let node_lines = node.start_position().row + 1;
+    let node_end = node.end_position().row + 1;
     let source_text =
         truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
     result.nodes.push(ExtractedNode {
@@ -917,32 +891,25 @@ fn handle_class(
             result,
             &["function_definition", "class_definition", "lambda"],
         );
-        walk_scope(
-            &body,
-            file_qn,
-            path,
-            &qn,
-            &child_scope,
-            true,
-            file_is_test,
-            source,
-            result,
-        );
+        walk_scope(&body, file, &qn, &child_scope, true, result);
     }
 }
 
 fn handle_function(
     node: &Node,
-    file_qn: &str,
-    path: &str,
+    file: &PythonFile,
     parent_qn: &str,
     scope: &[String],
     parent_is_class: bool,
-    file_is_test: bool,
-    source: &[u8],
     result: &mut ExtractionResult,
     provided_decorators: Option<&Vec<String>>,
 ) {
+    let PythonFile {
+        file_qn,
+        path,
+        source,
+        file_is_test,
+    } = *file;
     let name_node = match child_by_field(node, "name") {
         Some(n) => n,
         None => return,
@@ -979,8 +946,8 @@ fn handle_function(
         props.push(("dialect".to_string(), "python".to_string()));
         "function".to_string()
     };
-    let node_lines = (node.start_position().row + 1) as usize;
-    let node_end = (node.end_position().row + 1) as usize;
+    let node_lines = node.start_position().row + 1;
+    let node_end = node.end_position().row + 1;
     let source_text =
         truncated_source_text(&node_text_str(node, source), 1, node_end - node_lines + 1);
     if let Some(index) = result
@@ -1045,17 +1012,7 @@ fn handle_function(
             result,
             &["function_definition", "class_definition", "lambda"],
         );
-        walk_scope(
-            &body,
-            file_qn,
-            path,
-            &qn,
-            &child_scope,
-            false,
-            file_is_test,
-            source,
-            result,
-        );
+        walk_scope(&body, file, &qn, &child_scope, false, result);
     }
 }
 
@@ -1093,7 +1050,7 @@ fn extract_python(
         name: file_name.clone(),
         source_uri: Some(file_path.to_string()),
         line_start: 0,
-        line_end: source.split(|&b| b == b'\n').count() as usize,
+        line_end: source.split(|&b| b == b'\n').count(),
         source_text: Some(String::from_utf8_lossy(source).into_owned()),
         properties: vec![("dialect".to_string(), "python".to_string())]
             .into_iter()
@@ -1112,13 +1069,15 @@ fn extract_python(
         is_test_file_path(file_path) || is_test_file_path(&format!("/{}", file_path));
     walk_scope(
         &root,
-        &file_qn_full,
-        file_path,
+        &PythonFile {
+            file_qn: &file_qn_full,
+            path: file_path,
+            source,
+            file_is_test,
+        },
         &file_qn_full,
         &[],
         false,
-        file_is_test,
-        source,
         &mut result,
     );
     Ok(result)
@@ -1126,67 +1085,14 @@ fn extract_python(
 
 #[pyfunction]
 #[pyo3(signature = (source, file_path="", file_qn=""))]
-fn extract_python_file(source: &[u8], file_path: &str, file_qn: &str) -> PyResult<PyObject> {
-    let result = extract_python(source, file_path, file_qn)?;
-    Python::with_gil(|py| {
-        let nodes_list = PyList::empty(py);
-        for node in &result.nodes {
-            let dict = PyDict::new(py);
-            dict.set_item("kind", &node.kind)?;
-            dict.set_item("qualified_name", &node.qualified_name)?;
-            dict.set_item("name", &node.name)?;
-            dict.set_item("source_uri", node.source_uri.as_deref().unwrap_or(""))?;
-            dict.set_item("line_start", node.line_start)?;
-            dict.set_item("line_end", node.line_end)?;
-            dict.set_item("source_text", node.source_text.as_deref().unwrap_or(""))?;
-            let props_dict = PyDict::new(py);
-            for (k, v) in &node.properties {
-                if v == "true" {
-                    props_dict.set_item(k, true)?;
-                } else if v == "false" {
-                    props_dict.set_item(k, false)?;
-                } else if let Ok(n) = v.parse::<i64>() {
-                    props_dict.set_item(k, n)?;
-                } else if let Ok(f) = v.parse::<f64>() {
-                    props_dict.set_item(k, f)?;
-                } else {
-                    props_dict.set_item(k, v)?;
-                }
-            }
-            dict.set_item("properties", props_dict)?;
-            nodes_list.append(dict)?;
-        }
-        let edges_list = PyList::empty(py);
-        for edge in &result.edges {
-            let dict = PyDict::new(py);
-            dict.set_item("src_qn", &edge.src_qn)?;
-            dict.set_item("dst_qn", &edge.dst_qn)?;
-            dict.set_item("kind", &edge.kind)?;
-            dict.set_item("conf_class", &edge.conf_class)?;
-            dict.set_item("confidence", edge.confidence)?;
-            let props_dict = PyDict::new(py);
-            for (k, v) in &edge.properties {
-                props_dict.set_item(k, v)?;
-            }
-            dict.set_item("properties", props_dict)?;
-            edges_list.append(dict)?;
-        }
-        let calls_list = PyList::empty(py);
-        for call in &result.calls {
-            let dict = PyDict::new(py);
-            dict.set_item("caller_qn", &call.caller_qn)?;
-            dict.set_item("callee_qn", &call.callee_qn)?;
-            dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
-            dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
-            dict.set_item("scope", &call.scope)?;
-            calls_list.append(dict)?;
-        }
-        let output = PyDict::new(py);
-        output.set_item("nodes", nodes_list)?;
-        output.set_item("edges", edges_list)?;
-        output.set_item("calls", calls_list)?;
-        Ok(output.into_any().unbind().into())
-    })
+fn extract_python_file(
+    py: Python<'_>,
+    source: &[u8],
+    file_path: &str,
+    file_qn: &str,
+) -> PyResult<PyObject> {
+    let result = py.allow_threads(|| extract_python(source, file_path, file_qn))?;
+    extractors::python_result_to_dict(py, &result)
 }
 
 #[pyfunction]
@@ -1194,19 +1100,13 @@ fn version() -> PyResult<&'static str> {
     Ok(env!("CARGO_PKG_VERSION"))
 }
 
-#[pyfunction]
-fn available() -> PyResult<bool> {
-    Ok(true)
-}
-
 /// Extract multiple Python files in parallel using rayon.
 ///
 /// Accepts a list of dicts with "path" and "source" keys (source as bytes).
 /// Returns a single dict with combined "nodes", "edges", and "calls".
 ///
-/// Uses rayon's par_iter + try_reduce for efficient tree-reduction:
-/// each file is processed on a rayon thread, and results are merged
-/// as workers finish, avoiding one large merge at the end.
+/// Rayon parses files without the GIL. Collect in input order so the
+/// merged graph has deterministic IDs.
 #[pyfunction]
 #[pyo3(signature = (files))]
 fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObject> {
@@ -1236,16 +1136,15 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
 
     if file_data.is_empty() {
         let output = PyDict::new(py);
-        return Ok(output.into_any().unbind().into());
+        return Ok(output.into_any().unbind());
     }
 
-    // Process files in parallel using rayon
-    let results: Result<Vec<ExtractionResult>, PyErr> = file_data
-        .par_iter()
-        .map(|(path, source, file_qn)| extract_python(source, path, file_qn))
-        .collect();
-
-    let all_results = results?;
+    let all_results = py.allow_threads(|| {
+        file_data
+            .par_iter()
+            .map(|(path, source, file_qn)| extract_python(source, path, file_qn))
+            .collect::<PyResult<Vec<_>>>()
+    })?;
 
     // Merge all results
     let mut merged = ExtractionResult {
@@ -1260,74 +1159,15 @@ fn extract_python_files(py: Python, files: &Bound<'_, PyList>) -> PyResult<PyObj
         merged.calls.extend(result.calls);
     }
 
-    // Convert merged result to Python dict
-    Python::with_gil(|py| {
-        let nodes_list = PyList::empty(py);
-        for node in &merged.nodes {
-            let dict = PyDict::new(py);
-            dict.set_item("kind", &node.kind)?;
-            dict.set_item("qualified_name", &node.qualified_name)?;
-            dict.set_item("name", &node.name)?;
-            dict.set_item("source_uri", node.source_uri.as_deref().unwrap_or(""))?;
-            dict.set_item("line_start", node.line_start)?;
-            dict.set_item("line_end", node.line_end)?;
-            dict.set_item("source_text", node.source_text.as_deref().unwrap_or(""))?;
-            let props_dict = PyDict::new(py);
-            for (k, v) in &node.properties {
-                if v == "true" {
-                    props_dict.set_item(k, true)?;
-                } else if v == "false" {
-                    props_dict.set_item(k, false)?;
-                } else if let Ok(n) = v.parse::<i64>() {
-                    props_dict.set_item(k, n)?;
-                } else if let Ok(f) = v.parse::<f64>() {
-                    props_dict.set_item(k, f)?;
-                } else {
-                    props_dict.set_item(k, v)?;
-                }
-            }
-            dict.set_item("properties", props_dict)?;
-            nodes_list.append(dict)?;
-        }
-        let edges_list = PyList::empty(py);
-        for edge in &merged.edges {
-            let dict = PyDict::new(py);
-            dict.set_item("src_qn", &edge.src_qn)?;
-            dict.set_item("dst_qn", &edge.dst_qn)?;
-            dict.set_item("kind", &edge.kind)?;
-            dict.set_item("conf_class", &edge.conf_class)?;
-            dict.set_item("confidence", edge.confidence)?;
-            let props_dict = PyDict::new(py);
-            for (k, v) in &edge.properties {
-                props_dict.set_item(k, v)?;
-            }
-            dict.set_item("properties", props_dict)?;
-            edges_list.append(dict)?;
-        }
-        let calls_list = PyList::empty(py);
-        for call in &merged.calls {
-            let dict = PyDict::new(py);
-            dict.set_item("caller_qn", &call.caller_qn)?;
-            dict.set_item("callee_qn", &call.callee_qn)?;
-            dict.set_item("receiver", call.receiver.as_deref().unwrap_or(""))?;
-            dict.set_item("shadowed_bindings", &call.shadowed_bindings)?;
-            dict.set_item("scope", &call.scope)?;
-            calls_list.append(dict)?;
-        }
-        let output = PyDict::new(py);
-        output.set_item("nodes", nodes_list)?;
-        output.set_item("edges", edges_list)?;
-        output.set_item("calls", calls_list)?;
-        Ok(output.into_any().unbind().into())
-    })
+    extractors::python_result_to_dict(py, &merged)
 }
 
 pub mod extractors;
 use extractors::{cpp, go, java, javascript, rust, typescript};
 
 pub use analysis::core::{
-    community_detection_infomap, community_detection_leiden, community_detection_louvain,
-    CommunityOptions,
+    CommunityOptions, community_detection_infomap, community_detection_leiden,
+    community_detection_louvain,
 };
 
 #[pymodule]
@@ -1341,7 +1181,6 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cpp::extract_cpp_file, m)?)?;
     m.add_function(wrap_pyfunction!(go::extract_go_file, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
-    m.add_function(wrap_pyfunction!(available, m)?)?;
     m.add_function(wrap_pyfunction!(community_detection_louvain, m)?)?;
     m.add_function(wrap_pyfunction!(community_detection_leiden, m)?)?;
     m.add_function(wrap_pyfunction!(community_detection_infomap, m)?)?;
@@ -1369,6 +1208,12 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
         analysis::resolution::plan_call_resolution,
         m
     )?)?;
+    m.add_function(wrap_pyfunction!(
+        analysis::resolution::plan_edge_cleanup,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(analysis::bindings::receiver_bindings, m)?)?;
+    m.add_class::<analysis::bindings::ImportScopes>()?;
     m.add_class::<CommunityOptions>()?;
     m.add_class::<graph::NativeGraph>()?;
     m.add(
@@ -1386,14 +1231,17 @@ mod tests {
     fn repeated_python_bindings_keep_call_ownership() {
         let source = b"if enabled:\n    def run(): first()\nelse:\n    def run(): second()\n";
         let result = extract_python(source, "app.py", "file::app").unwrap();
-        assert!(result
-            .calls
-            .iter()
-            .any(|call| call.caller_qn == "file::app::run" && call.callee_qn == "call::first"));
-        assert!(result
-            .calls
-            .iter()
-            .any(|call| call.caller_qn == "file::app::run@4" && call.callee_qn == "call::second"));
+        assert!(
+            result
+                .calls
+                .iter()
+                .any(|call| call.caller_qn == "file::app::run" && call.callee_qn == "call::first")
+        );
+        assert!(
+            result.calls.iter().any(
+                |call| call.caller_qn == "file::app::run@4" && call.callee_qn == "call::second"
+            )
+        );
     }
 
     #[test]
@@ -1406,9 +1254,11 @@ mod tests {
             .filter(|node| node.name == "run")
             .collect();
         assert_eq!(definitions.len(), 3);
-        assert!(definitions
-            .iter()
-            .any(|node| node.qualified_name == "file::app::run" && node.line_start == 5));
+        assert!(
+            definitions
+                .iter()
+                .any(|node| node.qualified_name == "file::app::run" && node.line_start == 5)
+        );
     }
 
     #[test]

@@ -1,18 +1,12 @@
 """Qualified Go calls must not acquire targets from unrelated method names."""
 
-import pytest
 
 from graphician.core import Graph
 from graphician.extraction import call_resolution
 
 
-@pytest.mark.parametrize("native", [True])
-@pytest.mark.parametrize("engine", ["native"])
-def test_go_field_receiver_is_not_recursive_self_call(tmp_path, native, engine):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_go_field_receiver_is_not_recursive_self_call(tmp_path):
+    from graphician._extract.extractors import extract_go_file as extract
     path = tmp_path / "sample.go"
     path.write_text('''package sample
 import "sync"
@@ -25,8 +19,7 @@ func (g *Group) Wait() { g.wg.Wait() }
     edges = [(dst, edge) for dst, edge in graph.out_neighbors(caller) if str(edge.kind) == "calls"]
     assert len(edges) == 1
     assert edges[0][1].properties["call_receiver"] == "g.wg"
-    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
-                else call_resolution._resolve_call_placeholders_native)
+    resolver = call_resolution.resolve_call_placeholders
     resolver(graph)
     targets = {graph.node(dst).qualified_name for dst, edge in graph.out_neighbors(caller)
                if str(edge.kind) == "calls"}

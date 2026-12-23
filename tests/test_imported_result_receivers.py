@@ -6,19 +6,15 @@ import pytest
 
 from graphician.core import EdgeKind, Graph
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_native,
     resolve_call_placeholders,
 )
 from graphician.extraction.library_stubs import resolve_library_stubs
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("language,alias", [("python", "plain"), ("python", "aliases"), ("javascript", "api"), ("javascript", "$api")])
-def test_dynamic_result_receivers_do_not_invent_import_members(tmp_path, native, language, alias):
+def test_dynamic_result_receivers_do_not_invent_import_members(tmp_path, language, alias):
     if language == "python":
         from graphician._extract.python import extract_python_file as extract_file
-        if native:
-            from graphician._extract.python import extract_python_file as extract_file
         path = tmp_path / "main.py"
         if alias == "aliases":
             path.write_text("from hashlib import sha256 as digest\nimport json as codec\ndef run(value):\n    return digest(codec.dumps(value).encode()).hexdigest()\n")
@@ -27,15 +23,13 @@ def test_dynamic_result_receivers_do_not_invent_import_members(tmp_path, native,
         expected = {"stub::import::hashlib::sha256", "stub::import::json::dumps", "call::encode", "call::hexdigest"}
     else:
         from graphician._extract.extractors import extract_javascript_file as extract_file
-        if native:
-            from graphician._extract.extractors import extract_javascript_file as extract_file
         path = tmp_path / "main.js"
         path.write_text(f"import * as {alias} from 'external'; function run() {{ return {alias}.create().finish(); }}")
         expected = {"stub::import::external::create", "call::finish"}
     graph = Graph()
     file_qn = "file::" + path.name
     extract_file(path, graph, file_qn=file_qn, source_path=Path(path.name))
-    (_resolve_call_placeholders_native if native else resolve_call_placeholders)(graph)
+    (resolve_call_placeholders)(graph)
     resolve_library_stubs(graph)
     caller = graph.find_by_qname(file_qn + "::run")
     observed = {graph.node(target).qualified_name for target, edge in graph.out_neighbors(caller)
@@ -44,13 +38,10 @@ def test_dynamic_result_receivers_do_not_invent_import_members(tmp_path, native,
     assert not any("(" in node.properties.get("imported_name", "") for _, node in graph.nodes())
 
 
-@pytest.mark.parametrize("native", [True])
-def test_python_import_evidence_preserves_aliases_loaded_modules_and_lexical_owner(tmp_path, native):
+def test_python_import_evidence_preserves_aliases_loaded_modules_and_lexical_owner(tmp_path):
     from graphician._extract.python import extract_python_file as extract_file
     from graphician.extraction.call_resolution import _build_imported_symbol_modules
 
-    if native:
-        from graphician._extract.python import extract_python_file as extract_file
     path = tmp_path / "main.py"
     path.write_text("import urllib.parse as url\nimport pkg.submodule\ndef run():\n    import json as codec\n    from .local import helper as local\n")
     graph = Graph()

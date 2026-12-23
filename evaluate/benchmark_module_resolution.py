@@ -17,7 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from graphician.core import Graph, Node, NodeKind
-from graphician.extraction.import_resolution import ModuleResolver
+from graphician.extraction.import_resolution import ImportVisibility, ModuleResolver
 from graphician.extraction.module_paths import ModulePathIndex, module_matches_source
 
 
@@ -26,7 +26,7 @@ class ScanModulePathIndex(ModulePathIndex):
         self.paths = list(paths)
 
     def candidates(self, module, caller):
-        return self.paths
+        return [path for path in self.paths if module_matches_source(module, caller, path, exact=True)]
 
 
 def benchmark(size, repetitions, language):
@@ -47,8 +47,7 @@ def benchmark(size, repetitions, language):
     for repetition in range(repetitions):
         for strategy in (["scan", "indexed"] if repetition % 2 == 0 else ["indexed", "scan"]):
             started = time.perf_counter()
-            resolver = ModuleResolver(graph, by_name, {},
-                                      lambda a, b, c: module_matches_source(a, b, c, exact=True))
+            resolver = ModuleResolver(ImportVisibility(graph, {}), by_name)
             construction.append(time.perf_counter() - started)
             if strategy == "scan":
                 resolver.path_index = ScanModulePathIndex(paths)

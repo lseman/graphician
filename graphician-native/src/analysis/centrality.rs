@@ -1,8 +1,8 @@
 //! Weighted and personalized PageRank over a native graph snapshot.
 
 use crate::graph::NativeGraph;
-use pyo3::exceptions::PyValueError;
 use pyo3::PyResult;
+use pyo3::exceptions::PyValueError;
 use std::collections::HashMap;
 
 pub(crate) fn pagerank(
@@ -83,10 +83,9 @@ mod tests {
         NativeGraph::new(
             vec![0, 1, 2],
             vec![
-                (0, 1, "calls".into(), "extracted".into()),
-                (2, 1, "calls".into(), "extracted".into()),
+                (0, 1, "calls".into(), "extracted".into(), 1.0),
+                (2, 1, "calls".into(), "extracted".into(), 1.0),
             ],
-            None,
         )
         .unwrap()
     }

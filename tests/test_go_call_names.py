@@ -5,14 +5,9 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("engine", ["native"])
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("name", ["print", "len", "open", "get", "write", "parse", "_helper", "Work"])
-def test_go_project_call_names_survive_extraction(tmp_path, native, name, engine):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_go_project_call_names_survive_extraction(tmp_path, name):
+    from graphician._extract.extractors import extract_go_file as extract
 
     path = tmp_path / "sample.go"
     path.write_text(f"package sample\nfunc {name}() {{}}\nfunc Run() {{ {name}() }}\n")
@@ -27,24 +22,19 @@ def test_go_project_call_names_survive_extraction(tmp_path, native, name, engine
     assert target.source_uri is None
 
     from graphician.extraction import call_resolution
-    resolver = (call_resolution.resolve_call_placeholders if engine == "python"
-                else call_resolution._resolve_call_placeholders_native)
+    resolver = call_resolution.resolve_call_placeholders
     resolver(graph)
     calls = {(graph.node(src).qualified_name, graph.node(dst).qualified_name)
              for _, src, dst, edge in graph.edges() if str(edge.kind) == "calls"}
     assert calls == {("file::sample::Run", f"file::sample::{name}")}
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("expression,target", [
     ("(Work)()", "Work"), ("(((Work)))()", "Work"),
     ("(service.Work)()", "Work"), ("(handlers[index])()", None),
 ])
-def test_parenthesized_go_calls(tmp_path, native, expression, target):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_parenthesized_go_calls(tmp_path, expression, target):
+    from graphician._extract.extractors import extract_go_file as extract
     path = tmp_path / "sample.go"
     path.write_text("package sample\nfunc Run() { " + expression + " }\n")
     graph = Graph()
@@ -54,12 +44,8 @@ def test_parenthesized_go_calls(tmp_path, native, expression, target):
     assert targets == ({"call::" + target} if target else set())
 
 
-@pytest.mark.parametrize("native", [True])
-def test_deep_go_syntax_does_not_depend_on_python_recursion_limit(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_deep_go_syntax_does_not_depend_on_python_recursion_limit(tmp_path):
+    from graphician._extract.extractors import extract_go_file as extract
     depth = 1500
     path = tmp_path / "sample.go"
     path.write_text("package sample\nfunc Run() { " + "(" * depth + "Work" + ")" * depth + "() }\n")

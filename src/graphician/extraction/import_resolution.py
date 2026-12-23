@@ -1,11 +1,57 @@
 """Resolve public symbols through module forwarding without recursive graph walks."""
 
 from collections import deque
-from collections.abc import Callable
 from pathlib import Path
 
+from .._extract import ImportScopes
 from ..core import EdgeKind, Graph, Node, NodeId, NodeKind
-from .module_paths import JS_SUFFIXES, ModulePathIndex
+from .module_paths import JS_SUFFIXES, ModulePathIndex, module_matches_source
+
+
+class ImportVisibility:
+    """Index local names and shadowing only for the current graph snapshot."""
+
+    def __init__(self, graph: Graph, imports: dict[tuple[str, str], list[tuple[str, str]]]):
+        self.graph = graph
+        self.imports = imports
+        self.cache: dict[tuple[int, str], tuple[list[tuple[str, str]], str | None]] = {}
+        self.index = ImportScopes(list(imports))
+        self.loaded: set[str] = set()
+
+    def _load_scopes(self, caller: Node) -> None:
+        # Incremental updates touch few callers. Stop at the first ancestor
+        # whose complete chain was already indexed by another caller.
+        scope = caller.qualified_name
+        node: Node | None = caller
+        while scope and scope not in self.loaded:
+            self.loaded.add(scope)
+            if node is not None:
+                props = node.properties
+                self.index.add_scope(
+                    scope, node.source_uri if node.kind is NodeKind.FILE else None,
+                    props.get("python_scope_type") == "class",
+                    props.get("local_bindings", ()), props.get("reassigned_bindings", ()),
+                )
+            scope = scope.rpartition("::")[0]
+            if not scope or scope in self.loaded:
+                break
+            nid = self.graph.find_by_qname(scope)
+            node = self.graph.node(nid) if nid is not None else None
+
+    def lookup(self, source: NodeId, name: str) -> tuple[list[tuple[str, str]], str | None]:
+        key = (source.value, name)
+        if key not in self.cache:
+            self.cache[key] = self._find(source, name)
+        return self.cache[key]
+
+    def _find(self, source: NodeId, name: str) -> tuple[list[tuple[str, str]], str | None]:
+        caller = self.graph.node(source)
+        if caller is None:
+            return [], None
+        if caller.qualified_name not in self.loaded:
+            self._load_scopes(caller)
+        owner, shadowed = self.index.lookup(caller.qualified_name, caller.source_uri or "", name)
+        return (self.imports[owner, name] if owner is not None else []), shadowed
 
 
 class ModuleResolver:
@@ -17,10 +63,12 @@ class ModuleResolver:
     poison a later query through another entry point.
     """
 
-    def __init__(self, graph: Graph, by_name: dict[str, list[NodeId]],
-                 imports: dict[tuple[str, str], list[tuple[str, str]]],
-                 matches: Callable[[str, str, str], bool], *, include_type_exports: bool = False):
-        self.graph, self.by_name, self.imports, self.matches = graph, by_name, imports, matches
+    def __init__(self, visibility: ImportVisibility, by_name: dict[str, list[NodeId]],
+                 *, include_type_exports: bool = False):
+        self.visibility = visibility
+        self.graph = graph = visibility.graph
+        self.by_name = by_name
+        self.imports = visibility.imports
         self.include_type_exports = include_type_exports
         self.files = [node for _, node in graph.nodes() if node.kind is NodeKind.FILE and node.source_uri]
         known = {node.source_uri for node in self.files}
@@ -34,10 +82,10 @@ class ModuleResolver:
             if file.source_uri:
                 self.files_by_uri.setdefault(file.source_uri, []).append(file)
         self.forwards: dict[str, list[tuple[str, dict[str, str], bool]]] = {}
-        for _, source, _, edge in graph.edges():
+        for _, source, _, edge in graph.edges_of_kind(EdgeKind.IMPORTS):
             owner = graph.node(source)
             module = edge.properties.get("module_path")
-            if edge.kind is not EdgeKind.IMPORTS or owner is None or not owner.source_uri or not isinstance(module, str):
+            if owner is None or not owner.source_uri or not isinstance(module, str):
                 continue
             names = edge.properties.get("reexported_symbols", {})
             wildcard = bool(edge.properties.get("reexport_all"))
@@ -67,8 +115,7 @@ class ModuleResolver:
             module_key = (source, reference)
             if module_key not in self.module_files:
                 self.module_files[module_key] = [file for uri in self.path_index.candidates(reference, source)
-                                                for file in self.files_by_uri[uri]
-                                                if self.matches(reference, source, uri)]
+                                                for file in self.files_by_uri[uri]]
             python = Path(source).suffix in {".py", ".pyi"}
             head, _, member = name.partition(".")
             if python and member and not self.module_files[module_key]:
@@ -104,7 +151,7 @@ class ModuleResolver:
                     for target, original in bindings:
                         forwarded = (member if original == "*" else original + "." + member) if member else original
                         pending.append((uri, target, forwarded))
-                    package_self_import = any(original == head and self.matches(target, uri, uri)
+                    package_self_import = any(original == head and module_matches_source(target, uri, uri, exact=True)
                                               for target, original in bindings)
                     if member and (not bindings or package_self_import) and Path(uri).stem == "__init__":
                         pending.append((source, reference.rstrip(".") + "." + head, member))
@@ -147,8 +194,7 @@ class ModuleResolver:
 
     def selects_source(self, caller_uri: str, module: str, candidate_uri: str) -> bool:
         """Honor source/declaration precedence even for partial symbol graphs."""
-        return (candidate_uri in self.path_index.candidates(module, caller_uri)
-                and self.matches(module, caller_uri, candidate_uri))
+        return candidate_uri in self.path_index.candidates(module, caller_uri)
 
     def _exported_locals(self, owner: Node) -> dict[str, str]:
         names = owner.properties.get("exported_locals", {})

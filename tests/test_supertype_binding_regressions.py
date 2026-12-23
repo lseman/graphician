@@ -89,15 +89,12 @@ def test_full_build_preserves_distinct_imported_supertypes(tmp_path):
             if edge.kind is EdgeKind.CALLS} == {"file::a.js::Base::save"}
 
 
-@pytest.mark.parametrize("native_extraction", [False, True])
 @pytest.mark.parametrize("qualified", [False, True])
 @pytest.mark.parametrize("alternative", [None, "class Base: pass\n", "from primary import Base\n"])
 def test_conditional_python_supertype_imports_require_consistent_targets(
-    tmp_path, resolve, native_extraction, qualified, alternative,
+    tmp_path, resolve, qualified, alternative,
 ):
     from graphician._extract.python import extract_python_file as extract_python
-    if native_extraction:
-        from graphician._extract.python import extract_python_file as extract_python
     if qualified:
         source = "try:\n    import primary as api\nexcept ImportError:\n    import alternative as api\nclass Child(api.Base): pass\n"
     else:

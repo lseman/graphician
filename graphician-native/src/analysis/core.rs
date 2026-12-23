@@ -67,7 +67,11 @@ impl CommunityOptions {
     fn __repr__(&self) -> String {
         format!(
             "CommunityOptions(resolution={}, max_passes={}, max_levels={}, well_connectedness={}, min_modularity_gain={})",
-            self.resolution, self.max_passes, self.max_levels, self.well_connectedness, self.min_modularity_gain
+            self.resolution,
+            self.max_passes,
+            self.max_levels,
+            self.well_connectedness,
+            self.min_modularity_gain
         )
     }
 }
@@ -717,7 +721,6 @@ fn precompute_incremental(
 
 fn infomap_lmdl_delta(
     labels: &[usize],
-    old: usize,
     new: usize,
     u: usize,
     working: &WorkingGraph,
@@ -725,6 +728,7 @@ fn infomap_lmdl_delta(
     stats: &[CommunityStats],
     incoming_to: &[IncomingWeightMap],
 ) -> f32 {
+    let old = labels[u];
     if old == new {
         return f32::INFINITY;
     }
@@ -852,16 +856,8 @@ fn infomap_local_move(
                     continue;
                 }
 
-                let delta = infomap_lmdl_delta(
-                    &current,
-                    old,
-                    cand,
-                    u,
-                    working,
-                    two_m,
-                    &stats,
-                    &incoming_to,
-                );
+                let delta =
+                    infomap_lmdl_delta(&current, cand, u, working, two_m, &stats, &incoming_to);
 
                 if delta < best_delta {
                     best_delta = delta;

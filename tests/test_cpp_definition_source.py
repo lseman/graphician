@@ -5,13 +5,9 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("shape", ["plain", "crlf", "capped"])
-def test_cpp_definition_source(tmp_path, native, shape):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_definition_source(tmp_path, shape):
+    from graphician._extract.extractors import extract_cpp_file as extract
     function = "void run() {\n helper();\n}"
     if shape == "capped":
         function = "void run() { /*" + "é" * 6000 + "*/ }"

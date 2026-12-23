@@ -88,9 +88,8 @@ def test_declaration_in_another_file_does_not_replace_source():
     assert graph.node(nid).line_start == 2
 
 
-@pytest.mark.parametrize("engine", ["native"])
 @pytest.mark.parametrize("implementation", [False, True])
-def test_every_overload_is_preserved_without_ambiguous_call_targets(tmp_path, engine, implementation):
+def test_every_overload_is_preserved_without_ambiguous_call_targets(tmp_path, implementation):
     from graphician.extraction import call_resolution
 
     source = ("from typing import overload\n@overload\ndef process(x: int) -> int: ...\n"
@@ -108,7 +107,7 @@ def test_every_overload_is_preserved_without_ambiguous_call_targets(tmp_path, en
     assert {n.line_start for n in definitions} == ({3, 5, 6} if implementation else {3, 5})
     canonical = graph.find_by_qname("file::api.py::process")
     assert graph.node(canonical).line_start == (6 if implementation else 3)
-    getattr(call_resolution, "_resolve_call_placeholders_" + engine)(graph)
+    call_resolution.resolve_call_placeholders(graph)
     caller = graph.find_by_qname("file::api.py::run")
     targets = {dst for dst, edge in graph.out_neighbors(caller) if edge.kind.value == "calls"}
     assert targets == {canonical}

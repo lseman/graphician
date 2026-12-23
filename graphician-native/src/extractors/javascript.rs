@@ -8,8 +8,8 @@ use super::javascript_bindings::{
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
-use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
+use super::{children, result_to_dict, text};
 use crate::{extract_decorators, is_test_file_path, is_test_name};
 
 #[pyfunction]
@@ -127,8 +127,8 @@ fn emit_class(
         return;
     }
     let qn = format!("{}::{}", file_qn, name);
-    let start = (node.start_position().row + 1) as usize;
-    let end = (node.end_position().row + 1) as usize;
+    let start = node.start_position().row + 1;
+    let end = node.end_position().row + 1;
     let src_text = scope_source(*node, source);
 
     let mut props = vec![
@@ -151,11 +151,9 @@ fn emit_class(
         serde_json::json!(exported_names(*node, &name, false)).to_string(),
     ));
     let decs = extract_decorators(node, source);
-    if !decs.is_empty() {
-        if !decs.is_empty() {
-            use serde_json::json;
-            props.push(("decorators".to_string(), json!(decs).to_string()));
-        }
+    if !decs.is_empty() && !decs.is_empty() {
+        use serde_json::json;
+        props.push(("decorators".to_string(), json!(decs).to_string()));
     }
 
     result.nodes.push(ExtractedNode {
@@ -239,8 +237,8 @@ fn emit_fn(
     }
     let qn = format!("{}::{}", file_qn, name);
     let is_test = file_is_test || is_test_name(&name);
-    let start = (node.start_position().row + 1) as usize;
-    let end = (node.end_position().row + 1) as usize;
+    let start = node.start_position().row + 1;
+    let end = node.end_position().row + 1;
     let src_text = scope_source(*node, source);
 
     let mut props = vec![
@@ -309,8 +307,8 @@ fn emit_method(
     }
     let qn = format!("{}::{}", parent_qn, name);
     let is_test = file_is_test || is_test_name(&name);
-    let start = (node.start_position().row + 1) as usize;
-    let end = (node.end_position().row + 1) as usize;
+    let start = node.start_position().row + 1;
+    let end = node.end_position().row + 1;
     let src_text = scope_source(*node, source);
 
     let mut props = vec![

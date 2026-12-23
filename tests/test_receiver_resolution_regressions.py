@@ -7,17 +7,14 @@ import pytest
 from graphician._extract.python import extract_python_file as extract_file
 from graphician.core import Confidence, Edge, EdgeKind, Graph, Node, NodeKind
 from graphician.extraction.call_resolution import (
-    _resolve_call_placeholders_native,
     common_prefix_len,
     resolve_call_placeholders,
 )
 
 
-@pytest.fixture(params=["native"])
-def resolve(request):
-    if request.param == "native":
-        # Call the native adapter directly: a silent fallback must not pass parity tests.
-        return _resolve_call_placeholders_native
+@pytest.fixture
+def resolve():
+    # Call the native adapter directly: a silent fallback must not pass parity tests.
     return resolve_call_placeholders
 
 

@@ -20,7 +20,7 @@ from ...core.id import NodeId
 from .core import (
     CommunityOptions,
 )
-from .utils import _find_cross_community_edges, _modularity, _node_summary, _to_networkx
+from .utils import _community_report
 
 
 def leiden(
@@ -61,29 +61,4 @@ def detect_communities(
     Returns community assignments, quality metrics, and cross-community edges.
     """
     communities = leiden_with_options(graph, CommunityOptions())
-
-    set_communities: dict[int, set[int]] = {}
-    for node_id, community_id in communities.items():
-        set_communities.setdefault(community_id, set()).add(node_id.value)
-
-    ug = _to_networkx(graph).to_undirected()
-    quality = _modularity(ug, set_communities)
-    cross_edges = _find_cross_community_edges(graph, set_communities)
-
-    return {
-        "algorithm": algorithm,
-        "quality": quality,
-        "community_count": len(set_communities),
-        "communities": [
-            {
-                "id": cid,
-                "size": len(nodes),
-                "nodes": [
-                    _node_summary(graph, nid)
-                    for nid in sorted(list(nodes))[:20]
-                ],
-            }
-            for cid, nodes in sorted(set_communities.items())
-        ],
-        "cross_community_edges": cross_edges,
-    }
+    return _community_report(graph, algorithm, communities)

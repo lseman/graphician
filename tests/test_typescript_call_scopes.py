@@ -4,16 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from graphician._extract.extractors import extract_typescript_file as extract_file
 from graphician.core import EdgeKind, Graph, NodeKind
 
 
-@pytest.fixture(params=["native"])
-def extract(request):
-    if request.param == "native":
-        from graphician._extract.extractors import extract_typescript_file
-        return extract_typescript_file
-    return extract_file
+@pytest.fixture
+def extract():
+    from graphician._extract.extractors import extract_typescript_file
+    return extract_typescript_file
 
 
 def parse(tmp_path, extract, source):

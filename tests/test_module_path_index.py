@@ -25,9 +25,9 @@ def test_index_does_not_conflate_source_roots_or_package_descendants():
     assert index.candidates(".a", "src/pkg/main.py") == ["src/pkg/a.py"]
 
 
-def test_import_resolution_validates_only_indexed_candidates():
+def test_import_resolution_queries_index_once_per_module(monkeypatch):
     from graphician.core import Graph, Node, NodeKind
-    from graphician.extraction.import_resolution import ModuleResolver
+    from graphician.extraction.import_resolution import ImportVisibility, ModuleResolver
 
     graph = Graph()
     by_name = {}
@@ -37,13 +37,15 @@ def test_import_resolution_validates_only_indexed_candidates():
         graph.add_node(Node.new(NodeKind.FILE, "file::" + uri).with_source(uri, 1, 1))
         by_name[f"f{index}"] = [graph.add_node(Node.new(NodeKind.FUNCTION, f"file::{uri}::f{index}")
                                              .with_source(uri, 1, 1))]
+    resolver = ModuleResolver(ImportVisibility(graph, {}), by_name)
+    candidates = resolver.path_index.candidates
     checks = []
 
-    def matches(module, caller, candidate):
-        checks.append(candidate)
-        return module_matches_source(module, caller, candidate, exact=True)
+    def counted(module, caller):
+        checks.append(module)
+        return candidates(module, caller)
 
-    resolver = ModuleResolver(graph, by_name, {}, matches)
+    monkeypatch.setattr(resolver.path_index, "candidates", counted)
     for _ in range(2):
         for index in range(size):
             assert resolver.resolve("main.py", f"pkg.m{index}", f"f{index}") == by_name[f"f{index}"]

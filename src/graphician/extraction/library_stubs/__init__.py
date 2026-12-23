@@ -28,9 +28,9 @@ from ...core.id import EdgeId, NodeId
 from ...core.node import Node, NodeKind
 from ..call_resolution import (
     _build_imported_symbol_modules,
-    _visible_imports,
     should_suppress_call_placeholder,
 )
+from ..import_resolution import ImportVisibility
 from ._cpp_stubs import _CPP_STUBS
 from ._javascript_stubs import _JAVASCRIPT_STUBS
 from ._python_stubs import _PYTHON_STUBS
@@ -122,9 +122,8 @@ def _source_dialect(source_uri: str | None) -> str | None:
 def _unresolved_call_edges(graph: Graph) -> int:
     return sum(
         1
-        for _, _, target, edge in graph.edges()
-        if edge.kind == EdgeKind.CALLS
-        and (node := graph.node(target)) is not None
+        for _, _, target, _ in graph.edges_of_kind(EdgeKind.CALLS)
+        if (node := graph.node(target)) is not None
         and node.qualified_name.startswith("call::")
         and not should_suppress_call_placeholder(node.qualified_name[6:])
     )
@@ -132,7 +131,7 @@ def _unresolved_call_edges(graph: Graph) -> int:
 
 # ── Resolver ──────────────────────────────────────────────────────────────
 
-def resolve_library_stubs(graph: Graph) -> int:
+def resolve_library_stubs(graph: Graph, *, visibility: ImportVisibility | None = None) -> int:
     """Resolve ``call::name`` placeholders against library stubs (Tier 7).
 
     Creates stub nodes for known library types (Vec, HashMap, String, etc.)
@@ -149,14 +148,9 @@ def resolve_library_stubs(graph: Graph) -> int:
     Returns:
         Number of new stub edges added.
     """
-    lookup = _get_stub_lookup()
-    imports = _build_imported_symbol_modules(graph)
-
     # Collect edges to process (avoid mutation during iteration)
     edge_data = []
-    for eid, src, dst, edge in graph.edges():
-        if edge.kind != EdgeKind.CALLS:
-            continue
+    for eid, src, dst, edge in graph.edges_of_kind(EdgeKind.CALLS):
         dst_node = graph.node(dst)
         if dst_node is None:
             continue
@@ -165,8 +159,11 @@ def resolve_library_stubs(graph: Graph) -> int:
             continue
         edge_data.append((eid, src, dst, edge, qn))
 
+    if not edge_data:
+        return 0
+    lookup = _get_stub_lookup()
+    visibility = visibility or ImportVisibility(graph, _build_imported_symbol_modules(graph))
     additions = 0
-
     stale_edges: list[EdgeId] = []
     for eid, src, _dst, edge, callee_qn in edge_data:
         method_name = callee_qn[6:]  # strip "call::"
@@ -174,7 +171,7 @@ def resolve_library_stubs(graph: Graph) -> int:
         local = receiver.split(".", 1)[0] if isinstance(receiver, str) else method_name
         if local in edge.properties.get("call_shadowed_bindings", []):
             continue
-        bindings, shadowed = _visible_imports(graph, src, local, imports)
+        bindings, shadowed = visibility.lookup(src, local)
         if shadowed is not None:
             continue
         source_node = graph.node(src)
@@ -313,8 +310,7 @@ def resolve_library_stubs(graph: Graph) -> int:
             and not any(graph.in_neighbors(node_id))
             and not any(graph.out_neighbors(node_id))
         ]
-        for node_id in orphaned:
-            graph.remove_node(node_id)
+        graph.remove_nodes(orphaned)
 
     return additions
 

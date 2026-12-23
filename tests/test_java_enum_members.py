@@ -1,16 +1,11 @@
 """Enum declaration wrappers must not hide Java members from either backend."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_java_enum_methods_constructors_and_nested_types(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_java_file as extract
-    else:
-        from graphician._extract.extractors import extract_java_file as extract
+def test_java_enum_methods_constructors_and_nested_types(tmp_path):
+    from graphician._extract.extractors import extract_java_file as extract
     constructor = "Choice() { initialize(); }"
     method = "void run() { work(); }"
     path = tmp_path / "Choice.java"

@@ -5,14 +5,10 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("receiver", ["Box", "*Box", "Box[T]", "*Box[T]"])
 @pytest.mark.parametrize("type_first", [False, True])
-def test_go_methods_have_distinct_receiver_owners(tmp_path, native, receiver, type_first):
-    if native:
-        from graphician._extract.extractors import extract_go_file as extract
-    else:
-        from graphician._extract.extractors import extract_go_file as extract
+def test_go_methods_have_distinct_receiver_owners(tmp_path, receiver, type_first):
+    from graphician._extract.extractors import extract_go_file as extract
 
     declaration = "type Box[T any] struct {}\n" if "[" in receiver else "type Box struct {}\n"
     methods = f"func (b {receiver}) Save() {{ Work() }}\nfunc (o Other) Save() {{ OtherWork() }}\n"

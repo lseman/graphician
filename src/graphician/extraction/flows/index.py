@@ -20,7 +20,7 @@ from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import NodeKind
 from .entry_points import detect_entry_points
-from .trace import _compute_criticality, _is_test_node, trace_flow
+from .trace import _compute_criticality, _is_test_node
 from .types import FlowOptions
 
 
@@ -67,20 +67,15 @@ def trace_flows(graph: Graph, options: FlowOptions | None = None) -> list[Flow]:
     placeholders = [nid.value for nid, node in graph.nodes() if node.qualified_name.startswith("call::")]
     traced = snapshot.trace_flows([entry.value for entry in entries], placeholders,
                                  opts.max_depth, opts.max_nodes_per_flow)
-    native_members = [[(NodeId(nid), depth) for nid, depth in members] for members in traced]
 
     flows: list[Flow] = []
     calls_fanin = graph.in_degree_by_kind(EdgeKind.CALLS)
-    for entry_index, entry in enumerate(entries):
+    for entry, rows in zip(entries, traced, strict=True):
         entry_node = graph.node(entry)
         if entry_node is None:
             continue
         is_test_entry = _is_test_node(entry_node)
-        members = (
-            native_members[entry_index]
-            if native_members is not None
-            else trace_flow(graph, entry, opts)
-        )
+        members = [(NodeId(nid), depth) for nid, depth in rows]
         if len(members) < opts.min_flow_size:
             continue
         depth_reached = max((depth for _, depth in members), default=0)

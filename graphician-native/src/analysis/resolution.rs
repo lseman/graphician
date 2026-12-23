@@ -26,6 +26,67 @@ type CallEdgeRecord = (
 type ImportedBinding = (String, String, String, String);
 type CallResolution = (u64, u64, u64, String, bool);
 
+/// Filter accidental cross-language links, derive reverse test coverage, then
+/// drop generic relations shadowed by a more precise edge on the same pair.
+/// Return stable edge IDs and ordered (production, test) pairs, never Python objects.
+#[pyfunction]
+pub fn plan_edge_cleanup(
+    py: Python<'_>,
+    nodes: Vec<(u64, Option<String>, bool, bool)>,
+    edges: Vec<(u64, u64, u64, String, bool)>,
+) -> (Vec<u64>, Vec<(u64, u64)>) {
+    py.allow_threads(move || clean_edges(nodes, edges))
+}
+
+fn clean_edges(
+    nodes: Vec<(u64, Option<String>, bool, bool)>,
+    edges: Vec<(u64, u64, u64, String, bool)>,
+) -> (Vec<u64>, Vec<(u64, u64)>) {
+    let nodes: HashMap<_, _> = nodes
+        .into_iter()
+        .map(|(id, family, test, placeholder)| (id, (family, test, placeholder)))
+        .collect();
+    let mut remove = Vec::new();
+    let mut generic = Vec::new();
+    let mut specific = HashSet::with_capacity(edges.len());
+    let mut coverage = HashSet::new();
+    let mut tests = Vec::new();
+    for (id, src, dst, kind, explicit) in edges {
+        if matches!(
+            kind.as_str(),
+            "calls" | "imports" | "imports_from" | "mentions"
+        ) {
+            if let (Some((a, test, _)), Some((b, other_test, placeholder))) =
+                (nodes.get(&src), nodes.get(&dst))
+            {
+                if !explicit && a.is_some() && b.is_some() && a != b {
+                    remove.push(id);
+                    continue;
+                }
+                if kind == "calls" && *test && !other_test && !placeholder {
+                    tests.push((dst, src));
+                }
+            }
+        }
+        if matches!(kind.as_str(), "mentions" | "describes") {
+            generic.push((id, (src, dst)));
+        } else {
+            specific.insert((src, dst));
+            if kind == "tested_by" {
+                coverage.insert((src, dst));
+            }
+        }
+    }
+    tests.retain(|&pair| coverage.insert(pair));
+    specific.extend(tests.iter().copied());
+    for (id, pair) in generic {
+        if specific.contains(&pair) {
+            remove.push(id);
+        }
+    }
+    (remove, tests)
+}
+
 /// Plan rewrites from `type::<Name>` placeholders to unique real types.
 ///
 /// Nodes are `(id, kind, name, qualified_name)` and edges are
@@ -35,6 +96,15 @@ type CallResolution = (u64, u64, u64, String, bool);
 #[pyfunction]
 #[pyo3(signature = (nodes, edges, candidate_constraints=None))]
 pub fn plan_type_resolution(
+    py: Python<'_>,
+    nodes: Vec<NodeRecord>,
+    edges: Vec<EdgeRecord>,
+    candidate_constraints: Option<Vec<(u64, Vec<u64>)>>,
+) -> (Vec<TypeRewire>, Vec<u64>) {
+    py.allow_threads(move || resolve_types(nodes, edges, candidate_constraints))
+}
+
+fn resolve_types(
     nodes: Vec<NodeRecord>,
     edges: Vec<EdgeRecord>,
     candidate_constraints: Option<Vec<(u64, Vec<u64>)>>,
@@ -89,14 +159,17 @@ pub fn plan_type_resolution(
         }
     }
 
+    // A surviving edge of any kind keeps both endpoints live.
+    let mut live = HashSet::new();
+    for (edge_id, source, target, _) in edges {
+        if !removed_edge_ids.contains(&edge_id) {
+            live.insert(source);
+            live.insert(target);
+        }
+    }
     let orphaned = placeholders
         .into_iter()
-        .filter(|(placeholder, _)| {
-            !edges.iter().any(|(edge_id, source, target, _)| {
-                !removed_edge_ids.contains(edge_id)
-                    && (source == placeholder || target == placeholder)
-            })
-        })
+        .filter(|(placeholder, _)| !live.contains(placeholder))
         .map(|(placeholder, _)| placeholder)
         .collect();
 
@@ -192,6 +265,25 @@ fn module_matches_source(module: &str, caller_uri: &str, candidate_uri: &str) ->
 #[pyfunction]
 #[pyo3(signature = (nodes, edges, import_tokens, imported_bindings, candidate_constraints=None))]
 pub fn plan_call_resolution(
+    py: Python<'_>,
+    nodes: Vec<CallNodeRecord>,
+    edges: Vec<CallEdgeRecord>,
+    import_tokens: Vec<(String, Vec<String>)>,
+    imported_bindings: Vec<ImportedBinding>,
+    candidate_constraints: Option<Vec<(u64, Vec<u64>)>>,
+) -> (Vec<CallResolution>, Vec<u64>) {
+    py.allow_threads(move || {
+        resolve_calls(
+            nodes,
+            edges,
+            import_tokens,
+            imported_bindings,
+            candidate_constraints,
+        )
+    })
+}
+
+fn resolve_calls(
     nodes: Vec<CallNodeRecord>,
     edges: Vec<CallEdgeRecord>,
     import_tokens: Vec<(String, Vec<String>)>,
@@ -499,6 +591,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cleanup_checks_late_coverage_and_keeps_first_call_order() {
+        let nodes = vec![
+            (1, None, true, false),
+            (2, None, false, false),
+            (3, None, false, false),
+            (4, None, false, true),
+            (5, None, false, false),
+        ];
+        let edges = vec![
+            (10, 5, 1, "mentions".into(), false),
+            (11, 1, 5, "calls".into(), false),
+            (12, 1, 2, "calls".into(), false),
+            (13, 1, 3, "calls".into(), false),
+            (14, 1, 4, "calls".into(), false),
+            (15, 1, 5, "calls".into(), false),
+            (16, 2, 1, "tested_by".into(), false),
+        ];
+        assert_eq!(clean_edges(nodes, edges), (vec![10], vec![(5, 1), (3, 1)]));
+    }
+
+    #[test]
     fn plans_unique_type_rewire_and_orphan_removal() {
         let nodes = vec![
             (1, "class".into(), "Gateway".into(), "type::Gateway".into()),
@@ -507,7 +620,7 @@ mod tests {
         ];
         let edges = vec![(10, 2, 1, "implements".into())];
 
-        let (rewires, orphaned) = plan_type_resolution(nodes, edges, None);
+        let (rewires, orphaned) = resolve_types(nodes, edges, None);
 
         assert_eq!(rewires, vec![(10, 2, 3, "implements".into())]);
         assert_eq!(orphaned, vec![1]);
@@ -523,7 +636,7 @@ mod tests {
         ];
         let edges = vec![(10, 2, 1, "defines".into())];
 
-        let (rewires, orphaned) = plan_type_resolution(nodes, edges, None);
+        let (rewires, orphaned) = resolve_types(nodes, edges, None);
 
         assert!(rewires.is_empty());
         assert!(orphaned.is_empty());
@@ -542,7 +655,7 @@ mod tests {
             (12, 2, 1, "inherits".into()),
         ];
         let constraints = Some(vec![(10, vec![3]), (11, vec![4]), (12, vec![])]);
-        let (rewires, orphaned) = plan_type_resolution(nodes, edges, constraints);
+        let (rewires, orphaned) = resolve_types(nodes, edges, constraints);
         assert_eq!(
             rewires,
             vec![

@@ -39,16 +39,18 @@ import logging
 import re
 from collections import deque
 from collections.abc import Iterator
+from dataclasses import dataclass
+from os.path import splitext
 from pathlib import Path
+from typing import Self
 
-from .._extract import plan_call_resolution
+from .._extract import plan_call_resolution, receiver_bindings
 from ..core.edge import Edge, EdgeKind
 from ..core.graph import Graph
 from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
-from .import_resolution import ModuleResolver
+from .import_resolution import ImportVisibility, ModuleResolver
 from .module_paths import JS_SUFFIXES
-from .module_paths import module_matches_source as _module_matches_source
 
 logger = logging.getLogger(__name__)
 
@@ -241,20 +243,8 @@ def _build_caller_impl_context(graph: Graph) -> dict[NodeId, str]:
     return context
 
 
-# Regex patterns for let-binding type inference (Rust-style)
-_RE_LET_ANNOT = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*:\s*([A-Z]\w+)")
-_RE_LET_CTOR = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*=\s*([A-Z]\w+)::")
-_RE_LET_STRUCT = re.compile(r"let\s+(?:mut\s+)?(\w+)\s*=\s*([A-Z]\w+)\s*\{")
-# Python-style: var = ClassName(...) or var = ClassName(...)
-# Anchored at word starts: retrying inside every identifier finds nothing new
-# and dominated the scan.
-_RE_PY_VAR_ANNOT = re.compile(r"\b(\w+)\s*:\s*([A-Z]\w+)\s*=")
-_RE_PY_VAR_ASSIGN = re.compile(
-    r"\b(\w+)\s*=\s*([A-Z]\w+)(?:\.\w+)*\s*[\(\{]"
-)
 _RE_IMPL_HEADER = re.compile(r"\bimpl(?:\s*<[^{}>]*>)?\s+([^{}]+?)\s*\{")
-# Compiled annotation-lookup patterns, cached per variable name.
-_ANNOTATION_PATTERNS: dict[str, re.Pattern[str]] = {}
+_RE_ANNOTATION_SEPARATOR = re.compile(r"\s*:\s*")
 
 _NAME_TYPE_MAP: dict[str, str] = {
     "graph": "Graph", "main_graph": "Graph", "app_graph": "Graph",
@@ -285,39 +275,7 @@ _NAME_TYPE_MAP: dict[str, str] = {
 
 
 def _infer_type_from_let_bindings(source: str, var_name: str) -> str | None:
-    """Scan source for let/type bindings that assign a type to var_name."""
-    for match in _RE_LET_ANNOT.finditer(source):
-        if match.group(1) == var_name:
-            return match.group(2)
-    for match in _RE_LET_CTOR.finditer(source):
-        if match.group(1) == var_name:
-            return match.group(2)
-    for match in _RE_LET_STRUCT.finditer(source):
-        if match.group(1) == var_name:
-            return match.group(2)
-    for match in _RE_PY_VAR_ANNOT.finditer(source):
-        if match.group(1) == var_name:
-            return match.group(2)
-    for match in _RE_PY_VAR_ASSIGN.finditer(source):
-        if match.group(1) == var_name:
-            return match.group(2)
-    return None
-
-
-def _build_let_binding_map(source: str) -> dict[str, str]:
-    """Map every bound variable in ``source`` to its inferred type.
-
-    One pass per pattern; the first pattern that binds a variable wins,
-    mirroring the short-circuit order of ``_infer_type_from_let_bindings``.
-    """
-    binding_map: dict[str, str] = {}
-    patterns: tuple[re.Pattern[str], ...] = (_RE_PY_VAR_ANNOT, _RE_PY_VAR_ASSIGN)
-    if "let" in source:
-        patterns = (_RE_LET_ANNOT, _RE_LET_CTOR, _RE_LET_STRUCT, *patterns)
-    for pattern in patterns:
-        for match in pattern.finditer(source):
-            binding_map.setdefault(match.group(1), match.group(2))
-    return binding_map
+    return receiver_bindings(source).get(var_name)
 
 
 def _leading_type_name(type_expr: str) -> str | None:
@@ -343,15 +301,15 @@ def _leading_type_name(type_expr: str) -> str | None:
 
 def _infer_type_from_annotations(source: str, var_name: str) -> str | None:
     """Infer a receiver type from a parameter or closure annotation."""
-    pattern = _ANNOTATION_PATTERNS.get(var_name)
-    if pattern is None:
-        # Starting with the literal name lets the engine jump between its
-        # occurrences; the preceding character is checked below.
-        pattern = re.compile(rf"{re.escape(var_name)}(?!\w)\s*:\s*")
-        _ANNOTATION_PATTERNS[var_name] = pattern
-    for match in pattern.finditer(source):
-        start = match.start()
+    # Receivers can be arbitrary expressions. Search literally without
+    # compiling and retaining a regular expression for each distinct name.
+    offset = 0
+    while (start := source.find(var_name, offset)) != -1:
+        offset = start + 1
         if start and (source[start - 1].isalnum() or source[start - 1] == "_"):
+            continue
+        match = _RE_ANNOTATION_SEPARATOR.match(source, start + len(var_name))
+        if match is None:
             continue
         inferred = _leading_type_name(source[match.end():])
         if inferred is not None:
@@ -484,27 +442,16 @@ def _receiver_type_for_edge(
     src_id: NodeId,
     edge: Edge,
     caller_impl_ctx: dict[NodeId, str],
-    cache: dict[tuple[int, str], str | None] | None = None,
-    let_maps: dict[int, dict[str, str]] | None = None,
+    cache: dict[tuple[int, str], str | None],
+    let_maps: dict[int, dict[str, str]],
 ) -> str | None:
-    """Normalize language-specific receiver evidence for native resolution.
-
-    ``cache`` memoizes the (caller, receiver) → type mapping for one
-    resolution pass: every method call on the same object re-asks the same
-    regex scans over the full file source, and the answer only depends on
-    the caller node and the receiver name.  ``let_maps`` precomputes the
-    per-file let-binding map once per caller instead of rescanning the
-    source for every distinct receiver.
-    """
+    """Cache receiver evidence per caller for the current resolution pass."""
     receiver_name = edge.properties.get("call_receiver")
     if not isinstance(receiver_name, str):
         return None
-    key: tuple[int, str] | None = None
-    if cache is not None:
-        key = (src_id.value, receiver_name)
-        cached = cache.get(key)
-        if cached is not None or key in cache:
-            return cached
+    key = (src_id.value, receiver_name)
+    if key in cache:
+        return cache[key]
 
     src_node = graph.node(src_id)
     source = (src_node.source_text if src_node else "") or ""
@@ -514,73 +461,20 @@ def _receiver_type_for_edge(
             src_node.line_start if src_node else None,
         )
     else:
-        if let_maps is not None:
-            let_map = let_maps.get(src_id.value)
-            if let_map is None:
-                let_map = _build_let_binding_map(source)
-                let_maps[src_id.value] = let_map
-            let_type: str | None = let_map.get(receiver_name)
-        else:
-            let_type = _infer_type_from_let_bindings(source, receiver_name)
         result = (
             _infer_type_from_receiver_expression(receiver_name)
             or _infer_type_from_annotations(source, receiver_name)
-            or let_type
-            or (receiver_name if re.fullmatch(r"[A-Z]\w*", receiver_name) else None)
-            or _infer_type_from_var_name(receiver_name)
         )
-    if cache is not None and key is not None:
-        cache[key] = result
+        if result is None:
+            if src_id.value not in let_maps:
+                let_maps[src_id.value] = receiver_bindings(source)
+            result = (
+                let_maps[src_id.value].get(receiver_name)
+                or (receiver_name if re.fullmatch(r"[A-Z]\w*", receiver_name) else None)
+                or _infer_type_from_var_name(receiver_name)
+            )
+    cache[key] = result
     return result
-
-
-# These bindings are immutable during a resolution pass. Cache only within
-# that pass; node IDs and shadowing cannot be reused across graph generations.
-_ImportVisibility = tuple[list[tuple[str, str]], str | None]
-_VisibilityCache = dict[tuple[int, str], _ImportVisibility]
-
-
-def _visible_imports(
-    graph: Graph, source: NodeId, local: str,
-    imports: dict[tuple[str, str], list[tuple[str, str]]],
-    cache: _VisibilityCache | None = None,
-) -> _ImportVisibility:
-    if cache is None:
-        return _find_visible_imports(graph, source, local, imports)
-    key = (source.value, local)
-    if key not in cache:
-        cache[key] = _find_visible_imports(graph, source, local, imports)
-    return cache[key]
-
-
-def _find_visible_imports(
-    graph: Graph, source: NodeId, local: str,
-    imports: dict[tuple[str, str], list[tuple[str, str]]],
-) -> tuple[list[tuple[str, str]], str | None]:
-    caller = graph.node(source)
-    if caller is None:
-        return [], None
-    scope = caller.qualified_name
-    python = Path(caller.source_uri or "").suffix in {".py", ".pyi"}
-    while scope:
-        scope_id = graph.find_by_qname(scope)
-        owner = graph.node(scope_id) if scope_id is not None else None
-        if (python and owner is not None and scope != caller.qualified_name
-                and owner.properties.get("python_scope_type") == "class"):
-            scope = scope.rsplit("::", 1)[0] if "::" in scope else ""
-            continue
-        key = owner.source_uri if owner is not None and owner.kind is NodeKind.FILE else scope
-        if key is not None and (bindings := imports.get((key, local))):
-            if owner is not None and local in owner.properties.get("reassigned_bindings", []):
-                return [], scope
-            return bindings, None
-        if owner is not None and (local in owner.properties.get("local_bindings", [])
-                                  or local in owner.properties.get("reassigned_bindings", [])):
-            return [], scope
-        if "::" not in scope:
-            break
-        scope = scope.rsplit("::", 1)[0]
-    return imports.get((caller.source_uri, local), []) if caller.source_uri else [], None
 
 
 def _enclosing_scopes(caller: Node) -> Iterator[str]:
@@ -600,15 +494,11 @@ def _enclosing_scopes(caller: Node) -> Iterator[str]:
 
 
 def _import_candidates(
-    graph: Graph, source: NodeId, name: str, by_name: dict[str, list[NodeId]],
-    imports: dict[tuple[str, str], list[tuple[str, str]]],
-    modules: ModuleResolver,
-    edge: Edge | None = None,
-    visibility_cache: _VisibilityCache | None = None,
+    graph: Graph, source: NodeId, name: str, modules: ModuleResolver, edge: Edge,
 ) -> list[NodeId] | None:
-    if edge is not None and name in edge.properties.get("call_shadowed_bindings", []):
+    if name in edge.properties.get("call_shadowed_bindings", []):
         return []
-    bindings, shadowed = _visible_imports(graph, source, name, imports, visibility_cache)
+    bindings, shadowed = modules.visibility.lookup(source, name)
     if shadowed is not None:
         local = graph.find_by_qname(shadowed + "::" + name)
         owner_id = graph.find_by_qname(shadowed)
@@ -616,7 +506,7 @@ def _import_candidates(
         caller = graph.node(source)
         if (owner is not None and caller is not None
                 and name in owner.properties.get("reassigned_bindings", [])
-                and any((scope, name) in imports for scope in _enclosing_scopes(caller))):
+                and any((scope, name) in modules.imports for scope in _enclosing_scopes(caller))):
             return []
         if owner is not None and owner.name == name:
             return [owner_id] if owner_id is not None else []
@@ -627,7 +517,7 @@ def _import_candidates(
     if caller is None or not caller.source_uri:
         return []
     allowed = []
-    javascript = Path(caller.source_uri).suffix in JS_SUFFIXES
+    javascript = splitext(caller.source_uri)[1] in JS_SUFFIXES
     alternatives = []
     for module, original in bindings:
         public = "default" if original == "*" and javascript else original
@@ -691,10 +581,8 @@ class _ReceiverCandidateIndex:
 def _receiver_candidates(
     graph: Graph, source: NodeId, edge: Edge, candidates: list[NodeId], name: str,
     receiver_type: str | None,
-    imported_symbols: dict[tuple[str, str], list[tuple[str, str]]],
     parents: dict[str, set[str]],
     modules: ModuleResolver,
-    visibility_cache: _VisibilityCache | None = None,
     candidate_index: _ReceiverCandidateIndex | None = None,
 ) -> list[NodeId] | None:
     """Constrain qualified calls before applying name and popularity heuristics.
@@ -715,9 +603,9 @@ def _receiver_candidates(
     root, _, suffix = receiver.partition(".")
     if root in edge.properties.get("call_shadowed_bindings", []):
         return []
-    bindings, shadowed = _visible_imports(graph, source, root, imported_symbols, visibility_cache)
+    bindings, shadowed = modules.visibility.lookup(source, root)
     root_types = {receiver_type} if receiver_type is not None and not bindings else set()
-    javascript = Path(caller.source_uri or "").suffix in JS_SUFFIXES
+    javascript = splitext(caller.source_uri or "")[1] in JS_SUFFIXES
     if javascript and shadowed is not None:
         root_id = graph.find_by_qname(shadowed + "::" + root)
         namespace = graph.node(root_id) if root_id is not None else None
@@ -793,17 +681,29 @@ def _receiver_candidates(
     return list(dict.fromkeys(allowed))
 
 
-def _resolve_call_placeholders_native(graph: Graph) -> int:
-    """Run native graph-wide selection and apply its mutation plan."""
-    if plan_call_resolution is None:
-        raise RuntimeError("native call resolution is unavailable")
+@dataclass(slots=True)
+class ResolutionIndexes:
+    """Only string-based evidence can be shared across graph generations."""
 
+    tokens: dict[str, set[str]]
+    imports: dict[tuple[str, str], list[tuple[str, str]]]
+    parents: dict[str, set[str]]
+
+    @classmethod
+    def build(cls, graph: Graph) -> Self:
+        return cls(_build_import_tokens(graph), _build_imported_symbol_modules(graph), _receiver_parents(graph))
+
+
+def resolve_call_placeholders(
+    graph: Graph, indexes: ResolutionIndexes | None = None, visibility: ImportVisibility | None = None,
+) -> int:
+    """Run native graph-wide selection and apply its mutation plan."""
     caller_impl_ctx = _build_caller_impl_context(graph)
     by_name = _build_by_name(graph)
     candidate_index = _ReceiverCandidateIndex(graph, by_name)
-    import_tokens, imported_symbol_modules, receiver_parents = _take_shared_indexes(graph)
-    modules = ModuleResolver(graph, by_name, imported_symbol_modules,
-                             lambda module, caller, target: _module_matches_source(module, caller, target, exact=True))
+    indexes = indexes or ResolutionIndexes.build(graph)
+    visibility = visibility or ImportVisibility(graph, indexes.imports)
+    modules = ModuleResolver(visibility, by_name)
     node_records = [
         (
             node_id.value,
@@ -819,14 +719,13 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
     edge_records = []
     receiver_cache: dict[tuple[int, str], str | None] = {}
     let_maps: dict[int, dict[str, str]] = {}
-    visibility_cache: _VisibilityCache = {}
     constraints = []
     for edge_id, source, target, edge in graph.edge_records():
         # The planner reads CALLS only, including resolved calls for fan-in.
         # Structural/import evidence already travels in the dedicated indexes.
         if edge.kind != EdgeKind.CALLS:
             continue
-        target_node = graph.node(NodeId(target))
+        target_node = graph.node_by_value(target)
         bare = (
             target_node.qualified_name[6:]
             if target_node is not None
@@ -834,19 +733,19 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
             else ""
         )
         scope = edge.properties.get("call_scope")
-        receiver_type = (
-            _receiver_type_for_edge(
-                graph, NodeId(source), edge, caller_impl_ctx, receiver_cache, let_maps
-            )
-            if bare and edge.kind == EdgeKind.CALLS
-            else None
-        )
+        receiver_type = None
         allowed = None
-        if bare and edge.kind == EdgeKind.CALLS:
-            allowed = _receiver_candidates(graph, NodeId(source), edge, by_name.get(bare, []), bare, receiver_type,
-                                           imported_symbol_modules, receiver_parents, modules, visibility_cache, candidate_index)
+        if bare:
+            caller = NodeId(source)
+            receiver_type = _receiver_type_for_edge(
+                graph, caller, edge, caller_impl_ctx, receiver_cache, let_maps
+            )
+            allowed = _receiver_candidates(
+                graph, caller, edge, by_name.get(bare, []), bare, receiver_type,
+                indexes.parents, modules, candidate_index,
+            )
             if allowed is None:
-                allowed = _import_candidates(graph, NodeId(source), bare, by_name, imported_symbol_modules, modules, edge=edge, visibility_cache=visibility_cache)
+                allowed = _import_candidates(graph, caller, bare, modules, edge)
             if allowed is not None:
                 constraints.append((edge_id, [candidate.value for candidate in allowed]))
         edge_records.append(
@@ -864,13 +763,13 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
         )
     binding_records = [
         (uri, local, module, original)
-        for (uri, local), bindings in imported_symbol_modules.items()
+        for (uri, local), bindings in indexes.imports.items()
         for module, original in bindings
     ]
     resolutions, stale_edge_ids = plan_call_resolution(
         node_records,
         edge_records,
-        [(uri, sorted(tokens)) for uri, tokens in import_tokens.items()],
+        [(uri, sorted(tokens)) for uri, tokens in indexes.tokens.items()],
         binding_records,
         constraints,
     )
@@ -892,39 +791,24 @@ def _resolve_call_placeholders_native(graph: Graph) -> int:
             and not any(graph.out_neighbors(node_id))
             and not any(graph.in_neighbors(node_id))
         ]
-        for node_id in orphaned:
-            graph.remove_node(node_id)
+        graph.remove_nodes(orphaned)
     return len(resolutions)
 
 
-def resolve_call_placeholders(graph: Graph) -> int:
-    """Resolve call placeholders with the required native planner."""
-    return _resolve_call_placeholders_native(graph)
-
-
-
-
-
-def _take_shared_indexes(graph: Graph):
-    # A delta comparison owns this one-shot context. It contains strings only,
-    # never IDs from the other graph and is not retained after graph mutation.
-    shared = graph.__dict__.pop("_call_resolution_indexes", None)
-    if shared is not None:
-        return shared
-    return _build_import_tokens(graph), _build_imported_symbol_modules(graph), _receiver_parents(graph)
-
-
-def share_resolution_indexes(old: Graph, new: Graph) -> None:
+def shared_resolution_indexes(old: Graph, new: Graph) -> ResolutionIndexes | None:
     """Reuse immutable import/type evidence only when both snapshots agree."""
-    import json
-
     kinds = (EdgeKind.IMPORTS, EdgeKind.INHERITS, EdgeKind.IMPLEMENTS)
-    def signature(graph):
-        return [(graph.node(src).qualified_name, graph.node(dst).qualified_name,
-                 edge.kind, json.dumps(edge.properties, sort_keys=True))
-                for _, src, dst, edge in graph.edges_of_kind(*kinds)]
 
-    if signature(old) == signature(new):
-        shared = _take_shared_indexes(old)
-        old.__dict__["_call_resolution_indexes"] = shared
-        new.__dict__["_call_resolution_indexes"] = shared
+    def signature(graph: Graph) -> list[tuple]:
+        records = []
+        for _, src, dst, edge in graph.edges_of_kind(*kinds):
+            source, target = graph.node(src), graph.node(dst)
+            if source is None or target is None:
+                continue
+            records.append((
+                source.qualified_name, source.name, source.source_uri, source.kind,
+                target.qualified_name, target.name, edge.kind, edge.properties,
+            ))
+        return records
+
+    return ResolutionIndexes.build(old) if signature(old) == signature(new) else None

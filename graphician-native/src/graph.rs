@@ -1,14 +1,16 @@
 //! Compact indexed graph shared by native analysis algorithms.
 
+use crate::analysis::traversal::{ImpactRow, PathQuery, RankedPath};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub(crate) struct NativeEdge {
     pub(crate) target: usize,
     pub(crate) weight: f32,
-    pub(crate) kind: String,
+    pub(crate) kind: Arc<str>,
     pub(crate) confidence: f32,
     pub(crate) ambiguous: bool,
 }
@@ -26,23 +28,7 @@ pub struct NativeGraph {
 #[pymethods]
 impl NativeGraph {
     #[new]
-    #[pyo3(signature = (node_ids, edges, confidence_scores=None))]
-    pub fn new(
-        node_ids: Vec<u64>,
-        edges: Vec<(u64, u64, String, String)>,
-        confidence_scores: Option<Vec<f32>>,
-    ) -> PyResult<Self> {
-        if let Some(scores) = &confidence_scores {
-            if scores.len() != edges.len()
-                || scores
-                    .iter()
-                    .any(|score| !score.is_finite() || !(0.0..=1.0).contains(score))
-            {
-                return Err(PyValueError::new_err(
-                    "confidence_scores must match edges and contain finite values in [0, 1]",
-                ));
-            }
-        }
+    pub fn new(node_ids: Vec<u64>, edges: Vec<(u64, u64, String, String, f32)>) -> PyResult<Self> {
         let node_index: HashMap<u64, usize> = node_ids
             .iter()
             .enumerate()
@@ -53,48 +39,43 @@ impl NativeGraph {
         }
 
         let mut adjacency = vec![Vec::new(); node_ids.len()];
+        // Both directions and all edges of a kind share one label.
+        let mut kinds: HashSet<Arc<str>> = HashSet::new();
         let mut skipped_edges = 0usize;
         let mut reverse_adjacency = vec![Vec::new(); node_ids.len()];
-        for (edge_index, (source, target, kind, confidence)) in edges.into_iter().enumerate() {
-            let source_index = match node_index.get(&source) {
-                Some(&i) => i,
+        for (source, target, kind, confidence, score) in edges {
+            let ambiguous = match confidence.as_str() {
+                "extracted" if score == 1.0 => false,
+                "inferred" if (0.0..=1.0).contains(&score) => false,
+                "ambiguous" if score == 0.0 => true,
+                _ => return Err(PyValueError::new_err("invalid edge confidence or score")),
+            };
+            let (Some(&source_index), Some(&target_index)) =
+                (node_index.get(&source), node_index.get(&target))
+            else {
+                skipped_edges += 1;
+                continue;
+            };
+            let kind = match kinds.get(kind.as_str()) {
+                Some(shared) => Arc::clone(shared),
                 None => {
-                    skipped_edges += 1;
-                    continue;
+                    let shared = Arc::<str>::from(kind);
+                    kinds.insert(Arc::clone(&shared));
+                    shared
                 }
             };
-            let target_index = match node_index.get(&target) {
-                Some(&i) => i,
-                None => {
-                    skipped_edges += 1;
-                    continue;
-                }
-            };
-            let ambiguous = confidence.eq_ignore_ascii_case("ambiguous");
-            let confidence_weight = if confidence.eq_ignore_ascii_case("extracted") {
-                1.0
-            } else if confidence.eq_ignore_ascii_case("inferred") {
-                confidence_scores
-                    .as_ref()
-                    .map(|scores| scores[edge_index])
-                    .unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            adjacency[source_index].push(NativeEdge {
+            let edge = NativeEdge {
                 target: target_index,
-                weight: edge_kind_weight(&kind) * confidence_weight,
-                kind: kind.clone(),
-                confidence: confidence_weight,
+                weight: edge_kind_weight(&kind) * score,
+                kind,
+                confidence: score,
                 ambiguous,
-            });
+            };
             reverse_adjacency[target_index].push(NativeEdge {
                 target: source_index,
-                weight: edge_kind_weight(&kind) * confidence_weight,
-                kind,
-                confidence: confidence_weight,
-                ambiguous,
+                ..edge.clone()
             });
+            adjacency[source_index].push(edge);
         }
 
         for neighbors in &mut adjacency {
@@ -159,51 +140,27 @@ impl NativeGraph {
         )
     }
 
-    #[pyo3(signature = (start, target=None, max_hops=6, edge_kinds=None, min_confidence=0.0))]
-    pub fn paths(
-        &self,
-        start: u64,
-        target: Option<u64>,
-        max_hops: usize,
-        edge_kinds: Option<Vec<String>>,
-        min_confidence: f32,
-    ) -> PyResult<Vec<Vec<u64>>> {
-        crate::analysis::traversal::paths(
-            self,
-            start,
-            target,
-            max_hops,
-            edge_kinds.as_deref(),
-            min_confidence,
-        )
+    fn paths(&self, py: Python<'_>, query: PathQuery) -> PyResult<Vec<Vec<u64>>> {
+        py.allow_threads(|| crate::analysis::traversal::paths(self, query))
     }
 
     #[pyo3(signature = (start, max_hops=20))]
     pub fn max_depth(&self, start: u64, max_hops: usize) -> PyResult<usize> {
         crate::analysis::traversal::max_depth(self, start, max_hops)
     }
-    #[pyo3(signature = (start, target=None, max_hops=6, edge_kinds=None, min_confidence=0.0, limit=10, expansion_budget=200000))]
-    pub fn top_paths(
+    #[pyo3(signature = (query, *, limit=10, expansion_budget=200_000))]
+    fn top_paths(
         &self,
-        start: u64,
-        target: Option<u64>,
-        max_hops: usize,
-        edge_kinds: Option<Vec<String>>,
-        min_confidence: f32,
+        py: Python<'_>,
+        query: PathQuery,
         limit: usize,
         expansion_budget: usize,
-    ) -> PyResult<Vec<(Vec<u64>, f64, Vec<(String, f64)>)>> {
-        crate::analysis::traversal::top_paths(
-            self,
-            start,
-            target,
-            max_hops,
-            edge_kinds,
-            min_confidence,
-            limit,
-            expansion_budget,
-        )
+    ) -> PyResult<Vec<RankedPath>> {
+        py.allow_threads(|| {
+            crate::analysis::traversal::top_paths(self, query, limit, expansion_budget)
+        })
     }
+
     pub fn cyclic_components(&self) -> Vec<Vec<u64>> {
         crate::analysis::structure::cyclic_components(self)
     }
@@ -217,11 +174,7 @@ impl NativeGraph {
     }
 
     #[pyo3(signature = (seed, max_hops=4))]
-    pub fn impact(
-        &self,
-        seed: u64,
-        max_hops: usize,
-    ) -> PyResult<Vec<(u64, f32, usize, Vec<String>)>> {
+    pub fn impact(&self, seed: u64, max_hops: usize) -> PyResult<Vec<ImpactRow>> {
         crate::analysis::traversal::impact(self, seed, max_hops)
     }
 

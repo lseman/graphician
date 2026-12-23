@@ -5,13 +5,9 @@ import pytest
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
 @pytest.mark.parametrize("crlf", [False, True])
-def test_rust_exact_definition_source(tmp_path, native, crlf):
-    if native:
-        from graphician._extract.extractors import extract_rust_file as extract
-    else:
-        from graphician._extract.extractors import extract_rust_file as extract
+def test_rust_exact_definition_source(tmp_path, crlf):
+    from graphician._extract.extractors import extract_rust_file as extract
     definitions = {"run": "fn run() {\n work();\n}", "Box": "struct Box { value: i32 }",
                    "Choice": "enum Choice { One }", "Save": "trait Save { fn save(&self); }"}
     source = " ".join(definitions.values())

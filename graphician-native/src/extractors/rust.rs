@@ -5,8 +5,8 @@
 use pyo3::prelude::*;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
-use super::{children, result_to_dict, text};
 use super::{CallPlaceholder, ExtractedEdge, ExtractedNode, ExtractionResult};
+use super::{children, result_to_dict, text};
 use crate::{is_test_file_path, is_test_name};
 
 #[pyfunction]
@@ -98,22 +98,22 @@ pub fn extract_rust_file(
         for cap in m.captures {
             let cn = query.capture_names()[cap.index as usize];
             let node = cap.node;
-            let start = (node.start_position().row + 1) as usize;
-            let end = (node.end_position().row + 1) as usize;
-            let src_text = super::javascript::scope_source(node, source.as_ref());
+            let start = node.start_position().row + 1;
+            let end = node.end_position().row + 1;
+            let src_text = super::javascript::scope_source(node, source);
 
             match cn {
                 "function" | "signature" => {
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() {
                         continue;
                     }
 
                     // Determine scope
-                    let scope = rust_scope(&node, source.as_ref());
+                    let scope = rust_scope(&node, source);
                     let qn = if scope.is_empty() {
                         format!("{}::{}", file_qn_full, name)
                     } else {
@@ -159,7 +159,7 @@ pub fn extract_rust_file(
                     });
                     // Calls
                     if let Some(body) = node.child_by_field_name("body") {
-                        emit_calls(&body, source.as_ref(), &qn, &mut result);
+                        emit_calls(&body, source, &qn, &mut result);
                     }
                 }
                 "trait" | "struct" | "enum" => {
@@ -171,11 +171,11 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() {
                         continue;
                     }
-                    let scope = rust_scope(&node, source.as_ref());
+                    let scope = rust_scope(&node, source);
                     let owner = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .collect::<Vec<_>>()
@@ -204,8 +204,8 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
-                    let scope = rust_scope(&node, source.as_ref());
+                    let name = text(&name_node, source);
+                    let scope = rust_scope(&node, source);
                     let owner = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .collect::<Vec<_>>()
@@ -239,7 +239,7 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() {
                         continue;
                     }
@@ -267,11 +267,11 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() || name == "_" {
                         continue;
                     }
-                    let scope = rust_scope(&node, source.as_ref());
+                    let scope = rust_scope(&node, source);
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
@@ -306,11 +306,11 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() || name == "_" {
                         continue;
                     }
-                    let scope = rust_scope(&node, source.as_ref());
+                    let scope = rust_scope(&node, source);
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
@@ -345,11 +345,11 @@ pub fn extract_rust_file(
                     let Some(name_node) = node.child_by_field_name("name") else {
                         continue;
                     };
-                    let name = text(&name_node, source.as_ref());
+                    let name = text(&name_node, source);
                     if name.is_empty() {
                         continue;
                     }
-                    let scope = rust_scope(&node, source.as_ref());
+                    let scope = rust_scope(&node, source);
                     let qn = std::iter::once(file_qn_full.as_str())
                         .chain(scope.iter().map(String::as_str))
                         .chain(std::iter::once(name.as_str()))
@@ -383,25 +383,13 @@ pub fn extract_rust_file(
     }
 
     // Extract impl blocks and methods
-    impl_extract(
-        &root,
-        &file_qn_full,
-        file_path,
-        source.as_ref(),
-        &mut result,
-    );
+    impl_extract(&root, &file_qn_full, file_path, source, &mut result);
 
     // Extract macro_rules! definitions
-    extract_macros(
-        &root,
-        &file_qn_full,
-        file_path,
-        source.as_ref(),
-        &mut result,
-    );
+    extract_macros(&root, &file_qn_full, file_path, source, &mut result);
 
     // Extract use imports
-    emit_imports_rust(&root, &file_qn_full, source.as_ref(), &mut result);
+    emit_imports_rust(&root, &file_qn_full, source, &mut result);
 
     result_to_dict(py, &result)
 }
@@ -457,8 +445,8 @@ fn impl_extract(
                                 .iter()
                                 .any(|n| n.qualified_name == qn && n.kind == "class")
                             {
-                                let start = (impl_node.start_position().row + 1) as usize;
-                                let end = (impl_node.end_position().row + 1) as usize;
+                                let start = impl_node.start_position().row + 1;
+                                let end = impl_node.end_position().row + 1;
                                 result.nodes.push(ExtractedNode {
                                     kind: "class".to_string(),
                                     qualified_name: qn.clone(),
@@ -548,8 +536,8 @@ fn extract_macros(
                     if let Some(name_node) = cap.node.child_by_field_name("name") {
                         let name = text(&name_node, source);
                         if !name.is_empty() {
-                            let start = (cap.node.start_position().row + 1) as usize;
-                            let end = (cap.node.end_position().row + 1) as usize;
+                            let start = cap.node.start_position().row + 1;
+                            let end = cap.node.end_position().row + 1;
                             let scope = rust_scope(&cap.node, source);
                             let qn = std::iter::once(file_qn)
                                 .chain(scope.iter().map(String::as_str))

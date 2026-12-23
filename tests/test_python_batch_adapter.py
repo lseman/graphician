@@ -19,8 +19,7 @@ def canonical(graph):
         map(lambda row: json.dumps(row, sort_keys=True), edges))
 
 
-@pytest.mark.parametrize("native", [True])
-def test_batch_matches_single_extraction_with_custom_identities(tmp_path, monkeypatch, native):
+def test_batch_matches_single_extraction_with_custom_identities(tmp_path, monkeypatch):
     paths, qnames, source_paths = [], {}, {}
     for folder, module in [("left", "json"), ("right", "hashlib")]:
         path = tmp_path / folder / "shared.py"

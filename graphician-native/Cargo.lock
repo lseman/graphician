@@ -95,6 +95,7 @@ dependencies = [
  "pyo3-ffi",
  "rand",
  "rayon",
+ "regex",
  "serde_json",
  "tree-sitter",
  "tree-sitter-cpp",

@@ -1,16 +1,11 @@
 """C++ include dependencies are retained independently of namespace definitions."""
 
-import pytest
 
 from graphician.core import Graph
 
 
-@pytest.mark.parametrize("native", [True])
-def test_cpp_literal_includes_and_namespaces(tmp_path, native):
-    if native:
-        from graphician._extract.extractors import extract_cpp_file as extract
-    else:
-        from graphician._extract.extractors import extract_cpp_file as extract
+def test_cpp_literal_includes_and_namespaces(tmp_path):
+    from graphician._extract.extractors import extract_cpp_file as extract
     path = tmp_path / "sample.cpp"
     path.write_text('''#include <vector>
 #if FEATURE

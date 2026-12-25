@@ -15,6 +15,7 @@ import logging
 import math
 import sqlite3
 import zlib
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,6 @@ from typing import Any
 from ..core.edge import Confidence, Edge, EdgeKind
 from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
-from ..core.id import NodeId
 from ..core.node import Node, NodeKind
 from .embeddings.local import (
     DEFAULT_EMBEDDING_MODEL,
@@ -82,6 +82,30 @@ def parse_confidence(conf_class: str, confidence: float) -> Confidence:
         return Confidence.AMBIGUOUS
     else:
         return Confidence.INFERRED
+
+def _restored_edges(rows: Iterable[sqlite3.Row]) -> Iterator[tuple[int, int, Edge]]:
+    """Decode edge rows, parsing each distinct evidence record once.
+
+    Most edges share a small set of kinds and property strings.
+    """
+    kinds: dict[str, EdgeKind] = {}
+    evidence: dict[tuple[str, float, str], tuple[Confidence, dict[str, Any], bool]] = {}
+    for source, target, kind_name, conf_class, score, text, valid_from, valid_to in rows:
+        kind = kinds.get(kind_name)
+        if kind is None:
+            kind = kinds[kind_name] = EdgeKind(kind_name)
+        key = conf_class, score, text
+        known = evidence.get(key)
+        if known is None:
+            confidence = parse_confidence(conf_class or "extracted", score)
+            properties = edge_properties(text, confidence, score)
+            nested = any(isinstance(value, (dict, list)) for value in properties.values())
+            known = evidence[key] = confidence, properties, nested
+        confidence, properties, nested = known
+        # Every edge owns its properties, because callers may edit them.
+        properties = edge_properties(text, confidence, score) if nested else properties.copy()
+        yield source, target, Edge.restored(kind, confidence, properties, valid_from, valid_to)
+
 
 # Smaller savings do not justify rewriting the file after an update.
 _SPARSE_BYTES = 16 * 1024 * 1024
@@ -670,31 +694,34 @@ class GraphStore:
                 continue
         return self.load_graph() if with_edges else self.load_search_graph()
 
-    def _load_nodes(self) -> tuple[Graph, dict[int, NodeId]]:
+    def _load_nodes(self) -> tuple[Graph, dict[int, int]]:
+        """Load nodes and map database IDs to graph node indexes."""
         graph = Graph()
-        database_to_id: dict[int, NodeId] = {}
-        for row in self._conn.execute("SELECT * FROM nodes ORDER BY id"):
-            database_to_id[int(row["id"])] = graph.add_node(self._row_to_node(row))
-        return graph, database_to_id
+        database_ids: list[int] = []
+
+        def nodes() -> Iterator[Node]:
+            for row in self._conn.execute("SELECT * FROM nodes ORDER BY id"):
+                database_ids.append(row["id"])
+                yield self._row_to_node(row)
+
+        graph.extend_nodes(nodes())
+        # Qualified names are unique, so rows and node indexes align.
+        return graph, {database_id: index for index, database_id in enumerate(database_ids)}
 
     @gc_paused()
     def load_graph(self) -> Graph:
         """Load a graph from the database."""
-
-        graph, database_to_id = self._load_nodes()
-
-        # Load edges using qname mapping
-        edge_rows = self._conn.execute("SELECT * FROM edges ORDER BY id").fetchall()
-        for row in edge_rows:
-            edge = self._edge_row_to_edge(row)
-            src_id = database_to_id.get(int(row["src_id"]))
-            dst_id = database_to_id.get(int(row["dst_id"]))
-            if src_id is not None and dst_id is not None:
-                graph.add_edge(src_id, dst_id, edge)
-
+        graph, index = self._load_nodes()
+        rows = self._conn.execute(
+            "SELECT src_id, dst_id, kind, conf_class, confidence, properties, valid_from, valid_to "
+            "FROM edges ORDER BY id"
+        )
+        graph.extend_edges(
+            (index.get(source), index.get(target), edge)
+            for source, target, edge in _restored_edges(rows)
+        )
         logger.info("Loaded graph: %d nodes, %d edges", graph.node_count(), graph.edge_count())
         return graph
-
 
     def _row_to_node(self, row: sqlite3.Row) -> Node:
         """Convert a database row to a Node."""

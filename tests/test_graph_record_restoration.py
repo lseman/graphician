@@ -52,3 +52,37 @@ def test_record_restoration_matches_scalar_order_aliases_parallel_edges_and_loop
     assert actual.edge_count() == 0
     new = actual.add_node(Node.new(NodeKind.FUNCTION, 'new'))
     assert new.value == 2
+
+
+def test_loaded_edges_own_their_evidence_and_track_scores(tmp_path):
+    from graphician.persistence.store import GraphStore
+
+    graph = Graph()
+    first = graph.add_node(Node.new(NodeKind.FUNCTION, 'app::first'))
+    second = graph.add_node(Node.new(NodeKind.FUNCTION, 'app::second'))
+    for _ in range(2):
+        graph.add_edge(first, second, Edge(EdgeKind.CALLS, Confidence.INFERRED,
+                                           {'score': .7, 'sites': [{'line': 1}]}))
+    with GraphStore(tmp_path / 'graph.db') as store:
+        store.save_graph(graph)
+        loaded = store.load_graph()
+    assert graph_to_payload(loaded) == graph_to_payload(graph)
+    one, other = (edge for _, _, _, edge in loaded.edge_records())
+    one.properties['sites'][0]['line'] = 9
+    assert other.properties['sites'] == [{'line': 1}]
+    one._watch_native_snapshot(loaded, 0)
+    revision = loaded._native_revision
+    one.properties['score'] = .2
+    assert loaded._native_revision == revision + 1
+    assert other.score() == .7
+
+
+@pytest.mark.parametrize(('name', 'expected'), [
+    ('HTTPRequestParser', 'http request parser'), ('extract_dir', 'extract dir'),
+    ('utf8Decode', 'utf 8 decode'), ('src/app.py::load', 'src app py load'),
+    ('naïveCafé', 'na ve caf'), ('a\x1fb\x7f', 'a b'), ('', ''),
+])
+def test_identifier_normalization(name, expected):
+    from graphician.core.normalize import _normalize_identifier
+
+    assert _normalize_identifier(name) == expected

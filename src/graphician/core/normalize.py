@@ -32,6 +32,10 @@ _BOUNDARY_RE = re.compile(
 
 # Non-alnum → space (applied after boundary insertion)
 _NON_ALNUM_RE = re.compile(r"[^a-zA-Z0-9]")
+_ASCII_NON_ALNUM = {code: " " for code in range(128) if not chr(code).isalnum()}
+
+# Every boundary above needs an ASCII capital or digit on one side.
+_MAY_SPLIT_RE = re.compile(r"[A-Z0-9]")
 
 
 @functools.lru_cache(maxsize=2048)
@@ -41,6 +45,6 @@ def _normalize_identifier(name: str) -> str:
     Splits on camelCase boundaries, acronym transitions, and
     digit/letter transitions. Uses lookaround assertions and an LRU cache.
     """
-    s = _BOUNDARY_RE.sub(" ", name)
-    s = _NON_ALNUM_RE.sub(" ", s)
+    s = _BOUNDARY_RE.sub(" ", name) if _MAY_SPLIT_RE.search(name) else name
+    s = s.translate(_ASCII_NON_ALNUM) if s.isascii() else _NON_ALNUM_RE.sub(" ", s)
     return " ".join(s.lower().split())

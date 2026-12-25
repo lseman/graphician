@@ -77,26 +77,44 @@ class Graph:
         interface snapshots, which are never queried as search graphs.
         """
         graph = cls(search_names=search_names)
-        for node in nodes:
-            if search_names or node.qualified_name in graph._by_qname:
-                graph.add_node(node)
-            else:
-                node_id = graph._next_node_id
-                graph._next_node_id += 1
-                graph._nodes[node_id] = node
-                graph._by_qname[node.qualified_name] = node_id
-        for source, target, edge in edges:
-            source_id = graph._by_qname.get(source)
-            target_id = graph._by_qname.get(target)
-            if source_id is None or target_id is None:
-                continue
-            edge_id = graph._next_edge_id
-            graph._next_edge_id += 1
-            graph._edges[edge_id] = source_id, target_id, edge
-            graph._out[source_id].append((target_id, edge_id))
-            graph._in[target_id].append((source_id, edge_id))
-        graph._invalidate_native_snapshot()
+        graph.extend_nodes(nodes)
+        by_qname = graph._by_qname
+        graph.extend_edges((by_qname.get(source), by_qname.get(target), edge)
+                           for source, target, edge in edges)
         return graph
+
+    def extend_nodes(self, nodes: Iterable[Node]) -> None:
+        """Add nodes in order, invalidating derived caches once per batch."""
+        by_qname, stored, search_names = self._by_qname, self._nodes, self.search_names
+        for node in nodes:
+            qname = node.qualified_name
+            if qname in by_qname:
+                self.add_node(node)
+                continue
+            node_id = self._next_node_id
+            self._next_node_id += 1
+            stored[node_id] = node
+            by_qname[qname] = node_id
+            if search_names and node.normalized_name is None:
+                node.normalized_name = _normalize_identifier(node.name)
+                node.normalized_qname = _normalize_identifier(qname)
+        self._invalidate_native_snapshot()
+
+    def extend_edges(self, edges: Iterable[tuple[int | None, int | None, Edge]]) -> None:
+        """Add edges between node indexes in order, skipping dangling ones.
+
+        Invalidates derived caches once per batch.
+        """
+        edge_id, stored, outgoing, incoming = self._next_edge_id, self._edges, self._out, self._in
+        for source, target, edge in edges:
+            if source is None or target is None:
+                continue
+            stored[edge_id] = source, target, edge
+            outgoing[source].append((target, edge_id))
+            incoming[target].append((source, edge_id))
+            edge_id += 1
+        self._next_edge_id = edge_id
+        self._invalidate_native_snapshot()
 
     # ── Node operations ──────────────────────────────────────────────
 

@@ -199,6 +199,17 @@ class Edge:
         self._wrap_properties()
 
     @staticmethod
+    def restored(kind: EdgeKind, confidence: Confidence, properties: dict[str, Any],
+                 valid_from: str | None, valid_to: str | None) -> Edge:
+        """Build a stored edge without the change tracking of attribute assignment."""
+        edge = object.__new__(Edge)
+        edge.__dict__.update(kind=kind, confidence=confidence, properties=properties,
+                             valid_from=valid_from, valid_to=valid_to)
+        if confidence is Confidence.INFERRED:
+            edge.__dict__["properties"] = _ScoreProperties(properties, edge)
+        return edge
+
+    @staticmethod
     def extracted(kind: EdgeKind) -> Edge:
         return Edge(kind=kind, confidence=Confidence.EXTRACTED)
 

@@ -185,15 +185,21 @@ def _split_exclude_patterns(patterns: set[str]) -> tuple[frozenset[str], tuple[r
     return frozenset(literals), tuple(globs)
 
 
-def _is_ignored(path: Path | str, rules: list[_IgnoreRule], *, is_dir: bool = False) -> bool:
-    """Apply compiled gitignore-style patterns, including later negation."""
-    value = os.path.normcase(path.as_posix() if isinstance(path, Path) else path)
+def _deciding_rule(value: str, rules: list[_IgnoreRule], inherited: int, *, is_dir: bool = False) -> int:
+    """Return the index of the last rule matching ``value``, or -1.
+
+    The last match decides. A rule that matches a directory matches everything
+    below it, so only rules after ``inherited``, the parent's deciding rule,
+    can change the answer.
+    """
+    value = os.path.normcase(value)
     parts = tuple(value.split("/"))
-    ignored = False
-    for rule in rules:
-        if rule.matches(value, parts, is_dir=is_dir):
-            ignored = not rule.negated
-    return ignored
+    for index in range(len(rules) - 1, inherited, -1):
+        rule = rules[index]
+        # For a file, these rules only look at its parent directories.
+        if (is_dir or not rule.directory_only) and rule.matches(value, parts, is_dir=is_dir):
+            return index
+    return inherited
 
 
 def _is_test_symbol(path: Path, name: str) -> bool:
@@ -344,12 +350,15 @@ class ExtractionPipeline:
         # of their files are retained.
         exclude_literals, exclude_globs = _split_exclude_patterns(exclude)
         rules = _compile_ignore_patterns(ignore_patterns)
-        can_prune_ignored = not any(rule.negated for rule in rules)
+        # An ignored directory can be skipped unless a later rule includes files again.
+        last_negated = max((index for index, rule in enumerate(rules) if rule.negated), default=-1)
+        deciding = {"": -1}
         supported_extensions = self.registry.supported_extensions() | DOCUMENT_SUFFIXES
         for directory, dirnames, filenames in os.walk(root, topdown=True):
             relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
             prefix = "" if relative_dir == "." else relative_dir + "/"
-            dirnames[:] = [
+            inherited = deciding.pop(prefix)
+            kept = [
                 name
                 for name in dirnames
                 if (os.path.normcase(name) not in exclude_literals
@@ -358,14 +367,20 @@ class ExtractionPipeline:
                         and not os.path.isfile(os.path.join(directory, name, "pyvenv.cfg"))
                         and not os.path.isdir(os.path.join(directory, name, "conda-meta"))))
                 and not any(glob.match(os.path.normcase(name)) for glob in exclude_globs)
-                and not (can_prune_ignored and _is_ignored(prefix + name, rules, is_dir=True))
             ]
+            dirnames.clear()
+            for name in kept:
+                rule = _deciding_rule(prefix + name, rules, inherited, is_dir=True)
+                if rule < 0 or rules[rule].negated or rule < last_negated:
+                    dirnames.append(name)
+                    deciding[f"{prefix}{name}/"] = rule
             directory_path = Path(directory)
             for filename in filenames:
                 if (os.path.splitext(filename)[1].lower() not in supported_extensions
                         and filename.lower() not in MANIFEST_NAMES):
                     continue
-                if _is_ignored(prefix + filename, rules):
+                rule = _deciding_rule(prefix + filename, rules, inherited)
+                if rule >= 0 and not rules[rule].negated:
                     continue
                 files.append(directory_path / filename)
 

@@ -7,13 +7,16 @@ import os
 import struct
 import subprocess
 import sys
+from argparse import Namespace
 
 import pytest
 
 from graphician.core import Graph, Node, NodeKind
+from graphician.interfaces import cli
 from graphician.interfaces.threads import limit_command_threads
 from graphician.persistence import store as store_module
 from graphician.persistence.embeddings.local import (
+    DEFAULT_EMBEDDING_MODEL,
     decode_embedding,
     embedding_layout,
     encode_embedding,
@@ -123,3 +126,20 @@ def test_thread_defaults(monkeypatch, command, expected):
     monkeypatch.setenv("OMP_NUM_THREADS", "7")
     limit_command_threads(command)
     assert os.environ["OMP_NUM_THREADS"] == "7"
+
+
+def test_embed_command_refreshes_the_built_in_model(store, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "build_local_embeddings", lambda *_: pytest.fail("needs sentence-transformers"))
+    store.clear_embeddings()
+    cli.cmd_embed(Namespace(db=str(store.db_path), model=DEFAULT_EMBEDDING_MODEL))
+    assert json.loads(capsys.readouterr().out) == {"model": DEFAULT_EMBEDDING_MODEL, "indexed": 2}
+    assert dict(store.embedding_models()) == {DEFAULT_EMBEDDING_MODEL: 2}
+
+
+@pytest.mark.parametrize("terminal", [True, False])
+def test_tool_output_is_indented_only_for_a_terminal(store, monkeypatch, capsys, terminal):
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal, raising=False)
+    cli.cmd_tool(Namespace(db=str(store.db_path), operation="search", params='{"query": "first"}'))
+    output = capsys.readouterr().out
+    assert json.loads(output)["operation"] == "search"
+    assert (output.count("\n") > 1) is terminal

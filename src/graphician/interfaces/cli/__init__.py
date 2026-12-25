@@ -47,6 +47,7 @@ from ...extraction.pipeline import ExtractionPipeline
 from ...extraction.rust_analyzer import RustAnalyzerOptions, enrich_with_rust_analyzer
 from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
+from ...persistence.embeddings.local import DEFAULT_EMBEDDING_MODEL
 from ...persistence.store import GraphStore
 from ..threads import limit_math_threads
 from .arguments import GENERIC_OPERATIONS, LANG_FLAGS, create_parser
@@ -767,7 +768,11 @@ def cmd_tool(args: argparse.Namespace) -> None:
         params,
     )
 
-    print(json.dumps(result, indent=2))
+    # Indentation is a quarter of the output, and agents pay for it.
+    if sys.stdout.isatty():
+        print(json.dumps(result, indent=2))
+    else:
+        print(json.dumps(result, separators=(",", ":")))
 
 
 def cmd_worker(args: argparse.Namespace) -> None:
@@ -820,6 +825,9 @@ def cmd_rebuild_fts(args: argparse.Namespace) -> None:
 
 def cmd_embed(args: argparse.Namespace) -> None:
     with _load_store(args) as store:
+        if args.model == DEFAULT_EMBEDDING_MODEL:
+            print(json.dumps({"model": args.model, "indexed": store.rebuild_embeddings()}))
+            return
         vectors = build_local_embeddings(store.load_graph(), args.model)
         store.save_embeddings(args.model, vectors)
         print(json.dumps({"model": args.model, "indexed": len(vectors)}))

@@ -1,5 +1,7 @@
 """Discovery must retain real source beneath ignored binary basenames."""
 
+import itertools
+import random
 import subprocess
 from pathlib import Path
 
@@ -8,7 +10,16 @@ import pytest
 from graphician.core import EdgeKind, NodeKind
 from graphician.extraction.languages import Language, LanguageRegistry
 from graphician.extraction.module_paths import ModulePathIndex
-from graphician.extraction.pipeline import ExtractionPipeline, _compile_ignore_patterns, _is_ignored
+from graphician.extraction.pipeline import ExtractionPipeline, _compile_ignore_patterns
+
+
+def _is_ignored(path, rules, *, is_dir=False):
+    """Apply every rule in order; discovery must agree while testing fewer."""
+    ignored = False
+    for rule in rules:
+        if rule.matches(path, tuple(path.split("/")), is_dir=is_dir):
+            ignored = not rule.negated
+    return ignored
 
 
 def write(root, name, text="def run():\n    pass\n"):
@@ -60,7 +71,7 @@ def test_ignore_matching_agrees_with_git_on_anchoring_and_directory_globs(tmp_pa
     assert output.returncode in (0, 1), output.stderr
     git_ignored = set(output.stdout.splitlines())
     rules = _compile_ignore_patterns(patterns.splitlines())
-    assert {path for path in paths if _is_ignored(Path(path), rules)} == git_ignored
+    assert {path for path in paths if _is_ignored(path, rules)} == git_ignored
 
 
 def test_directory_only_rule_does_not_exclude_a_file_with_the_same_name(tmp_path):
@@ -95,6 +106,46 @@ def test_ignored_tree_is_pruned_before_walking(tmp_path, monkeypatch):
     monkeypatch.setattr("graphician.extraction.pipeline.os.walk", walk)
     assert ExtractionPipeline(LanguageRegistry()).discover_files(tmp_path) == [kept]
     assert visited == ["."]
+
+
+def test_discovery_agrees_with_applying_every_rule_in_order(tmp_path):
+    names = ["a", "b", "gen"]
+    paths = [f"{'/'.join(parts)}/{leaf}" for depth in (1, 2, 3)
+             for parts in itertools.product(names, repeat=depth) for leaf in ("x.py", "keep.py")]
+    for path in ["x.py", "keep.py", *paths]:
+        write(tmp_path, path, "")
+    patterns = ["a", "a/", "/a", "/a/", "a/b", "a/*", "a/**", "**/gen", "gen/", "g*/", "*.py", "x.py", "keep.*",
+                "/b/gen/", "b/**/x.py", "a/b/keep.py", "/x.py", "[ab]", "?/gen"]
+    pipeline = ExtractionPipeline(LanguageRegistry())
+    choose = random.Random(7)
+    kept_some = 0
+    for _ in range(300):
+        lines = [choose.choice(["", "", "!"]) + choose.choice(patterns) for _ in range(choose.randint(1, 6))]
+        (tmp_path / ".gitignore").write_text("\n".join(lines))
+        rules = _compile_ignore_patterns(lines)
+        expected = {path for path in ["x.py", "keep.py", *paths] if not _is_ignored(path, rules)}
+        found = {path.relative_to(tmp_path).as_posix() for path in pipeline.discover_files(tmp_path)}
+        assert found == expected, lines
+        kept_some += 0 < len(expected) < len(paths)
+    assert kept_some > 100
+
+
+def test_ignored_tree_is_pruned_despite_an_earlier_exception(tmp_path, monkeypatch):
+    import os
+
+    write(tmp_path, ".gitignore", "*.log\n!keep.py\ngenerated/\n")
+    write(tmp_path, "generated/deep/keep.py")
+    kept = write(tmp_path, "keep.py")
+    original, visited = os.walk, []
+
+    def walk(*args, **kwargs):
+        for entry in original(*args, **kwargs):
+            visited.append(entry[0])
+            yield entry
+
+    monkeypatch.setattr("graphician.extraction.pipeline.os.walk", walk)
+    assert ExtractionPipeline(LanguageRegistry()).discover_files(tmp_path) == [kept]
+    assert visited == [str(tmp_path)]
 
 
 @pytest.mark.parametrize("extension,language,source", [

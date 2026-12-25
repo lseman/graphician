@@ -151,7 +151,7 @@ class GraphicianMCP:
                     "content": [
                         {
                             "type": "text",
-                            "text": json.dumps(result, indent=2),
+                            "text": json.dumps(result, separators=(",", ":")),
                         }
                     ],
                 },

@@ -18,6 +18,9 @@ from .detection import DiffHunk, _parse_diff
 _SYMBOLS = {NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS}
 _DEPENDENCIES = {EdgeKind.CALLS, EdgeKind.IMPORTS, EdgeKind.DEPENDS_ON,
                  EdgeKind.INHERITS, EdgeKind.IMPLEMENTS}
+# Listing every test of a well-covered symbol crowds out the rest of a review.
+_MAX_TESTS = 10
+_MAX_INDIRECT_TESTS = 3
 _MODES = {"worktree", "committed", "staged", "unstaged"}
 
 
@@ -237,7 +240,8 @@ def analyze_git_changes(
             for test_node, distance in nearest_tests(graph, nid)]
         if not changed_node.properties.get("is_test"):
             (covered if tests or indirect else missing).append(
-                {**entry, "tests": tests, "indirect_tests": indirect})
+                {**entry, "test_count": len(tests), "tests": tests[:_MAX_TESTS],
+                 "indirect_tests": indirect[:_MAX_INDIRECT_TESTS]})
         callers = sum(edge.kind in _DEPENDENCIES for _, edge in graph.in_neighbors(nid))
         score = min(10.0, 1.0 + min(callers, 10) * 0.5 + (0 if tests else 0.5 if indirect else 1.0))
         assessments.append({**entry, "risk_score": score, "caller_count": callers,
@@ -256,7 +260,8 @@ def analyze_git_changes(
         changed_symbols=symbols[:top], changed_symbols_count=len(symbols),
         changed_nodes=[n.value for n in sorted(seeds, key=lambda n: n.value)][:top],
         impacted=impacts[:top], impacted_count=len(impacts),
-        test_coverage={"covered": covered, "missing": missing, "missing_count": len(missing)},
+        test_coverage={"covered": covered[:top], "covered_count": len(covered),
+                       "missing": missing[:top], "missing_count": len(missing)},
         affected_flows={"hits": flows[:top], "total": len(flows), "truncated": len(flows) > top},
         risk_score=None if partial else risk,
         risk="unknown" if partial else "high" if risk >= 7 else "medium" if risk >= 3 else "low",

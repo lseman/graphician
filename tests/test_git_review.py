@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from graphician.analysis.changes.detection import _parse_diff
+from graphician.analysis.changes.git_review import analyze_git_changes
 from graphician.core import Edge, EdgeKind, Graph, Node, NodeKind
 from graphician.interfaces.cli.response import tool_response
 from graphician.interfaces.transport.mcp import GraphicianMCP
@@ -183,3 +184,22 @@ def test_insertion_inside_symbol_and_indexed_subdirectory(review_repo):
     result = call(db)
     assert result['changed_files'] == ['app.py']
     assert result['analysis_state'] == 'complete'
+
+
+def test_well_tested_symbols_report_a_count_and_a_sample(tmp_path):
+    source = "def run():\n    return 1\n"
+    (tmp_path / "app.py").write_text(source)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                    "commit", "-qm", "first"], check=True)
+    graph = Graph()
+    run = graph.add_node(Node.new(NodeKind.FUNCTION, "app::run").with_source("app.py", 1, 2))
+    for index in range(25):
+        test = graph.add_node(Node.new(NodeKind.FUNCTION, f"tests::test_{index}"))
+        graph.add_edge(run, test, Edge.extracted(EdgeKind.TESTED_BY))
+    (tmp_path / "app.py").write_text(source.replace("1", "2"))
+    coverage = analyze_git_changes(graph, "HEAD", repo_root=tmp_path)["test_coverage"]
+    assert (coverage["covered_count"], coverage["missing_count"]) == (1, 0)
+    assert coverage["covered"][0]["test_count"] == 25
+    assert len(coverage["covered"][0]["tests"]) == 10

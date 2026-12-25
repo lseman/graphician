@@ -674,6 +674,13 @@ Calls that jedi could not resolve are not scored. Subclass overrides are linked 
 the declared type's method. An edit that changes an attribute's type, or what a
 special method returns, rebuilds the graph instead of patching it.
 
+Python calls into a PyO3 module link to the Rust function, method or `#[new]`
+constructor they run. The link needs an import of the compiled module, directly,
+through a re-export or `import_module("...")`, and a matching `#[pymodule]`
+registration; a shared name is not enough. A `.pyi` stub supplies types and then
+leads to the Rust code. Of the 80 native calls executed by Graphician's tests, 71
+are linked. Functions passed as arguments and called through a parameter are not.
+
 `evaluate/configs/requests.toml` adds twelve source-verified development queries
 against a pinned Requests revision, including exact method labels. Reports keep
 symbol MRR separate from file MRR and state how many symbol-labeled queries were

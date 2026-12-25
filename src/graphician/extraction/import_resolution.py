@@ -6,6 +6,7 @@ from pathlib import Path
 from .._extract import ImportScopes
 from ..core import EdgeKind, Graph, Node, NodeId, NodeKind
 from .module_paths import JS_SUFFIXES, ModulePathIndex, module_matches_source
+from .native_modules import NativeModules
 
 
 class ImportVisibility:
@@ -96,6 +97,7 @@ class ModuleResolver:
                 wildcard |= bool(edge.properties.get("type_reexport_all"))
             if isinstance(names, dict) and (names or wildcard):
                 self.forwards.setdefault(owner.source_uri, []).append((module, names, wildcard))
+        self.native = NativeModules(graph)
         self.module_files: dict[tuple[str, str], list[Node]] = {}
         self.cache: dict[tuple[str, str, str], list[NodeId]] = {}
 
@@ -118,6 +120,11 @@ class ModuleResolver:
                                                 for file in self.files_by_uri[uri]]
             python = Path(source).suffix in {".py", ".pyi"}
             head, _, member = name.partition(".")
+            if python and not self.module_files[module_key]:
+                native = self.native.find(reference, name)
+                if native is not None:
+                    targets.add(native)
+                    continue
             if python and member and not self.module_files[module_key]:
                 pending.append((source, reference.rstrip(".") + "." + head, member))
             for file in self.module_files[module_key]:
@@ -242,7 +249,10 @@ class ModuleResolver:
                 node = self.graph.node(current)
                 if node is None:
                     continue
-                method = self.graph.find_by_qname(node.qualified_name + "::" + name)
+                if current in self.native.methods:
+                    method = self.native.methods[current].get(name)
+                else:
+                    method = self.graph.find_by_qname(node.qualified_name + "::" + name)
                 if method is not None:
                     found.add(method)
                     continue

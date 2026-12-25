@@ -45,6 +45,16 @@ def _dotted_tail(node: ast.expr) -> str:
     return node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ""
 
 
+def _imported_module(call: ast.Call) -> str | None:
+    """Read ``import_module("a.b")`` and ``import_module(".b", __name__)``."""
+    match call.args:
+        case [ast.Constant(value=str(name))] if name and not name.startswith("."):
+            return name
+        case [ast.Constant(value=str(name)), ast.Name(id="__name__" | "__package__")] if name:
+            return name
+    return None
+
+
 def _value(node: ast.expr | None) -> str:
     """Reduce an expression to what decides its type."""
     match node:
@@ -60,6 +70,8 @@ def _value(node: ast.expr | None) -> str:
             return UNKNOWN if root == UNKNOWN else f"({root}).{attr}" if root == LITERAL else f"{root}.{attr}"
         case ast.Call(func=func, args=args):
             callee = _value(func)
+            if callee.rpartition(".")[2] == "import_module" and (module := _imported_module(node)):
+                return f"__module({callee}, {module!r})"
             argument = _value(args[0]) if callee in ARGUMENT_CALLS and args else ""
             return UNKNOWN if callee == UNKNOWN else f"{callee}({argument})"
         case ast.Subscript(value=base, slice=index):

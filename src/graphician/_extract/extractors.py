@@ -208,6 +208,10 @@ def extract_rust_file(
 ) -> None:
     """Parse a Rust source file using the Rust-accelerated extractor."""
     _extract_file(path, graph, "rust", _rust_extract_rust, file_qn=file_qn, source_path=source_path)
+    from graphician.extraction.languages.parsers.pyo3_exports import apply_pyo3_exports
+
+    apply_pyo3_exports(graph, file_qn or f"file::{(source_path or path).stem}",
+                       source_bytes(path).decode("utf-8", errors="replace"))
 
 
 def extract_typescript_file(

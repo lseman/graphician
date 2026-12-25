@@ -735,6 +735,7 @@ def resolve_call_placeholders(
     receiver_cache: dict[tuple[int, str], str | None] = {}
     let_maps: dict[int, dict[str, str]] = {}
     constraints = []
+    native_calls = set()
     for edge_id, source, target, edge in graph.edge_records():
         # The planner reads CALLS only, including resolved calls for fan-in.
         # Structural/import evidence already travels in the dedicated indexes.
@@ -763,6 +764,16 @@ def resolve_call_placeholders(
                 )
             if allowed is None:
                 allowed = _import_candidates(graph, caller, bare, modules, edge)
+            if python_receivers.is_python(caller):
+                if (not allowed and not edge.properties.get("call_receiver")
+                        and bare not in edge.properties.get("call_shadowed_bindings", [])):
+                    allowed = python_receivers.function(caller, bare) or allowed
+                if allowed and modules.native.exports:
+                    allowed = list(dict.fromkeys(map(modules.native.called, allowed)))
+                    # Only import evidence can lead out of Python; a type
+                    # guessed from a variable's name cannot.
+                    if receiver_type is None and any(map(modules.native.is_native, allowed)):
+                        native_calls.add(edge_id)
             if allowed is not None:
                 constraints.append((edge_id, [candidate.value for candidate in allowed]))
         edge_records.append(
@@ -791,13 +802,15 @@ def resolve_call_placeholders(
         constraints,
     )
 
-    for _edge_id, source, target, tag, structural in resolutions:
+    for edge_id, source, target, tag, structural in resolutions:
         resolved = (
             Edge.extracted(EdgeKind.CALLS)
             if structural
             else Edge.inferred(EdgeKind.CALLS, 0.7)
         )
         resolved.properties["resolved_from"] = f"call_placeholder::{tag}"
+        if edge_id in native_calls:
+            resolved.properties["cross_language"] = True
         graph.add_edge(NodeId(source), NodeId(target), resolved)
     if stale_edge_ids:
         graph.remove_edges_by_id([EdgeId(edge_id) for edge_id in stale_edge_ids])

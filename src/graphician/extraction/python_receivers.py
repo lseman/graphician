@@ -110,7 +110,9 @@ class PythonReceivers:
             tree = _parsed(receiver)
             self.receivers[key] = self._evaluate(tree, caller, None, 0) if tree is not None else None
         found = self.receivers[key]
-        if found is None or found.kind in {"module", "none", "bound", "function", "manager"}:
+        if found is not None and found.kind == "module":
+            return self._callable(self._member(found, method, 0))
+        if found is None or found.kind in { "none", "bound", "function", "manager"}:
             return None
         members = found.items if found.kind == "union" else (found,)
         if all(item is not None and item.kind in {"external", "container"} for item in members):
@@ -123,6 +125,19 @@ class PythonReceivers:
                     reached[target] = None
         # Several overriding methods are a choice the evidence cannot make.
         return list(reached) if len(reached) == 1 else None
+
+    def is_python(self, caller: NodeId) -> bool:
+        node = self.graph.node(caller)
+        return node is not None and (node.source_uri or "").endswith((".py", ".pyi"))
+
+    def function(self, caller: NodeId, name: str) -> list[NodeId] | None:
+        """Return what calling a variable such as ``run = module.start`` reaches."""
+        return self._callable(self._name(caller, name, 0))
+
+    @staticmethod
+    def _callable(found: _Type | None) -> list[NodeId] | None:
+        return ([found.node] if found is not None and found.kind in {"function", "class"}
+                and found.node is not None else None)
 
     # ── Graph access ─────────────────────────────────────────────────
 
@@ -222,7 +237,8 @@ class PythonReceivers:
                 for target, original in self.modules.imports.get((candidate, name), ()):
                     if (target, original) != (module, name):
                         return self._imported(candidate, target, original, depth + 1)
-        if self.modules.path_index.candidates(submodule, uri):
+        if self.modules.path_index.candidates(submodule, uri) or (
+                files and submodule.rpartition(".")[2] in self.modules.native.exports):
             return _Type("module", name=submodule, uri=uri)
         if files or module.startswith("."):
             return None
@@ -323,6 +339,8 @@ class PythonReceivers:
             return self._annotated(first, scope, owner, depth)
         if name == "__fixture" and isinstance(first, ast.Name):
             return self._fixture(scope, first.id, depth)
+        if name == "__module":
+            return self._dynamic_import(first, rest, scope)
         value = self._evaluate(first, scope, owner, depth)
         if name == "__generator":
             return _Type("container", name="Iterator", items=(value,))
@@ -337,6 +355,16 @@ class PythonReceivers:
             if value.kind == "instance":
                 return self._call_method(value, name + "__", depth)
         return None
+
+    def _dynamic_import(self, function: ast.expr, rest: list[ast.expr], scope: NodeId) -> _Type | None:
+        root = function.value if isinstance(function, ast.Attribute) else function
+        node = self.graph.node(scope)
+        if not isinstance(root, ast.Name) or node is None or not rest or not isinstance(rest[0], ast.Constant):
+            return None
+        origin = ("importlib", "*" if isinstance(function, ast.Attribute) else "import_module")
+        if self.modules.visibility.lookup(scope, root.id)[0] != [origin]:
+            return None
+        return _Type("module", name=str(rest[0].value), uri=node.source_uri or "")
 
     def _call_method(self, owner: _Type, name: str, depth: int) -> _Type | None:
         method = self._method(owner, name)

@@ -1000,22 +1000,6 @@ snapshot, and the next query reloads. Empty WAL creation/removal does not defeat
 cache reuse. Regression checks isolate this cache protocol with one SQLite
 driver.
 
-`evaluate/reproduce_sqlite_interop.py` exposed a mixed SQLite handle failure in
-the Python 3.12 environment: Python used SQLite 3.53.1 while the native extension
-used SQLite 3.54.0. SQLite documents that [separate library copies do not share
-same-process lock bookkeeping](https://www.sqlite.org/howtocorrupt.html).
-Native persistence now requires matching SQLite versions and the same
-`sqlite3_libversion` entry-point address. If identity cannot be established
-(including a hidden built-in Python SQLite or an older extension without the
-probe), GraphStore uses canonical Python persistence. Native extraction and graph
-algorithms remain available. This may trade persistence speed for compatibility
-in those environments.
-
-The temporary-database reproducer now passes with a pinned Python reader and an
-open writer in both tested runtimes: Python 3.12 uses Python persistence with zero
-native load dispatches, while Python 3.14 shares SQLite 3.54.0 and performs a
-native load. Both observe the committed graph update and pass `integrity_check`.
-
 The worker's graph cache retains at most four recently used database graphs.
 Cache hits refresh recency; older entries are evicted and reload from their
 unchanged databases when needed. Invalidated entries are released even if a

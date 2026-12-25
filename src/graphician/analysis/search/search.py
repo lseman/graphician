@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 from ...core.graph import Graph
 from ...core.node import NodeKind
 from .content import content_search
-from .fusion import _apply_noise_penalty, reciprocal_rank_fusion
-from .semantic_channel import semantic_ranking
+from .fusion import _apply_noise_penalty, reciprocal_rank_boost, reciprocal_rank_fusion
+from .semantic_channel import SemanticResult, semantic_retrieval
 from .trigram_index import _score_tiered, task_candidate_scores
 from .types import SearchHit, SearchIntent
 from .vocabulary import _extract_query_identifiers, _normalize_identifier
@@ -182,6 +182,24 @@ def task_aware_search(
     return hits[:limit]
 
 
+# Weight of the embedding channel against source-text ranking for descriptive
+# queries. Larger weights displaced correct source matches in evaluation.
+_SEMANTIC_WEIGHT = 0.25
+# Read embeddings deeper than the lexical channels. Otherwise a strong source
+# match just past the cutoff gets no vote and falls behind weaker matches.
+_SEMANTIC_DEPTH = 3
+
+
+def _blend_semantic(hits: list[SearchHit], semantic_hits: list[SearchHit]) -> dict[str, float]:
+    """Score ranked ``hits`` by weighted reciprocal rank with the embedding channel."""
+    scores = {hit.node.qualified_name: reciprocal_rank_boost(rank, 1.0)
+              for rank, hit in enumerate(hits)}
+    for rank, hit in enumerate(semantic_hits):
+        if hit.node.qualified_name in scores:
+            scores[hit.node.qualified_name] += reciprocal_rank_boost(rank, _SEMANTIC_WEIGHT)
+    return scores
+
+
 def hybrid_search(
     graph: Graph,
     query: str,
@@ -212,6 +230,8 @@ def hybrid_search(
     resolved_intent = intent or SearchIntent.classify(query)
     candidate_limit = max(limit * 3, 50) if limit > 0 else 0
     hits = task_aware_search(graph, query, limit=candidate_limit, intent=resolved_intent)
+    descriptive = len(query.split()) > 1 and len(_extract_query_identifiers(query)) > 1
+    semantic = SemanticResult(None, [])
     if store is not None and limit > 0 and query.strip():
         # Reciprocal rank fusion avoids comparing unrelated lexical scores.
         fts_hits: list[SearchHit] = []
@@ -224,9 +244,12 @@ def hybrid_search(
                                       reasons=["bm25_match"]))
         rankings: list[list[SearchHit]] = [hits, fts_hits]
         if use_semantic:
-            semantic_hits = semantic_ranking(graph, store, query, candidate_limit)
-            if semantic_hits:
-                rankings.append(semantic_hits)
+            depth = candidate_limit * _SEMANTIC_DEPTH if descriptive else candidate_limit
+            semantic = semantic_retrieval(graph, store, query, depth)
+            if semantic.hits:
+                # Only the learned channel benefits from the extra depth.
+                rankings.append(semantic.hits if semantic.learned
+                                else semantic.hits[:candidate_limit])
         hits = reciprocal_rank_fusion(rankings)
         hits.sort(key=lambda hit: (
             hit.node.qualified_name == query,
@@ -234,7 +257,6 @@ def hybrid_search(
             and hit.node.kind is not NodeKind.VARIABLE,
             hit.score,
         ), reverse=True)
-    descriptive = len(query.split()) > 1 and len(_extract_query_identifiers(query)) > 1
     if limit > 0 and query.strip() and (descriptive or not hits):
         by_qname = {hit.node.qualified_name: hit for hit in hits}
         body_scores: dict[str, float] = {}
@@ -263,14 +285,26 @@ def hybrid_search(
         hits = list(by_qname.values())
         # Descriptions ask about behavior: matching body/docstring content is
         # the primary signal. Exact identifier lookups still take precedence.
+        def precedence(hit: SearchHit) -> tuple[bool, bool]:
+            return (
+                hit.node.qualified_name == query or hit.node.name == query,
+                bool(hit.node.source_uri) and hit.node.source_uri != "."
+                and hit.node.kind is not NodeKind.VARIABLE,
+            )
+
         hits.sort(key=lambda hit: (
-            hit.node.qualified_name == query or hit.node.name == query,
-            bool(hit.node.source_uri) and hit.node.source_uri != "."
-            and hit.node.kind is not NodeKind.VARIABLE,
-            body_scores.get(hit.node.qualified_name, 0.0), hit.score,
+            *precedence(hit), body_scores.get(hit.node.qualified_name, 0.0), hit.score,
         ), reverse=True)
+        scores = body_scores
+        # Feature-hash vectors repeat lexical evidence and lowered accuracy here.
+        if semantic.learned and semantic.hits:
+            # Embeddings may promote a symbol across coverage tiers. Publish the
+            # blended score so callers that re-sort by score keep this order.
+            scores = _blend_semantic(hits, semantic.hits)
+            hits.sort(key=lambda hit: (*precedence(hit), scores[hit.node.qualified_name]),
+                      reverse=True)
         for hit in hits:
-            hit.score = body_scores.get(hit.node.qualified_name, 0.0)
+            hit.score = scores.get(hit.node.qualified_name, 0.0)
     if not hits and query.strip() and limit > 0:
         # Identifier abbreviations such as "hlpr" retain subsequence lookup.
         needle = query.strip().lower()

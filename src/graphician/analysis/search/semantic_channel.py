@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from ...core.graph import Graph
 from ...persistence.embeddings.local import DEFAULT_EMBEDDING_MODEL, semantic_embedding
@@ -29,6 +29,18 @@ if TYPE_CHECKING:
     from ...persistence.store import GraphStore
 
 logger = logging.getLogger(__name__)
+
+
+class SemanticResult(NamedTuple):
+    """Ranked hits and the model that served them, if any."""
+
+    model: str | None
+    hits: list[SearchHit]
+
+    @property
+    def learned(self) -> bool:
+        """Whether a trained encoder, rather than feature hashing, ranked the hits."""
+        return self.model is not None and self.model != DEFAULT_EMBEDDING_MODEL
 
 
 @lru_cache(maxsize=512)
@@ -62,21 +74,32 @@ def semantic_ranking(
     limit: int,
     model: str | None = None,
 ) -> list[SearchHit]:
-    """Nearest-neighbour hits from the store's durable embeddings.
+    """Nearest-neighbour hits from the store's durable embeddings."""
+    return semantic_retrieval(graph, store, query, limit, model).hits
 
-    Returns ``[]`` when nothing is stored, the query is empty, or no candidate
+
+def semantic_retrieval(
+    graph: Graph,
+    store: GraphStore,
+    query: str,
+    limit: int,
+    model: str | None = None,
+) -> SemanticResult:
+    """Nearest-neighbour hits, with the stored model that ranked them.
+
+    Hits are empty when nothing is stored, the query is empty, or no candidate
     model can encode the query here — callers fuse whatever comes back, so a
     missing channel never breaks lexical search.
     """
     if limit <= 0 or not query.strip():
-        return []
+        return SemanticResult(None, [])
     try:
         return _semantic_hits(graph, store, query, limit, model)
     except Exception:
         # Best-effort channel: a store that cannot serve embeddings must
         # never take lexical search down with it.
         logger.warning("semantic channel failed; continuing without it", exc_info=True)
-        return []
+        return SemanticResult(None, [])
 
 
 def _semantic_hits(
@@ -85,10 +108,10 @@ def _semantic_hits(
     query: str,
     limit: int,
     model: str | None,
-) -> list[SearchHit]:
+) -> SemanticResult:
     stored_models = store.embedding_models()
     if not stored_models:
-        return []
+        return SemanticResult(None, [])
     if model is not None:
         candidates = [model]
     else:
@@ -114,6 +137,6 @@ def _semantic_hits(
                 continue
             hits.append(SearchHit(id=nid, node=node, score=score, rank=rank,
                                   reasons=["semantic_match"]))
-        return hits
+        return SemanticResult(candidate, hits)
     logger.debug("semantic channel: no stored model could encode the query")
-    return []
+    return SemanticResult(None, [])

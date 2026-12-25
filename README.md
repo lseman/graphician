@@ -510,6 +510,17 @@ names and paths. Source retrieval splits camelCase identifiers and uses Porter
 stemming, prioritizing complete query-term coverage before partial matches.
 Exact identifier lookups retain the metadata search path.
 
+When the index holds learned embeddings (see [MiniLM](#fast-first-query-with-minilm)),
+descriptive questions blend them with the source ranking by weighted reciprocal
+rank, so a semantic match can move ahead of a symbol with more matching words.
+Scores for these queries are blended rank scores, comparable only within one
+response. The built-in hash model is excluded from the blend.
+
+On the labeled development queries, symbol MRR rose from 0.723 to 0.776 (34
+queries) while file MRR fell from 0.948 to 0.927 (42 queries). On 334 commit subjects from six other
+repositories, using changed files as labels, file MRR rose from 0.559 to 0.600
+and the top-5 file hit rate was effectively unchanged (0.772 to 0.769).
+
 The source FTS index is built lazily in memory, shared across queries, and evicted
 when the graph changes. It does not migrate the on-disk database or read source
 files during a query. Results depend on stored extraction snippets; refresh the

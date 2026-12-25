@@ -60,6 +60,7 @@ class Graph:
         self.__dict__.pop("_architecture_projection", None)
         self.__dict__.pop("_content_search_index", None)
         self.__dict__.pop("_flow_index", None)
+        self.__dict__.pop("_test_distances", None)
         self._community_results.clear()
         self._native_revision += 1
         self._native_snapshot = None

@@ -10,6 +10,7 @@ from typing import Any
 from ..core.edge import EdgeKind
 from ..core.graph import Graph
 from ..core.node import Node, NodeKind
+from .reach_from_tests import MAX_TEST_DISTANCE, distances_from_tests, is_stand_in, is_test
 from .utilities import call_resolution_stats
 
 _SOURCE_KINDS = {
@@ -28,18 +29,37 @@ def _rate(covered: int, total: int) -> float:
     return round(covered / total, 4) if total else 0.0
 
 
-def _is_test(node: Node) -> bool:
-    value = node.properties.get("is_test", False)
-    if isinstance(value, str):
-        return value.lower() in {"true", "1", "yes"}
-    return bool(value)
-
-
 def _language(source_uri: str | None) -> str:
     if not source_uri or source_uri.startswith("<"):
         return "unknown"
     suffix = Path(source_uri).suffix.lower().lstrip(".")
     return suffix or "unknown"
+
+
+def _test_links(graph: Graph, production: list[tuple[Any, Node]]) -> dict[str, Any]:
+    """Count production functions that tests call directly or indirectly."""
+    distances = distances_from_tests(graph)
+
+    def count(items: list[tuple[Any, Node]]) -> dict[str, Any]:
+        reached = [distances[node_id.value] for node_id, _ in items if node_id.value in distances]
+        direct = sum(1 for distance in reached if distance == 1)
+        return {
+            "covered": len(reached),
+            "direct": direct,
+            "indirect": len(reached) - direct,
+            "total": len(items),
+            "rate": _rate(len(reached), len(items)),
+            "direct_rate": _rate(direct, len(items)),
+        }
+
+    languages: dict[str, list[tuple[Any, Node]]] = {}
+    for item in production:
+        languages.setdefault(_language(item[1].source_uri), []).append(item)
+    return {
+        **count(production),
+        "definition": f"production functions within {MAX_TEST_DISTANCE} static calls of a test",
+        "by_language": {name: count(items) for name, items in sorted(languages.items())},
+    }
 
 
 def graph_coverage(
@@ -50,8 +70,8 @@ def graph_coverage(
 ) -> dict[str, Any]:
     """Measure extraction and relationship coverage for an in-memory graph.
 
-    Rates are in ``[0, 1]``. Test coverage means static ``tested_by`` links,
-    not runtime line or branch coverage.
+    Rates are in ``[0, 1]``. Test coverage means static calls from tests, direct
+    or through other functions, not runtime line or branch coverage.
     """
     if example_limit < 0:
         raise ValueError("example_limit must be non-negative")
@@ -64,14 +84,11 @@ def graph_coverage(
     connected_ids: set[Any] = set()
     callers = set()
     callees = set()
-    tested = set()
     for _, source, target, edge in edges:
         connected_ids.update((source, target))
         if edge.kind == EdgeKind.CALLS:
             callers.add(target)
             callees.add(source)
-        elif edge.kind == EdgeKind.TESTED_BY:
-            tested.add(source)
 
     source_symbols = [
         (node_id, node)
@@ -89,8 +106,7 @@ def graph_coverage(
         if node.kind in _CALLABLE_KINDS
         and not node.qualified_name.startswith("call::")
     ]
-    production_callables = [item for item in callables if not _is_test(item[1])]
-    tested_production = sum(1 for node_id, _ in production_callables if node_id in tested)
+    test_links = _test_links(graph, [item for item in callables if not is_test(item[1]) and not is_stand_in(item[1])])
     with_callers = sum(1 for node_id, _ in callables if node_id in callers)
     with_callees = sum(1 for node_id, _ in callables if node_id in callees)
 
@@ -138,12 +154,11 @@ def graph_coverage(
         call_resolution["rate"] = 0.0
     source_rate = _rate(len(located_symbols), len(source_symbols))
     connectivity_rate = _rate(len(connected_ids), len(nodes))
-    test_link_rate = _rate(tested_production, len(production_callables))
     health_factors = [
         source_rate,
         connectivity_rate,
         call_resolution["rate"],
-        test_link_rate,
+        test_links["rate"],
     ]
     if expected_file_set:
         health_factors.append(_rate(len(covered_files), len(expected_file_set)))
@@ -182,12 +197,7 @@ def graph_coverage(
             "with_callees": with_callees,
             "callee_rate": _rate(with_callees, len(callables)),
         },
-        "test_links": {
-            "covered": tested_production,
-            "total": len(production_callables),
-            "rate": test_link_rate,
-            "definition": "production functions with a static tested_by edge",
-        },
+        "test_links": test_links,
         "connectivity": {
             "connected": len(connected_ids),
             "total": len(nodes),

@@ -36,7 +36,7 @@ def test_graph_coverage_reports_rates_and_breakdowns() -> None:
     result = graph_coverage(_coverage_graph(), example_limit=5)
 
     assert result["summary"] == {
-        "health_score": 0.6667,
+        "health_score": 0.7917,
         "nodes": 4,
         "edges": 3,
         "source_files": 2,
@@ -60,7 +60,9 @@ def test_graph_coverage_reports_rates_and_breakdowns() -> None:
     }
     assert result["function_connectivity"]["caller_rate"] == 0.3333
     assert result["function_connectivity"]["callee_rate"] == 0.6667
-    assert result["test_links"]["rate"] == 0.5
+    links = result["test_links"]
+    assert (links["direct"], links["indirect"], links["total"]) == (1, 1, 2)
+    assert (links["rate"], links["direct_rate"]) == (1.0, 0.5)
     assert result["connectivity"]["rate"] == 1.0
     assert result["node_kinds"] == {"function": 4}
     assert result["edge_kinds"] == {"calls": 2, "tested_by": 1}

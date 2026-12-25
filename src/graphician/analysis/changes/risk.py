@@ -5,7 +5,7 @@ combining five weighted factors:
 
 1. **Flow participation** (sum of flow criticalities, cap 0.25)
 2. **Community crossing** (0.05 per cross-community caller, cap 0.15)
-3. **Test coverage** (0.30 untested → 0.05 with 5+ tests)
+3. **Test coverage** (0.30 untested, 0.275 tested indirectly → 0.05 with 5+ tests)
 4. **Security sensitivity** (0.20 if name matches security keywords)
 5. **Caller count** (callers/20, cap 0.10)
 
@@ -23,6 +23,7 @@ from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
 from ...extraction.flows import flow_index
+from ..reach_from_tests import distances_from_tests
 
 # ── Security-sensitive keywords ──────────────────────────────────────
 
@@ -90,6 +91,7 @@ _TEST_SCORES: dict[int, float] = {
     3: 0.15,
     4: 0.10,
 }
+_INDIRECT_TEST_SCORE = 0.275  # Reached only through other functions.
 _TEST_MAX_TESTS = 5
 _TEST_MIN_SCORE = 0.05
 
@@ -119,6 +121,8 @@ def _test_coverage(graph: Graph, nid: NodeId) -> float:
                 test_ids.add(caller_id)
 
     test_count = len(test_ids)
+    if test_count == 0 and nid.value in distances_from_tests(graph):
+        return _INDIRECT_TEST_SCORE
 
     if test_count <= 4:
         return _TEST_SCORES.get(test_count, 0.05)

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.node import Node, NodeKind
+from ..reach_from_tests import distances_from_tests, is_stand_in
 from .core import CommunityOptions
 from .leiden import leiden_with_options
 
@@ -18,7 +18,7 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
     Identifies:
     - isolated_nodes: nodes with degree <= 1 (excluding File nodes)
     - thin_communities: communities with fewer than 3 members
-    - untested_hotspots: high-degree (>= 5) nodes with no TestedBy edge
+    - untested_hotspots: high-degree (>= 5) nodes that no test reaches
     - single_file_communities: communities of size >= 3 all in one file
     """
     # Build node lookup: index -> Node
@@ -28,12 +28,10 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
 
     # Compute degrees and tested nodes
     degree: dict[int, int] = defaultdict(int)
-    tested_nodes: set[int] = set()
-    for _, src, dst, edge in graph.edges():
+    tested_nodes = distances_from_tests(graph)
+    for _, src, dst, _ in graph.edges():
         degree[src.value] += 1
         degree[dst.value] += 1
-        if edge.kind == EdgeKind.TESTED_BY:
-            tested_nodes.add(src.value)
 
     # Isolated nodes: degree <= 1, excluding File nodes
     isolated: list[dict[str, Any]] = []
@@ -68,7 +66,7 @@ def knowledge_gaps(graph: Graph) -> dict[str, Any]:
     # Untested hotspots: degree >= 5, not tested, not File
     untested: list[dict[str, Any]] = []
     for idx, node in node_by_idx.items():
-        if node.properties.get("is_test"):
+        if node.properties.get("is_test") or is_stand_in(node):
             continue
         d = degree.get(idx, 0)
         if d >= 5 and idx not in tested_nodes:

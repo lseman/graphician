@@ -75,7 +75,12 @@ def test_flow_and_target_test_coverage_responses(tmp_path: Path) -> None:
     assert flows["hits"][0]["entry_name"] == "main"
     covered = handle_test_coverage(graph, "unused.db", {"target": "app::main"})
     assert covered["result"]["covered"][0]["tests"][0]["qualified_name"] == "tests::test_main"
-    missing = handle_test_coverage(graph, "unused.db", {"target": "app::helper"})
+    # helper is only called by main, which the test calls.
+    indirect = handle_test_coverage(graph, "unused.db", {"target": "app::helper"})["result"]["covered"][0]
+    assert indirect["tests"] == []
+    assert indirect["indirect_tests"][0]["distance"] == 2
+    graph.add_node(Node.new(NodeKind.FUNCTION, "app::unused"))
+    missing = handle_test_coverage(graph, "unused.db", {"target": "app::unused"})
     assert missing["result"]["missing_count"] == 1
     assert handle_test_coverage(graph, "unused.db", {})["result"]["missing_count"] == 0
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ....core.edge import EdgeKind
+from ....analysis.reach_from_tests import nearest_tests
 from ....core.node import NodeKind
 from ....extraction.flows import flow_index
 
@@ -161,33 +161,24 @@ def handle_test_coverage(graph, db_path: str, params: dict[str, Any]) -> dict[st
                         node = n
                         break
             if node and node.kind in (NodeKind.FUNCTION, NodeKind.METHOD):
-                tests = []
-                if hasattr(graph, "out_neighbors"):
-                    for test_id, edge in graph.out_neighbors(nid):
-                        if edge.kind == EdgeKind.TESTED_BY:
-                            test_node = graph.node(test_id)
-                            if test_node:
-                                tests.append({
-                                    "qualified_name": test_node.qualified_name,
-                                    "source_uri": test_node.source_uri,
-                                })
-                elif hasattr(graph, "edges"):
-                    for _, src, dst, edge in graph.edges():
-                        if src == nid and edge.kind == EdgeKind.TESTED_BY:
-                            test_node = graph.node(dst)
-                            if test_node:
-                                tests.append({
-                                    "qualified_name": test_node.qualified_name,
-                                    "source_uri": test_node.source_uri,
-                                })
+                reaching = nearest_tests(graph, nid, limit=20)
+                tests = [
+                    {"qualified_name": test.qualified_name, "source_uri": test.source_uri}
+                    for test, distance in reaching if distance == 1
+                ]
+                indirect = [
+                    {"qualified_name": test.qualified_name, "source_uri": test.source_uri, "distance": distance}
+                    for test, distance in reaching if distance > 1
+                ]
 
                 entry = {
                     "qualified_name": node.qualified_name,
                     "kind": str(node.kind),
                     "source_uri": node.source_uri,
                     "tests": tests,
+                    "indirect_tests": indirect,
                 }
-                if tests:
+                if reaching:
                     covered.append(entry)
                 else:
                     missing.append(entry)

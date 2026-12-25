@@ -215,6 +215,13 @@ graphician paths "main" "process_payment"
 graphician coverage
 ```
 
+Test coverage here is static. A symbol counts as tested when a test calls it, or
+reaches it through at most five calls. The two cases are reported apart as
+`direct` and `indirect`, because an indirect call may depend on a condition the
+test never meets. `coverage` also breaks test links down by language. Risk scores
+and knowledge gaps use the same links; an indirectly tested symbol scores
+between an untested one and one with a single direct test.
+
 ### Source excerpts for a task
 
 ```bash

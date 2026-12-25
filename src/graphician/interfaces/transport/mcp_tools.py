@@ -527,7 +527,7 @@ TOOL_DEFS = [
     _tool(
         "test_coverage",
         "Analyze test coverage by comparing tested vs untested functions/methods. "
-        "Returns coverage percentage and gaps.",
+        "Separates symbols that tests call directly from those reached through other functions.",
         {
             "type": "object",
             "properties": {},

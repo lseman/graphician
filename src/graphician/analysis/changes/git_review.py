@@ -12,6 +12,7 @@ from ...core.edge import EdgeKind
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import NodeKind
+from ..reach_from_tests import nearest_tests
 from .detection import DiffHunk, _parse_diff
 
 _SYMBOLS = {NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS}
@@ -230,12 +231,17 @@ def analyze_git_changes(
         symbols.append(entry)
         tests = [test_node.qualified_name for test, edge in graph.out_neighbors(nid)
                  if edge.kind == EdgeKind.TESTED_BY and (test_node := graph.node(test)) is not None]
+        # Tests that only run the symbol through other functions.
+        indirect = [] if tests else [
+            {"qualified_name": test_node.qualified_name, "distance": distance}
+            for test_node, distance in nearest_tests(graph, nid)]
         if not changed_node.properties.get("is_test"):
-            (covered if tests else missing).append({**entry, "tests": tests})
+            (covered if tests or indirect else missing).append(
+                {**entry, "tests": tests, "indirect_tests": indirect})
         callers = sum(edge.kind in _DEPENDENCIES for _, edge in graph.in_neighbors(nid))
-        score = min(10.0, 1.0 + min(callers, 10) * 0.5 + (0 if tests else 1.0))
+        score = min(10.0, 1.0 + min(callers, 10) * 0.5 + (0 if tests else 0.5 if indirect else 1.0))
         assessments.append({**entry, "risk_score": score, "caller_count": callers,
-                            "test_count": len(tests)})
+                            "test_count": len(tests), "indirectly_tested": bool(indirect)})
     from ...extraction.flows import flow_index
 
     flows = [{"qualified_name": flow.qualified_name,

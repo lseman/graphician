@@ -458,17 +458,19 @@ def _test_coverage(
 ) -> list[dict[str, Any]]:
     """Test coverage benchmark.
 
-    Measures how well the graph captures test-to-production relationships via
-    TestedBy edges. Evaluates:
+    Measures how well the graph captures test-to-production relationships,
+    through direct and indirect calls from tests. Evaluates:
     - What percentage of functions have associated tests?
     - What percentage of test files are linked to production code?
     - Per-language test coverage rates.
     - Uncovered high-importance symbols (functions with many callers).
     """
+    from .analysis.reach_from_tests import distances_from_tests, is_stand_in, is_test
     from .core.edge import EdgeKind
     from .core.node import NodeKind
 
     graph = store.load_graph()
+    distances = distances_from_tests(graph)
 
     production_functions: list[tuple[str, str, int]] = []
     tested_functions: set[str] = set()
@@ -476,17 +478,17 @@ def _test_coverage(
 
     for nid, node in graph.nodes():
         is_function = node.kind in (NodeKind.FUNCTION, NodeKind.METHOD)
-        if is_function and node.source_uri:
+        if is_function and node.source_uri and not is_test(node) and not is_stand_in(node):
             caller_count = sum(1 for _ in graph.in_neighbors(nid))
             production_functions.append((node.qualified_name, node.source_uri, caller_count))
 
-    for nid, node in graph.nodes():
-        for src_nid, edge in graph.in_neighbors(nid):
-            if edge.kind == EdgeKind.TESTED_BY:
+            if nid.value in distances:
                 tested_functions.add(node.qualified_name)
-                src_node = graph.node(src_nid)
-                if src_node and src_node.source_uri:
-                    test_files.add(src_node.source_uri)
+
+    for _, _, test_id, _ in graph.edges_of_kind(EdgeKind.TESTED_BY):
+        test = graph.node(test_id)
+        if test is not None and test.source_uri:
+            test_files.add(test.source_uri)
 
     total_functions = len(production_functions)
     tested_count = sum(1 for qn, _, _ in production_functions if qn in tested_functions)

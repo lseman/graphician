@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import symtable
 
 from graphician.core import Graph
+
+from .python_types import apply_python_types
 
 
 def apply_python_bindings(graph: Graph, file_qn: str, source: str, source_uri: str) -> None:
@@ -15,7 +18,8 @@ def apply_python_bindings(graph: Graph, file_qn: str, source: str, source_uri: s
     """
     try:
         root = symtable.symtable(source, source_uri, "exec")
-    except (SyntaxError, ValueError):
+        tree = ast.parse(source, source_uri)
+    except (SyntaxError, ValueError, RecursionError):
         return
     pending: list[tuple[symtable.SymbolTable, str, set[str]]] = [(root, file_qn, set())]
     while pending:
@@ -41,3 +45,7 @@ def apply_python_bindings(graph: Graph, file_qn: str, source: str, source_uri: s
             child_qname = qname + "::" + child.get_name() if child_kind in {"class", "function"} else qname
             child_inherited = inherited | locals_ if kind.startswith("type param") else set(inherited)
             pending.append((child, child_qname, child_inherited))
+    try:
+        apply_python_types(graph, file_qn, tree, source_uri)
+    except RecursionError:
+        return  # Generated, deeply nested code keeps its other evidence.

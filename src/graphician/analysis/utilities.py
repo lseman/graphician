@@ -11,6 +11,7 @@ from typing import Any
 from ..core.edge import EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
+from ..core.node import NodeKind
 
 
 def graph_summary(
@@ -60,38 +61,44 @@ def _qname_or_placeholder(graph: Graph, node_id: int) -> str:
     return node.qualified_name if node is not None else f"node:{node_id}"
 
 
-
-
-
-
 def call_resolution_stats(graph: Graph) -> dict[str, Any]:
-    """Call-resolution coverage: how many Calls edges land on real
-    definitions versus unresolved call::* placeholders.
+    """Count where Calls edges end: in the project, in a library, or nowhere.
 
-    Returns a dict with resolved, unresolved, total, and rate.
-    A low rate means many call sites dead-end at placeholders.
+    ``rate`` covers all calls. An unresolved call is ``external`` when no
+    project definition has its name, so no resolver could link it. The
+    remaining ``unlinked`` calls might reach the project, and ``project_rate``
+    is the share of possible project calls that were linked.
     """
-    resolved = 0
-    unresolved = 0
-    for _, _src, dst, edge in graph.edges():
-        if edge.kind != EdgeKind.CALLS:
-            continue
-        dst_node = graph.node(dst)
-        is_placeholder = (
-            dst_node is not None
-            and dst_node.qualified_name.startswith("call::")
-        )
-        if is_placeholder:
-            unresolved += 1
+    defined = {
+        node.name for _, node in graph.nodes()
+        if node.kind in {NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS, NodeKind.TYPE}
+        and node.source_uri and not node.properties.get("is_stub")
+        and not node.qualified_name.startswith(("call::", "stub::", "type::"))
+    }
+    project = library = external = unlinked = 0
+    for _, _, target, _ in graph.edges_of_kind(EdgeKind.CALLS):
+        node = graph.node(target)
+        name = node.qualified_name if node is not None else ""
+        if name.startswith("call::"):
+            if name[len("call::"):] in defined:
+                unlinked += 1
+            else:
+                external += 1
+        elif name.startswith("stub::"):
+            library += 1
         else:
-            resolved += 1
+            project += 1
 
+    resolved, unresolved = project + library, external + unlinked
     total = resolved + unresolved
-    rate = resolved / total if total > 0 else 1.0
-
     return {
         "resolved": resolved,
         "unresolved": unresolved,
         "total": total,
-        "rate": round(rate, 4),
+        "rate": round(resolved / total, 4) if total else 1.0,
+        "project": project,
+        "library": library,
+        "external": external,
+        "unlinked": unlinked,
+        "project_rate": round(project / (project + unlinked), 4) if project + unlinked else 1.0,
     }

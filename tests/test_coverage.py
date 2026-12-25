@@ -52,6 +52,11 @@ def test_graph_coverage_reports_rates_and_breakdowns() -> None:
         "unresolved": 1,
         "total": 2,
         "rate": 0.5,
+        "project": 1,
+        "library": 0,
+        "external": 1,
+        "unlinked": 0,
+        "project_rate": 1.0,
     }
     assert result["function_connectivity"]["caller_rate"] == 0.3333
     assert result["function_connectivity"]["callee_rate"] == 0.6667
@@ -145,4 +150,9 @@ def test_build_then_coverage_cli_end_to_end(
         "unresolved": 0,
         "total": 1,
         "rate": 1.0,
+        "project": 1,
+        "library": 0,
+        "external": 0,
+        "unlinked": 0,
+        "project_rate": 1.0,
     }

@@ -154,7 +154,7 @@ def update_in_place(
     ) or store.has_enrichments_from(sorted(changed)):
         return False
 
-    surface_changed = False
+    surface_changed = definitions_changed = False
     versions: dict[str, tuple[bytes, bytes]] = {}
     added: dict[str, tuple[str, bytes]] = {}
     for path in sorted(changed):
@@ -166,7 +166,10 @@ def update_in_place(
         if parsed is not None:
             parsed[path] = added[path]
         pair = decode_fragment(old), decode_fragment(new)
-        surface_changed |= interface_signature(pair[0]) != interface_signature(pair[1])
+        if interface_signature(pair[0]) != interface_signature(pair[1]):
+            surface_changed = True
+            definitions_changed |= (interface_signature(pair[0], results=False)
+                                    != interface_signature(pair[1], results=False))
         if any(node.properties.get("pending_mentions") for graph in pair for _, node in graph.nodes()):
             logger.info("Rebuilding: what other files see of %s changed", path)
             return False
@@ -200,7 +203,7 @@ def update_in_place(
     shared_graphs: dict[str, Graph] = {}
     if surface_changed:
         # Mentions and type/configuration changes retain the conservative route.
-        if any(Path(path).suffix.lower() in DOCUMENT_SUFFIXES for path in hashes):
+        if definitions_changed and any(Path(path).suffix.lower() in DOCUMENT_SUFFIXES for path in hashes):
             return False
         for path in hashes:
             if path in versions:

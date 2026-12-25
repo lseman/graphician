@@ -646,6 +646,27 @@ and/or `relevant_symbols`. Legacy `expected` names are scored only when they
 identify one source-backed definition. Missing and ambiguous labels are reported
 as skipped, and empty evaluations report no score.
 
+Python method calls are resolved by inferring the receiver's type from project
+evidence: constructors, annotations, return values, attributes, `with` and `for`
+targets, `super()` and pytest fixtures. When the evidence is missing or allows
+several methods, the rules below apply. Measured as the share of in-project
+targets that the graph links, before and after this inference:
+
+| Project | Reference | Before | After | Links that agree |
+|---|---|---:|---:|---:|
+| Graphician | calls executed by its tests | 0.80 | 0.90 | 99.8% |
+| requests | jedi, method calls | 0.67 | 0.98 | 100% |
+| flask | jedi, method calls | 0.65 | 0.98 | 99.1% |
+| httpx | jedi, method calls | 0.84 | 0.98 | 99.2% |
+| rich | jedi, method calls | 0.76 | 0.95 | 100% |
+| click | jedi, method calls | 0.86 | 0.95 | 99.9% |
+| jinja | jedi, method calls | 0.88 | 0.94 | 100% |
+| attrs | jedi, method calls | 0.46 | 0.78 | 96.3% |
+
+Calls that jedi could not resolve are not scored. Subclass overrides are linked to
+the declared type's method. An edit that changes an attribute's type, or what a
+special method returns, rebuilds the graph instead of patching it.
+
 `evaluate/configs/requests.toml` adds twelve source-verified development queries
 against a pinned Requests revision, including exact method labels. Reports keep
 symbol MRR separate from file MRR and state how many symbol-labeled queries were

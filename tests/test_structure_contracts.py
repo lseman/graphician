@@ -95,6 +95,7 @@ def test_surprise_counterfactual_and_call_resolution_contracts() -> None:
     assert counterfactual["broken_outgoing_edges"]
     assert "Node not found" in find_counterfactual(graph, "missing")["error"]
     assert call_resolution_stats(graph) == {
-        "resolved": 2, "unresolved": 1, "total": 3, "rate": 0.6667
+        "resolved": 2, "unresolved": 1, "total": 3, "rate": 0.6667,
+        "project": 2, "library": 0, "external": 1, "unlinked": 0, "project_rate": 1.0,
     }
     assert call_resolution_stats(Graph())["rate"] == 1.0

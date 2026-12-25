@@ -51,6 +51,7 @@ from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
 from .import_resolution import ImportVisibility, ModuleResolver
 from .module_paths import JS_SUFFIXES
+from .python_receivers import PythonReceivers
 
 logger = logging.getLogger(__name__)
 
@@ -681,6 +682,19 @@ def _receiver_candidates(
     return list(dict.fromkeys(allowed))
 
 
+def _inferred_python_targets(
+    graph: Graph, caller_id: NodeId, edge: Edge, name: str, receivers: PythonReceivers,
+) -> list[NodeId] | None:
+    """Prefer inferred receiver types to the name-based rules for Python."""
+    receiver = edge.properties.get("call_receiver")
+    caller = graph.node(caller_id)
+    if (not isinstance(receiver, str) or caller is None
+            or not (caller.source_uri or "").endswith((".py", ".pyi"))
+            or edge.properties.get("call_shadowed_bindings")):
+        return None
+    return receivers.targets(caller_id, receiver, name)
+
+
 @dataclass(slots=True)
 class ResolutionIndexes:
     """Only string-based evidence can be shared across graph generations."""
@@ -704,6 +718,7 @@ def resolve_call_placeholders(
     indexes = indexes or ResolutionIndexes.build(graph)
     visibility = visibility or ImportVisibility(graph, indexes.imports)
     modules = ModuleResolver(visibility, by_name)
+    python_receivers = PythonReceivers(graph, modules, by_name)
     node_records = [
         (
             node_id.value,
@@ -737,13 +752,15 @@ def resolve_call_placeholders(
         allowed = None
         if bare:
             caller = NodeId(source)
-            receiver_type = _receiver_type_for_edge(
-                graph, caller, edge, caller_impl_ctx, receiver_cache, let_maps
-            )
-            allowed = _receiver_candidates(
-                graph, caller, edge, by_name.get(bare, []), bare, receiver_type,
-                indexes.parents, modules, candidate_index,
-            )
+            allowed = _inferred_python_targets(graph, caller, edge, bare, python_receivers)
+            if allowed is None:
+                receiver_type = _receiver_type_for_edge(
+                    graph, caller, edge, caller_impl_ctx, receiver_cache, let_maps
+                )
+                allowed = _receiver_candidates(
+                    graph, caller, edge, by_name.get(bare, []), bare, receiver_type,
+                    indexes.parents, modules, candidate_index,
+                )
             if allowed is None:
                 allowed = _import_candidates(graph, caller, bare, modules, edge)
             if allowed is not None:

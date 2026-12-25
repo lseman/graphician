@@ -45,6 +45,11 @@ def test_supported_language_baseline_has_complete_definition_and_call_coverage(
         "unresolved": 0,
         "total": 1,
         "rate": 1.0,
+        "project": 1,
+        "library": 0,
+        "external": 0,
+        "unlinked": 0,
+        "project_rate": 1.0,
     }
     assert coverage["function_connectivity"]["total"] == 2
     assert coverage["function_connectivity"]["with_callers"] == 1

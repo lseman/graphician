@@ -28,7 +28,8 @@ _BODY_PROPERTIES = frozenset({
     "parse_has_errors", "parse_error_count", "parse_error_samples",
 })
 # Bindings of a function are only visible to the calls inside it.
-_SCOPE_PROPERTIES = frozenset({"local_bindings", "reassigned_bindings"})
+_BINDING_PROPERTIES = frozenset({"local_bindings", "reassigned_bindings"})
+_SCOPE_PROPERTIES = _BINDING_PROPERTIES | {"value_types"}
 _CALLABLES = frozenset({NodeKind.FUNCTION, NodeKind.METHOD})
 # JavaScript extractors name anonymous functions after their line and column.
 _ANONYMOUS = re.compile(r"callback_\d+_\d+")
@@ -43,8 +44,11 @@ def _is_private_callback(node: Node) -> bool:
             and not node.properties.get("exported_names"))
 
 
-def interface_signature(fragment: Graph) -> str:
+def interface_signature(fragment: Graph, *, results: bool = True) -> str:
     """Describe everything in a fragment that resolving other files can read.
+
+    Without ``results``, leave out what calls to each function produce. That
+    only matters to files using the function, never to document links.
 
     Order is kept: it decides which definition of a shared node wins.
     Anonymous functions that are not exported cannot be referred to from outside,
@@ -53,10 +57,11 @@ def interface_signature(fragment: Graph) -> str:
     placeholders = _call_placeholders(fragment)
     callbacks = {nid for nid, node in fragment.nodes() if _is_private_callback(node)}
     nodes = []
+    scope = _SCOPE_PROPERTIES if results else _SCOPE_PROPERTIES | {"returns"}
     for nid, node in fragment.nodes():
         if nid in placeholders or nid in callbacks:
             continue
-        ignored = _BODY_PROPERTIES | _SCOPE_PROPERTIES if node.kind in _CALLABLES else _BODY_PROPERTIES
+        ignored = _BODY_PROPERTIES | scope if node.kind in _CALLABLES else _BODY_PROPERTIES
         nodes.append([
             node.kind.value, node.name, node.qualified_name, node.source_uri,
             {key: value for key, value in node.properties.items() if key not in ignored},
@@ -315,7 +320,7 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
         nodes = [
             (node.qualified_name, node.kind.value, node.name,
              {k: v for k, v in node.properties.items()
-              if k not in _BODY_PROPERTIES and (node.kind is not NodeKind.FILE or k not in _SCOPE_PROPERTIES)})
+              if k not in _BODY_PROPERTIES and (node.kind is not NodeKind.FILE or k not in _BINDING_PROPERTIES)})
             for _, node in graph.nodes()
             if node.kind not in _CALLABLES
             and not node.qualified_name.startswith('call::')
@@ -338,8 +343,12 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
     def names(graph):
         result = set()
         for _, node in graph.nodes():
-            if node.kind in _CALLABLES or node.qualified_name.startswith('call::'):
+            if (node.kind in _CALLABLES or node.kind is NodeKind.CLASS
+                    or node.qualified_name.startswith('call::')):
                 result.update(public_names(node))
+            # Tests refer to pytest fixtures by parameter name only.
+            for values in node.properties.get("value_types", {}).values():
+                result.update(value[len("__fixture("):-1] for value in values if value.startswith("__fixture("))
         # Alias and forwarding files may have no calls themselves. Original and
         # local names are dependencies too; wildcard importers fail open.
         for _, _, _, edge in graph.edges_of_kind(EdgeKind.IMPORTS):
@@ -357,8 +366,13 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
         left = {node.qualified_name: node for _, node in old.nodes() if node.kind in _CALLABLES}
         right = {node.qualified_name: node for _, node in new.nodes() if node.kind in _CALLABLES}
         for qname in left.keys() | right.keys():
-            if _node_content(left.get(qname)) != _node_content(right.get(qname)):
-                for node in (left.get(qname), right.get(qname)):
+            pair = left.get(qname), right.get(qname)
+            if (qname.rpartition("::")[2].startswith("__") and None not in pair
+                    and len({str(node.properties.get("returns")) for node in pair if node is not None}) > 1):
+                # Syntax such as ``with`` and ``for`` calls these unnamed.
+                raise RebuildRequiredError("a special method's result changed")
+            if _node_content(pair[0]) != _node_content(pair[1]):
+                for node in pair:
                     if node is not None:
                         changed.update(public_names(node))
         # A changed body's newly resolved calls can alter fan-in priors too.

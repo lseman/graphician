@@ -222,14 +222,15 @@ class ModuleResolver:
             current = target
         return [current]
 
-    def methods(self, class_id: NodeId, name: str) -> list[NodeId]:
+    def methods(self, class_id: NodeId, name: str, *, inherited: bool = False) -> list[NodeId]:
         """Find nearest methods along source-backed class identities.
 
         Imported classes must not lose their identity by becoming bare type
         names. Unresolved base names can use a local declaration or an explicit
         module binding, but never an unrelated same-named project class.
+        ``inherited`` skips the class itself, as ``super()`` does.
         """
-        pending = [class_id]
+        pending = [class_id] if not inherited else self._bases(class_id)
         visited: set[NodeId] = set()
         while pending:
             level, pending = pending, []
@@ -245,27 +246,46 @@ class ModuleResolver:
                 if method is not None:
                     found.add(method)
                     continue
-                for target, edge in self.graph.out_neighbors(current):
-                    if edge.kind is not EdgeKind.INHERITS:
-                        continue
-                    base = self.graph.node(target)
-                    if base is None:
-                        continue
-                    if base.source_uri and not base.qualified_name.startswith("type::"):
-                        pending.append(target)
-                        continue
-                    if not node.source_uri:
-                        continue
-                    base_name = base.name.removeprefix("type::")
-                    root, _, member = base_name.partition(".")
-                    bindings = self.imports.get((node.source_uri, root), [])
-                    for module, original in bindings:
-                        public = (member if original == "*" else original + "." + member) if member else original
-                        pending.extend(self.resolve(node.source_uri, module, public))
-                    if not bindings:
-                        local = self.graph.find_by_qname(node.qualified_name.rsplit("::", 1)[0] + "::" + base_name)
-                        if local is not None:
-                            pending.append(local)
+                pending.extend(self._bases(current))
             if found:
                 return list(found) if len(found) == 1 else []
         return []
+
+    def ancestry(self, class_id: NodeId) -> list[NodeId]:
+        """List a class and its project base classes, nearest first."""
+        found = {class_id: None}
+        pending = deque([class_id])
+        while pending:
+            for base in self._bases(pending.popleft()):
+                if base not in found:
+                    found[base] = None
+                    pending.append(base)
+        return list(found)
+
+    def _bases(self, class_id: NodeId) -> list[NodeId]:
+        node = self.graph.node(class_id)
+        if node is None:
+            return []
+        bases: list[NodeId] = []
+        for target, edge in self.graph.out_neighbors(class_id):
+            if edge.kind is not EdgeKind.INHERITS:
+                continue
+            base = self.graph.node(target)
+            if base is None:
+                continue
+            if base.source_uri and not base.qualified_name.startswith("type::"):
+                bases.append(target)
+                continue
+            if not node.source_uri:
+                continue
+            base_name = base.name.removeprefix("type::")
+            root, _, member = base_name.partition(".")
+            bindings = self.imports.get((node.source_uri, root), [])
+            for module, original in bindings:
+                public = (member if original == "*" else original + "." + member) if member else original
+                bases.extend(self.resolve(node.source_uri, module, public))
+            if not bindings:
+                local = self.graph.find_by_qname(node.qualified_name.rsplit("::", 1)[0] + "::" + base_name)
+                if local is not None:
+                    bases.append(local)
+        return bases

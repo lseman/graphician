@@ -253,6 +253,8 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("snapshots", help="List stored graph snapshots")
     subparsers.add_parser("rebuild-fts", help="Rebuild the FTS index")
 
+    subparsers.add_parser("compact", help="Shrink the index file by reclaiming unused space")
+
     embed_p = subparsers.add_parser("embed", help="Build persistent local embeddings")
     embed_p.add_argument("--model", default="all-MiniLM-L6-v2")
 

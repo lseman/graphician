@@ -328,17 +328,33 @@ def normalize_vector(vector: list[float]) -> None:
             vector[i] /= norm
 
 
+# Current vectors are float32 plus this trailing byte. Older rows are untagged
+# float64. Untagged lengths are multiples of eight and tagged ones never are, so
+# a row cannot be read in the wrong format.
+_FLOAT32_TAG = b"\x01"
+
+
 def encode_embedding(vector: list[float]) -> bytes:
-    """Encode a float vector to bytes (little-endian, double precision)."""
-    return struct.pack(f'{len(vector)}d', *vector)
+    """Encode a vector as little-endian float32 with a trailing format tag."""
+    return struct.pack(f"<{len(vector)}f", *vector) + _FLOAT32_TAG
+
+
+def embedding_layout(blob: bytes) -> tuple[str, int] | None:
+    """Return the ``(NumPy dtype, dimension)`` of a stored vector, or None if malformed."""
+    if len(blob) % 4 == 1 and blob.endswith(_FLOAT32_TAG):
+        return "<f4", len(blob) // 4
+    if len(blob) % 8 == 0:
+        return "<f8", len(blob) // 8
+    return None
 
 
 def decode_embedding(blob: bytes) -> list[float] | None:
-    """Decode bytes to a float vector."""
-    if len(blob) % 8 != 0:
+    """Decode a stored vector, or return None if it is malformed."""
+    layout = embedding_layout(blob)
+    if layout is None:
         return None
-    count = len(blob) // 8
-    return list(struct.unpack(f'{count}d', blob))
+    dtype, count = layout
+    return list(struct.unpack_from(f"<{count}{'f' if dtype == '<f4' else 'd'}", blob))
 
 
 def cosine_similarity(left: list[float], right: list[float]) -> float:

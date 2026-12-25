@@ -7,6 +7,8 @@ import json
 import logging
 import sys
 
+from .threads import limit_command_threads
+
 
 def _command(arguments: list[str]) -> str | None:
     index = 0
@@ -23,6 +25,7 @@ def _command(arguments: list[str]) -> str | None:
 
 def main() -> None:
     command = _command(sys.argv[1:])
+    limit_command_threads(command)
     if command == "install":
         from .mcp_install import main as install_main
         install_main(sys.argv[1:])

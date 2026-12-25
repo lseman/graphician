@@ -469,6 +469,7 @@ graphician tool --operation minimal_context --target "src/main.rs::App" --detail
 | `embed` | Build local embeddings |
 | `embed-external` | Fetch embeddings from external API |
 | `rebuild-fts` | Rebuild full-text search index |
+| `compact` | Shrink the index file by reclaiming unused space |
 | `watch` | Watch mode — incremental rebuilds |
 
 ## Architecture
@@ -561,6 +562,15 @@ reuse file hashes already collected during change detection. Data-flow extractio
 runs for affected files; resolution and execution-flow analysis still run globally.
 Document and manifest changes trigger a clean rebuild.
 
+### Index size
+
+SQLite keeps deleted pages for reuse, so an index stays large after a project
+shrinks. Builds and updates rewrite the file when at least 16 MiB and a quarter
+of it are unused. Run `graphician compact` to do this at any time; it also
+converts embeddings stored as float64 by earlier versions to float32. Older rows
+remain searchable without conversion. Versions before this change ignore float32
+rows, so restart running servers after upgrading.
+
 ## Embedding query compatibility
 
 `GraphStore.semantic_search()` automatically encodes queries only for the built-in
@@ -586,7 +596,8 @@ Use the `embeddings` extra to build learned embeddings or load other revisions
 and models. When the lightweight path is unavailable, Graphician tries
 Sentence Transformers if installed, then other indexed models such as
 `ariadne-hash-v2`. The MCP server defaults to at most four OpenMP threads
-when neither `OMP_NUM_THREADS` nor `MKL_NUM_THREADS` is set.
+when neither `OMP_NUM_THREADS` nor `MKL_NUM_THREADS` is set; one-shot CLI
+queries default to one, which is as fast and uses far less CPU.
 
 ## Bounded agent context
 

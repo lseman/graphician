@@ -41,7 +41,7 @@ def test_semantic_search_numpy_scores_filter_threshold_and_order(tmp_path):
         rows = store.semantic_search("q", query_vector=[1.0, 0.0], model="m")
     assert [qname for qname, _ in rows] == ["a::one", "a::two"]
     assert rows[0][1] == pytest.approx(1.0)
-    assert rows[1][1] == pytest.approx(0.6, abs=1e-9)
+    assert rows[1][1] == pytest.approx(0.6, abs=1e-6)
 
 
 def test_semantic_search_chunking_preserves_results(tmp_path, monkeypatch):

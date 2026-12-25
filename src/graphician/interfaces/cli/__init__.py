@@ -15,6 +15,7 @@ import contextlib
 import json
 import logging
 import os
+import sqlite3
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -47,6 +48,7 @@ from ...extraction.rust_analyzer import RustAnalyzerOptions, enrich_with_rust_an
 from ...extraction.spring_di import resolve_spring_injections
 from ...persistence.embeddings import build_external_embeddings, build_local_embeddings
 from ...persistence.store import GraphStore
+from ..threads import limit_math_threads
 from .arguments import GENERIC_OPERATIONS, LANG_FLAGS, create_parser
 from .git import git_commit_hash, graph_freshness
 from .refresh import full_graph, mark_current, refresh_graph, scan_sources, update_in_place
@@ -115,6 +117,7 @@ def main() -> None:
         "snapshot-diff": cmd_snapshot_diff,
         "snapshots": cmd_snapshots,
         "rebuild-fts": cmd_rebuild_fts,
+        "compact": cmd_compact,
         "embed": cmd_embed,
         "embed-external": cmd_embed_external,
         "jedi-enrich": cmd_jedi_enrich,
@@ -219,6 +222,28 @@ def _cmd_build_locked(args: argparse.Namespace) -> None:
         cmd_build_full(args)
         return
 
+def _compact_if_sparse(store: GraphStore) -> None:
+    """Reclaim space after large deletions; a busy database can wait."""
+    try:
+        reclaimed = store.compact(only_if_sparse=True)
+    except sqlite3.OperationalError as exc:
+        logging.getLogger(__name__).debug("compaction skipped: %s", exc)
+        return
+    if reclaimed:
+        print(f"Reclaimed {reclaimed / 1e6:.0f} MB of unused index space", file=sys.stderr)
+
+
+def cmd_compact(args: argparse.Namespace) -> None:
+    """Shrink the index file without changing the graph."""
+    if not Path(args.db).is_file():
+        print(f"Error: {args.db} does not exist", file=sys.stderr)
+        sys.exit(1)
+    with _load_store(args) as store:
+        reclaimed = store.compact()
+        print(json.dumps({"operation": "compact", "reclaimed_bytes": reclaimed,
+                          "size_bytes": Path(args.db).stat().st_size}))
+
+
 def _wants_snapshot(args: argparse.Namespace) -> bool:
     return bool(getattr(args, "snapshot", False)) or os.environ.get("GRAPHICIAN_SNAPSHOTS") == "1"
 
@@ -252,6 +277,7 @@ def _refresh_stored_graph(
         f"{store.get_metadata('edge_count')} edges",
         file=sys.stderr,
     )
+    _compact_if_sparse(store)
 
 
 def cmd_build_full(args: argparse.Namespace) -> None:
@@ -274,6 +300,7 @@ def cmd_build_full(args: argparse.Namespace) -> None:
         if commit is not None:
             store.set_metadata("indexed_commit", commit)
         print(f"Built: {graph.node_count()} nodes, {graph.edge_count()} edges", file=sys.stderr)
+        _compact_if_sparse(store)
 
 
 def cmd_update(args: argparse.Namespace) -> None:
@@ -860,12 +887,7 @@ def cmd_mcp_server(args: argparse.Namespace) -> None:
     # Interactive inference encodes one short query at a time. Large OpenMP
     # pools spend more time synchronizing than computing on these batches.
     # Set the default before lazy torch import, only in the server process.
-    if "OMP_NUM_THREADS" not in os.environ and "MKL_NUM_THREADS" not in os.environ:
-        cpus = os.cpu_count() or 1
-        if hasattr(os, "sched_getaffinity"):
-            with contextlib.suppress(OSError):
-                cpus = len(os.sched_getaffinity(0))
-        os.environ["OMP_NUM_THREADS"] = str(max(1, min(4, cpus)))
+    limit_math_threads(4)
     from ..transport.mcp import GraphicianMCP
     mcp = GraphicianMCP(db_path=str(args.db))
     mcp.run()

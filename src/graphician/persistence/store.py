@@ -83,6 +83,9 @@ def parse_confidence(conf_class: str, confidence: float) -> Confidence:
     else:
         return Confidence.INFERRED
 
+# Smaller savings do not justify rewriting the file after an update.
+_SPARSE_BYTES = 16 * 1024 * 1024
+
 
 class GraphStore:
     """SQLite-backed graph persistence.
@@ -1527,12 +1530,12 @@ class GraphStore:
         import numpy as np
 
         dimension = len(query_vector)
-        query_array = np.asarray(query_vector, dtype=np.float64)
-        query_norm = float(np.linalg.norm(query_array))
+        query_norm = float(np.linalg.norm(np.asarray(query_vector, dtype=np.float64)))
         if query_norm == 0.0:
             return []
 
         from .embeddings import matrix_cache
+        from .embeddings.local import embedding_layout
 
         key = matrix_cache.snapshot_key(self._conn, model)
         cache = self._embedding_cache()
@@ -1554,26 +1557,26 @@ class GraphStore:
                 "ORDER BY n.qualified_name",
                 (model,),
             )
-            # Row validation matches the previous pure-Python path: empty or
-            # malformed blobs are skipped, wrong-dimension blobs are an error.
-            expected_bytes = dimension * 8
+            # Empty or malformed blobs are skipped; wrong dimensions are an error.
             cached_names: list[str] = []
             blocks: list[Any] = []
             for qname, blob in rows:
-                if not blob or len(blob) % 8 != 0:
+                layout = embedding_layout(blob) if blob else None
+                if layout is None or layout[1] == 0:
                     continue
-                if len(blob) != expected_bytes:
+                if layout[1] != dimension:
                     rows.close()
                     raise ValueError("query_vector dimension does not match stored model")
                 cached_names.append(qname)
-                blocks.append(np.frombuffer(bytes(blob), dtype="<f8"))
+                blocks.append(np.frombuffer(blob, dtype=layout[0], count=dimension)
+                              .astype(np.float32, copy=False))
             rows.close()
             if blocks:
                 matrix = np.stack(blocks)
                 norms = np.linalg.norm(matrix, axis=1)
             else:
-                matrix = np.empty((0, dimension), dtype=np.float64)
-                norms = np.empty(0, dtype=np.float64)
+                matrix = np.empty((0, dimension), dtype=np.float32)
+                norms = np.empty(0, dtype=np.float32)
             entry = (cached_names, matrix, norms)
             # A writer may have committed between reading the key and scanning
             # the vectors. Only publish if both reads saw the same generation.
@@ -1585,6 +1588,9 @@ class GraphStore:
         if matrix.shape[1] != dimension:
             raise ValueError("query_vector dimension does not match stored model")
 
+        # Normalize first so an unusually large query cannot overflow float32.
+        query_unit = (np.asarray(query_vector, dtype=np.float64) / query_norm).astype(np.float32)
+
         def candidates():
             # Score in bounded chunks; zero-norm or non-finite rows score 0.0
             # (below the threshold).
@@ -1592,7 +1598,7 @@ class GraphStore:
                 stop = start + _EMBEDDING_SCORE_CHUNK
                 block = matrix[start:stop]
                 with np.errstate(divide="ignore", invalid="ignore"):
-                    scores = (block @ query_array) / (norms[start:stop] * query_norm)
+                    scores = (block @ query_unit) / norms[start:stop]
                 scores = np.where(np.isfinite(scores), scores, 0.0)
                 for qname, score in zip(
                     cached_names[start:stop], map(float, scores.tolist()), strict=True
@@ -1756,6 +1762,40 @@ class GraphStore:
         store.db_path = Path(":memory:")
         store._init_schema()
         return store
+
+    def compact(self, *, only_if_sparse: bool = False) -> int:
+        """Return unused pages to the filesystem and report the bytes reclaimed.
+
+        SQLite keeps deleted pages for reuse, so an index stays large after its
+        project shrinks. This also rewrites older float64 vectors as float32.
+        With ``only_if_sparse``, do nothing unless enough space is unused to
+        justify rewriting the file.
+        """
+        def pages(name: str) -> int:
+            return int(self._conn.execute(f"PRAGMA {name}").fetchone()[0])
+
+        before, page_size = pages("page_count"), pages("page_size")
+        unused = pages("freelist_count")
+        if only_if_sparse and (unused * page_size < _SPARSE_BYTES or unused * 4 < before):
+            return 0
+        from .embeddings.local import decode_embedding, encode_embedding
+
+        with self._conn:
+            legacy = self._conn.execute(
+                "SELECT node_id, model, vector FROM embeddings "
+                "WHERE length(vector) > 0 AND length(vector) % 8 = 0"
+            ).fetchall()
+            self._conn.executemany(
+                "UPDATE embeddings SET vector = ? WHERE node_id = ? AND model = ?",
+                ((encode_embedding(decode_embedding(row["vector"]) or []),
+                  row["node_id"], row["model"]) for row in legacy),
+            )
+        if legacy:
+            self._invalidate_embeddings_cache()
+        self._conn.execute("VACUUM")
+        # In WAL mode the main file shrinks only once the log is checkpointed.
+        self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        return max(0, before - pages("page_count")) * page_size
 
     def close(self) -> None:
         """Close the database connection."""

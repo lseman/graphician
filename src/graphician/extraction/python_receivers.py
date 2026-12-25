@@ -134,6 +134,31 @@ class PythonReceivers:
         """Return what calling a variable such as ``run = module.start`` reaches."""
         return self._callable(self._name(caller, name, 0))
 
+    def parent(self, scope: NodeId) -> NodeId | None:
+        return self._parent(scope)
+
+    def callable_value(self, scope: NodeId, expression: str) -> NodeId | None:
+        """Return the one project function or class an expression names."""
+        tree = _parsed(expression)
+        found = self._callable(self._evaluate(tree, scope, None, 0)) if tree is not None else None
+        return found[0] if found else None
+
+    def called(self, scope: NodeId, expression: str) -> tuple[NodeId, bool] | None:
+        """Return the function a call runs, and whether ``self`` is passed explicitly."""
+        tree = _parsed(expression)
+        found = self._evaluate(tree, scope, None, 0) if tree is not None else None
+        if found is None or found.node is None:
+            return None
+        if found.kind in {"class", "instance"}:
+            method = self._method(found, "__init__" if found.kind == "class" else "__call__")
+            return (method, False) if method is not None else None
+        if found.kind != "function":
+            return None
+        node = self.graph.node(found.node)
+        decorators = str(node.properties.get("decorators", "")) if node is not None else ""
+        through_class = bool(found.items) and found.items[0] is not None and found.items[0].kind == "class"
+        return found.node, through_class and "classmethod" not in decorators and "staticmethod" not in decorators
+
     @staticmethod
     def _callable(found: _Type | None) -> list[NodeId] | None:
         return ([found.node] if found is not None and found.kind in {"function", "class"}

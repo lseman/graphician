@@ -30,6 +30,8 @@ _BODY_PROPERTIES = frozenset({
 # Bindings of a function are only visible to the calls inside it.
 _BINDING_PROPERTIES = frozenset({"local_bindings", "reassigned_bindings"})
 _SCOPE_PROPERTIES = _BINDING_PROPERTIES | {"value_types"}
+# How functions reach the parameters of functions in other files.
+_PASSING_PROPERTIES = frozenset({"passes", "called_parameters"})
 _CALLABLES = frozenset({NodeKind.FUNCTION, NodeKind.METHOD})
 # JavaScript extractors name anonymous functions after their line and column.
 _ANONYMOUS = re.compile(r"callback_\d+_\d+")
@@ -57,11 +59,13 @@ def interface_signature(fragment: Graph, *, results: bool = True) -> str:
     placeholders = _call_placeholders(fragment)
     callbacks = {nid for nid, node in fragment.nodes() if _is_private_callback(node)}
     nodes = []
-    scope = _SCOPE_PROPERTIES if results else _SCOPE_PROPERTIES | {"returns"}
+    scope = _SCOPE_PROPERTIES if results else _SCOPE_PROPERTIES | _PASSING_PROPERTIES | {"returns"}
     for nid, node in fragment.nodes():
         if nid in placeholders or nid in callbacks:
             continue
-        ignored = _BODY_PROPERTIES | scope if node.kind in _CALLABLES else _BODY_PROPERTIES
+        # Local names decide which functions are passed on, and to what.
+        private = node.kind in _CALLABLES and not (results and "passes" in node.properties)
+        ignored = _BODY_PROPERTIES | scope if private else _BODY_PROPERTIES
         nodes.append([
             node.kind.value, node.name, node.qualified_name, node.source_uri,
             {key: value for key, value in node.properties.items() if key not in ignored},
@@ -306,6 +310,12 @@ def graph_delta(
     return delta
 
 
+def _called_names(node: Node) -> set[str]:
+    """Bare names of the functions that ``node`` passes functions to."""
+    return {name for callee, *_ in node.properties.get("passes", ())
+            for name in re.findall(r"[^\W\d]\w*", callee)}
+
+
 def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces: dict[str, Graph]) -> set[str]:
     """Conservative name closure for declaration edits in existing files.
 
@@ -375,6 +385,8 @@ def declaration_dependents(versions: dict[str, tuple[Graph, Graph]], interfaces:
                 for node in pair:
                     if node is not None:
                         changed.update(public_names(node))
+                        # Functions given an argument here may call it.
+                        changed.update(_called_names(node))
         # A changed body's newly resolved calls can alter fan-in priors too.
         changed.update(names(old) ^ names(new))
     references = {path: names(graph) - {"*"} for path, graph in interfaces.items()}

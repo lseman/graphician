@@ -23,6 +23,8 @@ import ast
 
 from graphician.core import Graph, Node
 
+from .python_passing import may_hold_function, parameter_positions, passed_functions
+
 UNKNOWN = "..."
 LITERAL = "0"
 _MAX_EVIDENCE = 4
@@ -121,6 +123,7 @@ class _Scope:
         self.classes: list[ast.ClassDef] = []
         self.outer: set[str] = set()
         self.imported: set[str] = set()
+        self.calls: list[ast.Call] = []
         for statement in body:
             self._visit(statement)
 
@@ -145,7 +148,9 @@ class _Scope:
                 self._target(inner, UNKNOWN)
 
     def _visit(self, node: ast.AST) -> None:
-        if not isinstance(node, _PLAIN) and not self._record(node):
+        if type(node) is ast.Call:
+            self.calls.append(node)
+        elif not isinstance(node, _PLAIN) and not self._record(node):
             return
         for field in node._fields:
             value = getattr(node, field, None)
@@ -211,6 +216,10 @@ class _Scope:
 
     def bound(self) -> set[str]:
         return {*self.names, *self.annotated, *self.imported, *(item.name for item in (*self.functions, *self.classes))}
+
+    def defined(self) -> set[str]:
+        """Names that can only be a function, class or import here."""
+        return {*self.imported, *(item.name for item in (*self.functions, *self.classes))} - self.names.keys()
 
     def evidence(self) -> _Evidence:
         """Merge bindings; a declared type outranks the values assigned to it."""
@@ -309,6 +318,8 @@ def apply_python_types(graph: Graph, file_qn: str, tree: ast.Module, source_uri:
     module = _Scope(tree.body)
     rebound: set[str] = set()
     visible = module.bound() | ARGUMENT_CALLS
+    callables = {file_qn: (module.defined(), module.defined())}  # Functions and classes, then possible modules.
+    parameters: dict[str, tuple[Node, dict[str, int | None], set[str]]] = {}
     pending: list[tuple[_Function | ast.ClassDef, str, bool, set[str], _Scope | None]] = [
         (item, file_qn, False, visible, None) for item in (*module.functions, *module.classes)]
     while pending:
@@ -323,10 +334,12 @@ def apply_python_types(graph: Graph, file_qn: str, tree: ast.Module, source_uri:
                 attributes = _class_attributes(scope, methods, visible | scope.bound())
                 if attributes:
                     node.properties["attribute_types"] = attributes
+            callables[qname] = callables[owner]  # Class names are not visible in methods.
             pending.extend((child, qname, True, visible, inner) for child, inner in methods)
             pending.extend((child, qname, False, visible, None) for child in scope.classes)
             continue
         nested = visible | scope.bound()
+        _record_passing(item, scope, node, qname, owner, method, nested, callables, parameters)
         pending.extend((child, qname, False, nested, None) for child in (*scope.functions, *scope.classes))
         if node is None:
             continue
@@ -336,10 +349,62 @@ def apply_python_types(graph: Graph, file_qn: str, tree: ast.Module, source_uri:
         returns = _returned(item, scope, values, visible)
         if returns:
             node.properties["returns"] = returns
+    names, roots = callables[file_qn]
+    if passes := passed_functions(module.calls, names, roots, visible, _value, UNKNOWN):
+        file_node.properties["passes"] = passes
+    for node, positions, used in parameters.values():
+        if used:
+            node.properties["called_parameters"] = {name: positions[name] for name in positions if name in used}
     values = module.evidence()
     values.update({name: [UNKNOWN] for name in rebound & set(values)})
     if values := _useful(values):
         file_node.properties["value_types"] = values
+
+
+def _record_passing(
+    function: _Function, scope: _Scope, node: Node | None, qname: str, owner: str, method: bool, visible: set[str],
+    callables: dict[str, tuple[set[str], set[str]]],
+    parameters: dict[str, tuple[Node, dict[str, int | None], set[str]]],
+) -> None:
+    """Note the functions passed in one scope and the parameters it calls."""
+    static = "staticmethod" in {_dotted_tail(item) for item in function.decorator_list}
+    positions = parameter_positions(function, method, static)
+    arguments = {item.arg for item in ast.walk(function.args) if isinstance(item, ast.arg)}
+    outer_names, outer_roots = callables[owner]
+    hidden = arguments | scope.names.keys() | scope.annotated.keys()
+    names, roots = outer_names - hidden | scope.defined(), outer_roots - hidden | scope.defined()
+    callables[qname] = names, roots
+    first = next(iter(arguments - positions.keys()), None) if method and not static else None
+    own = {first} if first in {"self", "cls"} else set()
+    holders = {item.arg for item in (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
+               if item.arg in positions and may_hold_function(item)}
+    passes = passed_functions(
+        scope.calls, names | holders, roots | own, visible | arguments, _value, UNKNOWN)
+    if node is not None:
+        parameters[qname] = node, positions, set()
+        defaults = [*zip(reversed([*function.args.posonlyargs, *function.args.args]), reversed(function.args.defaults), strict=False),
+                    *zip(function.args.kwonlyargs, function.args.kw_defaults, strict=True)]
+        passes.extend(["", item.arg, default.id] for item, default in defaults
+                      if isinstance(default, ast.Name) and default.id in outer_names)
+        if passes:
+            node.properties["passes"] = passes
+        parameters[qname][2].update(
+            value for callee, _, value in passes if callee and isinstance(value, str) and value in positions)
+    local = hidden | scope.defined()
+    for call in scope.calls:
+        if not isinstance(call.func, ast.Name):
+            continue
+        name = call.func.id
+        if name in positions:
+            if qname in parameters:
+                parameters[qname][2].add(name)
+        elif name not in local:
+            # A nested function, such as a decorator's wrapper, calls outer parameters.
+            level = owner
+            while level in parameters and name not in parameters[level][1]:
+                level = level.rpartition("::")[0]
+            if level in parameters:
+                parameters[level][2].add(name)
 
 
 def _function_values(function: _Function, scope: _Scope, method: bool) -> _Evidence:

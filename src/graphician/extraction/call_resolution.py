@@ -50,6 +50,7 @@ from ..core.id import EdgeId, NodeId
 from ..core.node import Node, NodeKind
 from .import_resolution import ImportVisibility, ModuleResolver
 from .module_paths import JS_SUFFIXES
+from .python_callbacks import PythonCallbacks
 from .python_receivers import PythonReceivers
 
 logger = logging.getLogger(__name__)
@@ -718,6 +719,8 @@ def resolve_call_placeholders(
     visibility = visibility or ImportVisibility(graph, indexes.imports)
     modules = ModuleResolver(visibility, by_name)
     python_receivers = PythonReceivers(graph, modules, by_name)
+    callbacks = PythonCallbacks(graph, python_receivers)
+    callback_calls: list[tuple[int, int, list[NodeId]]] = []
     node_records = [
         (
             node_id.value,
@@ -752,6 +755,9 @@ def resolve_call_placeholders(
         allowed = None
         if bare:
             caller = NodeId(source)
+            if not edge.properties.get("call_receiver") and (passed := callbacks.targets(caller, bare)):
+                callback_calls.append((edge_id, source, passed))
+                continue
             allowed = _inferred_python_targets(graph, caller, edge, bare, python_receivers)
             if allowed is None:
                 receiver_type = _receiver_type_for_edge(
@@ -811,6 +817,14 @@ def resolve_call_placeholders(
         if edge_id in native_calls:
             resolved.properties["cross_language"] = True
         graph.add_edge(NodeId(source), NodeId(target), resolved)
+    for _, source, passed in callback_calls:
+        for function in dict.fromkeys(map(modules.native.called, passed)):
+            resolved = Edge.inferred(EdgeKind.CALLS, 0.6)
+            resolved.properties["resolved_from"] = "call_placeholder::passed_function"
+            if modules.native.is_native(function):
+                resolved.properties["cross_language"] = True
+            graph.add_edge(NodeId(source), function, resolved)
+    stale_edge_ids = [*stale_edge_ids, *(edge_id for edge_id, _, _ in callback_calls)]
     if stale_edge_ids:
         graph.remove_edges_by_id([EdgeId(edge_id) for edge_id in stale_edge_ids])
         orphaned = [
@@ -821,7 +835,7 @@ def resolve_call_placeholders(
             and not any(graph.in_neighbors(node_id))
         ]
         graph.remove_nodes(orphaned)
-    return len(resolutions)
+    return len(resolutions) + len(callback_calls)
 
 
 def shared_resolution_indexes(old: Graph, new: Graph) -> ResolutionIndexes | None:

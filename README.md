@@ -678,8 +678,15 @@ Python calls into a PyO3 module link to the Rust function, method or `#[new]`
 constructor they run. The link needs an import of the compiled module, directly,
 through a re-export or `import_module("...")`, and a matching `#[pymodule]`
 registration; a shared name is not enough. A `.pyi` stub supplies types and then
-leads to the Rust code. Of the 80 native calls executed by Graphician's tests, 71
-are linked. Functions passed as arguments and called through a parameter are not.
+leads to the Rust code. Of the 80 native calls executed by Graphician's tests, 77
+are linked.
+
+A Python function passed as an argument is linked to the function that calls the
+parameter: after `helper(work)`, a `helper` that runs `fn()` calls `work`. Defaults,
+forwarding helpers and nested wrappers are followed. Both ends must resolve to one
+project function. A parameter given more than ten functions gets no links, nor does
+project code given a function from a test. Functions stored on an object, or passed
+to a library such as `executor.submit(work)`, are not followed.
 
 `evaluate/configs/requests.toml` adds twelve source-verified development queries
 against a pinned Requests revision, including exact method labels. Reports keep

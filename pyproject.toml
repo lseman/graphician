@@ -39,6 +39,11 @@ Repository = "https://github.com/lseman/graphician"
 Issues = "https://github.com/lseman/graphician/issues"
 
 [project.optional-dependencies]
+minilm = [
+    "huggingface-hub>=0.23",
+    "safetensors>=0.4",
+    "tokenizers>=0.19",
+]
 embeddings = [
     "httpx>=0.27",
     "sentence-transformers>=3.0",

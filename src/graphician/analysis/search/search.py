@@ -16,7 +16,7 @@ from ...core.node import NodeKind
 from .content import content_search
 from .fusion import _apply_noise_penalty, reciprocal_rank_fusion
 from .semantic_channel import semantic_ranking
-from .trigram_index import _score_tiered
+from .trigram_index import _score_tiered, task_candidate_scores
 from .types import SearchHit, SearchIntent
 from .vocabulary import _extract_query_identifiers, _normalize_identifier
 
@@ -134,13 +134,11 @@ def task_aware_search(
     if intent is None:
         intent = SearchIntent.classify(query)
 
-    # Core tiered scoring (trigram-based)
-    scored = _score_tiered(
-        graph, query, limit=max(limit * 3, 50), prefer_definitions=True,
-        # Whole-sentence edit distance against short identifiers is both
-        # expensive and uninformative; retain it for identifier lookups only.
-        fuzzy_on_candidates=len(query.split()) <= 1,
-    )
+    candidate_limit = max(limit * 3, 50)
+    if hasattr(graph, "task_scores"):
+        scored = graph.task_scores(query, candidate_limit)
+    else:
+        scored = task_candidate_scores(graph, query, candidate_limit)
 
     hits: list[SearchHit] = []
     for rank, (base_score, nid) in enumerate(scored, start=1):
@@ -241,6 +239,7 @@ def hybrid_search(
         by_qname = {hit.node.qualified_name: hit for hit in hits}
         body_scores: dict[str, float] = {}
         normalized_query = _normalize_identifier(query)
+        query_terms = set(_extract_query_identifiers(normalized_query))
         for rank, (nid, score) in enumerate(content_search(graph, query, candidate_limit), 1):
             node = graph.node(nid)
             if node is None:
@@ -250,6 +249,12 @@ def hybrid_search(
             tier = int(score)
             source_hit = SearchHit(id=nid, node=node, score=score - tier)
             _apply_noise_penalty(source_hit, node, normalized_query)
+            # BM25 saturates on long source files. Prefer a matching symbol
+            # over incidental mentions while preserving complete-match tiers.
+            if descriptive and query_terms:
+                name_terms = set(_extract_query_identifiers(_normalize_identifier(node.name)))
+                coverage = len(name_terms & query_terms) / len(query_terms)
+                source_hit.score *= 0.9 + 0.1 * coverage
             body_scores[node.qualified_name] = tier + source_hit.score
             if node.qualified_name not in by_qname:
                 by_qname[node.qualified_name] = SearchHit(id=nid, node=node, score=score, rank=rank)

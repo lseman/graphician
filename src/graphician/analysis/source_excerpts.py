@@ -12,7 +12,7 @@ from .search.vocabulary import _extract_query_identifiers, _normalize_identifier
 
 def record_tokens(record: dict[str, Any]) -> int:
     """Count the actual default-JSON representation, including escaped newlines."""
-    return math.ceil(len(json.dumps(record, ensure_ascii=True).encode("utf-8")) / 4)
+    return math.ceil(len(json.dumps(record, ensure_ascii=True)) / 4)
 
 
 def _charged(record: dict[str, Any]) -> dict[str, Any]:
@@ -48,6 +48,12 @@ def _best_window(matches: list[set[str]], width: int) -> int:
     return best_start
 
 
+def minimum_excerpt_tokens(record: dict[str, Any]) -> int:
+    """Lower bound with empty content and the shortest possible offsets."""
+    return record_tokens({**record, "content": "", "token_count": 0, "line_start": 0,
+                          "line_end": 0, "source_truncated": True})
+
+
 def fit_excerpt(record: dict[str, Any], query: str, budget: int) -> dict[str, Any] | None:
     """Return a complete record or a whole-line window; never chop a long line.
 
@@ -57,10 +63,12 @@ def fit_excerpt(record: dict[str, Any], query: str, budget: int) -> dict[str, An
     """
     if budget <= 0 or not record.get("content"):
         return None
-    lines = record["content"].splitlines(keepends=True)
+    if minimum_excerpt_tokens(record) > budget:
+        return None
     full = _charged(record)
     if full["token_count"] <= budget:
         return full
+    lines = record["content"].splitlines(keepends=True)
     terms = set(_extract_query_identifiers(_normalize_identifier(query)))
     matches = [terms.intersection(_extract_query_identifiers(_normalize_identifier(line)))
                for line in lines]

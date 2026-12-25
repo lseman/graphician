@@ -857,6 +857,15 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
 def cmd_mcp_server(args: argparse.Namespace) -> None:
     """Start MCP server."""
+    # Interactive inference encodes one short query at a time. Large OpenMP
+    # pools spend more time synchronizing than computing on these batches.
+    # Set the default before lazy torch import, only in the server process.
+    if "OMP_NUM_THREADS" not in os.environ and "MKL_NUM_THREADS" not in os.environ:
+        cpus = os.cpu_count() or 1
+        if hasattr(os, "sched_getaffinity"):
+            with contextlib.suppress(OSError):
+                cpus = len(os.sched_getaffinity(0))
+        os.environ["OMP_NUM_THREADS"] = str(max(1, min(4, cpus)))
     from ..transport.mcp import GraphicianMCP
     mcp = GraphicianMCP(db_path=str(args.db))
     mcp.run()

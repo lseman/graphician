@@ -340,3 +340,15 @@ def test_library_stub_resolution_creates_typed_node() -> None:
     assert stub is not None
     assert stub.kind is NodeKind.CLASS
     assert stub.properties["is_stub"] is True
+
+
+@pytest.mark.parametrize("query,names", [
+    ("request handler", ["handler", "request handler", "handle request", ""]),
+    ("résumé", ["résumer", "résumés", "Résumé", "🗂️"]),
+    ("worker", ["new\x1cworker", "worker" * 30]),
+    ("test", []),
+])
+def test_batched_fuzzy_refinement_preserves_python_scores(query, names):
+    from graphician.analysis.search.trigram_index import _fuzzy_batch
+
+    assert _fuzzy_batch(query, names) == [_fuzzy_score(query, name) for name in names]

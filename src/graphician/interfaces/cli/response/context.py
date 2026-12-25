@@ -163,7 +163,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
     seen_edges: set[tuple[str, str, str]] = set()
 
     def cost(record: dict[str, Any]) -> int:
-        return (len(json.dumps(record, ensure_ascii=True).encode("utf-8")) + 3) // 4
+        return (len(json.dumps(record, ensure_ascii=True)) + 3) // 4
 
     while queue:
         node_id, depth, connecting = queue.popleft()
@@ -210,21 +210,30 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
                     and (next(iter(graph.out_neighbors(node_id)), None) is not None
                          or next(iter(graph.in_neighbors(node_id)), None) is not None)):
                 remaining = min(remaining, max(tokens, token_budget // 2))
-            if cost(candidate) <= remaining:
-                low, high = 0, min(len(text), source_char_limit)
-                upper = high
+            # ASCII JSON has one byte per output character. Each input
+            # character adds at least one byte, even before escaping.
+            empty_size = len(json.dumps(candidate, ensure_ascii=True))
+            available = 4 * remaining - empty_size
+            if available >= 0:
+                upper = min(len(text), source_char_limit)
+                low, high = 0, min(upper, available)
+                # Try the entire possible prefix first. Only search when
+                # escaping or the extra byte in "false" pushes it over budget.
+                probe = high
+                best_cost = (empty_size + 3) // 4
                 while low < high:
-                    middle = (low + high + 1) // 2
-                    candidate["source_text"] = text[:middle]
-                    candidate["source_truncated"] = middle < len(text)
-                    if cost(candidate) <= remaining:
-                        low = middle
+                    candidate["source_text"] = text[:probe]
+                    candidate["source_truncated"] = probe < len(text)
+                    probe_cost = cost(candidate)
+                    if probe_cost <= remaining:
+                        low, best_cost = probe, probe_cost
                     else:
-                        high = middle - 1
+                        high = probe - 1
+                    probe = (low + high + 1) // 2
                 candidate["source_text"] = text[:low]
                 candidate["source_truncated"] = low < len(text)
                 record = candidate
-                tokens = cost(record)
+                tokens = best_cost
                 if upper < len(text):
                     reasons.add("source_char_limit")
                 if low < upper:

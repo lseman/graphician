@@ -54,3 +54,20 @@ def test_metadata_survives_when_snippet_fields_cannot_fit():
     assert result["nodes"] == metadata["nodes"]
     assert result["source_omitted_for_budget"] == 1
     assert result["truncation_reasons"] == ["source_budget"]
+
+
+@pytest.mark.parametrize("text", ["a" * 125, "é😀\\\"\n" * 6])
+def test_source_returns_longest_prefix_that_fits(text):
+    graph = Graph()
+    graph.add_node(Node.new(NodeKind.FUNCTION, "run").with_source_text(text))
+    params = {"target": "run", "include_source": True}
+    full = _minimal_context(graph, params)["nodes"][0]
+    sizes = [
+        len(json.dumps({**full, "source_text": text[:i], "source_truncated": i < len(text)}))
+        for i in range(len(text) + 1)
+    ]
+    for budget in range((sizes[0] + 3) // 4, (sizes[-1] + 3) // 4 + 1):
+        result = _minimal_context(graph, {**params, "token_budget": budget})
+        longest = max(i for i, size in enumerate(sizes) if size <= budget * 4)
+        assert result["nodes"][0]["source_text"] == text[:longest]
+        assert result["used_tokens"] == (sizes[longest] + 3) // 4

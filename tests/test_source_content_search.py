@@ -120,6 +120,6 @@ def test_descriptive_search_skips_symbol_edit_distance(monkeypatch):
     def unexpected_fuzzy(*_args):
         raise AssertionError("descriptive retrieval must not compare sentence edit distances")
 
-    monkeypatch.setattr("graphician.analysis.search.trigram_index._fuzzy_score", unexpected_fuzzy)
+    monkeypatch.setattr("graphician.analysis.search.trigram_index._fuzzy_batch", unexpected_fuzzy)
     result = hybrid_search(graph, "where are encryption keys rotated", limit=1)
     assert result["results"][0]["id"] == wanted.value

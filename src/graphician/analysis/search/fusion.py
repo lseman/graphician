@@ -255,6 +255,12 @@ def _apply_noise_penalty(
     source_lower = node.source_uri.replace("\\", "/").lower()
     multiplier = 1.0
 
+    # Benchmark harnesses often repeat the exact task description as data.
+    if ({"bench", "benches", "benchmark", "benchmarks"}.intersection(source_lower.split("/")[:-1])
+            and not {"bench", "benches", "benchmark", "benchmarks", "benchmarking"}.intersection(
+                normalized_query.split()
+            )):
+        multiplier = min(multiplier, 0.82)
     if _is_test_file_path(source_lower):
         multiplier = min(multiplier, 0.72)
     if source_lower.endswith(".d.ts"):

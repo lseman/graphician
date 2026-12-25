@@ -136,3 +136,50 @@ def test_source_span_verifier_rejects_wrong_offsets_and_partial_lines(tmp_path):
 def test_context_pack_rejects_invalid_limits(budget, items):
     with pytest.raises(ValueError):
         build_context_pack(Graph(), "query", token_budget=budget, max_items=items)
+
+
+def test_descriptive_pack_shares_budget_and_keeps_relevant_lines():
+    graph = Graph()
+    for i in range(5):
+        lines = ["    work_with_some_data()\n"] * 150
+        lines[90] = "    renew_lease(deadline)\n"
+        add_source(graph, f"worker_{i}", lines, start=1 + i * 200)
+    result = build_context_pack(graph, "renew lease deadline", token_budget=2400)
+    assert_budget(result, 2400)
+    assert result["total_items"] == 5
+    for item in result["context_pack"]:
+        assert "renew_lease(deadline)" in item["content"]
+        assert item["source_truncated"]
+
+
+def test_descriptive_pack_avoids_unnecessary_truncation():
+    graph = Graph()
+    add_source(graph, "process", ["    renew_lease(deadline)\n"] * 100)
+    add_source(graph, "check", ["    renew_lease(deadline)\n"], start=120)
+    result = build_context_pack(graph, "renew lease deadline", token_budget=1200)
+    assert_budget(result, 1200)
+    assert result["total_items"] == 2
+    assert not any(item["source_truncated"] for item in result["context_pack"])
+
+
+def test_lazy_selection_reconsiders_leader_and_skips_uncompetitive_sources(monkeypatch):
+    from graphician.analysis import context_pack
+
+    items = {
+        name: context_pack.ContextItem(
+            qualified_name=name, name=name, kind="function", source_uri="app.py",
+            content=name, priority=priority,
+        )
+        for name, priority in [("worker", 103.5), ("lease", 98), ("irrelevant", 1)]
+    }
+    calls = []
+    original = context_pack._compute_relevance
+
+    def score(item, query):
+        calls.append(item.name)
+        return original(item, query)
+
+    monkeypatch.setattr(context_pack, "_compute_relevance", score)
+    selected = context_pack._select_diverse(items, "lease", 1000, 1)
+    assert [item.name for item in selected] == ["lease"]
+    assert calls == ["worker", "lease"]

@@ -23,7 +23,7 @@ def test_behavior_queries_prefer_implementation_with_equal_term_coverage():
     assert "noise_penalty" in results[1]["reasons"]
 
 
-@pytest.mark.parametrize("directory", ["tests", "examples", "generated", "legacy"])
+@pytest.mark.parametrize("directory", ["tests", "examples", "generated", "legacy", "benchmarks"])
 def test_explicit_source_requests_keep_the_requested_content(directory):
     graph = Graph()
     wanted = add(graph, f"{directory}/handler.py", "rotate encryption keys")
@@ -62,3 +62,12 @@ def test_test_path_conventions(path):
 ])
 def test_production_names_do_not_accidentally_trigger_test_penalties(path):
     assert not _is_test_file_path(path)
+
+@pytest.mark.parametrize("folder", ["benchmarks", "bench", "benches"])
+def test_implementation_beats_benchmark_with_same_description(folder):
+    graph = Graph()
+    add(graph, f"{folder}/handler.py", "rotate encryption keys")
+    wanted = add(graph, "src/handler.py", "rotate encryption keys")
+    results = hybrid_search(graph, "rotate encryption keys")["results"]
+    assert results[0]["id"] == wanted.value
+    assert "noise_penalty" in results[1]["reasons"]

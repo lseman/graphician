@@ -94,3 +94,35 @@ def test_motif_cli_uses_builtin_dispatch(tmp_path):
     assert payload["operation"] == "motifs"
     assert payload["built_in"] == "diamond"
     assert payload["match_count"] == 0
+
+
+def test_committed_matrix_reuse_and_invalidation(tmp_path):
+    from graphician.persistence.embeddings.local import encode_embedding
+
+    def search(store):
+        return store.semantic_search("query", model="m", query_vector=[1.0, 0.0])
+
+    with store_with_nodes(tmp_path) as first:
+        first.save_embeddings("m", {"app::first": [1.0, 0.0]})
+        first.prepare_search()
+        assert search(first) == [("app::first", 1.0)]
+        with GraphStore(first.db_path) as other:
+            assert search(other) == [("app::first", 1.0)]
+            assert first._embedding_cache()["m"] is other._embedding_cache()["m"]
+            other.conn.execute("UPDATE embeddings SET vector=?", (encode_embedding([0.0, 1.0]),))
+            assert search(other) == []
+            assert search(first) == [("app::first", 1.0)]
+            other.conn.rollback()
+            assert search(other) == [("app::first", 1.0)]
+            other.conn.execute("INSERT OR IGNORE INTO embeddings SELECT id, 'm', ? FROM nodes "
+                               "WHERE qualified_name='app::second'", (encode_embedding([1.0, 0.0]),))
+            other.conn.commit()
+            assert search(first) == [("app::first", 1.0), ("app::second", 1.0)]
+            other.conn.execute("UPDATE nodes SET qualified_name='app::renamed' "
+                               "WHERE qualified_name='app::first'")
+            other.conn.commit()
+            other.prepare_search()
+            assert search(first) == [("app::renamed", 1.0), ("app::second", 1.0)]
+            other.conn.execute("DELETE FROM embeddings")
+            other.conn.commit()
+            assert search(first) == []

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Protocol, runtime_checkable
 
 from ...core.id import NodeId
 from ...core.node import Node
@@ -51,6 +52,17 @@ class SearchIntent(Enum):
         )):
             return cls.DOCUMENTATION
         return cls.LOOKUP
+
+
+@runtime_checkable
+class ContentSnapshot(Protocol):
+    """A graph view pinned to a stored generation, whose source index can be reused."""
+
+    _content_cache_key: tuple[str, str, str | None]
+
+    def content_changes_since(self, generation: str | None) -> list[NodeId] | None:
+        """Return nodes changed since ``generation``, or None if unknown."""
+        ...
 
 
 @dataclass

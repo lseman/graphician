@@ -386,12 +386,11 @@ def _score_tiered(
         positions = (nsmallest(top_n, range(len(scored)), key=lambda pos: -scored[pos][0])
                      if len(scored) > max(1024, top_n * 8)
                      else sorted(range(len(scored)), key=lambda pos: -scored[pos][0])[:top_n])
-        for pos in positions:
+        candidates = [(pos, node.name) for pos in positions
+                      if (node := graph.node(scored[pos][1])) is not None]
+        names = [name for _, name in candidates]
+        for (pos, _), fuzzy_score_val in zip(candidates, _fuzzy_batch(qn, names), strict=True):
             current_score, nid = scored[pos]
-            node = graph.node(nid)
-            if node is None:
-                continue
-            fuzzy_score_val = _fuzzy_score(qn, node.name)
             if fuzzy_score_val > 0.7:
                 # Apply a small boost (fuzzy confidence adds confidence)
                 scored[pos] = (current_score * (1.0 + fuzzy_score_val * 0.05), nid)
@@ -409,3 +408,24 @@ def _score_tiered(
         scored.sort(key=sort_key)
         return scored[:limit]
     return nsmallest(limit, scored, key=sort_key)
+
+
+def _fuzzy_batch(query: str, names: list[str]) -> list[float]:
+    """Batch short identifiers through the bundled Rust extension.
+
+    The Python bit-vector algorithm scales better for long inputs. Retain
+    Python whitespace semantics for control characters and lone surrogates.
+    """
+    if not names:
+        return []
+    if all(len(text) <= 128 and text.isprintable() for text in (query, *names)):
+        from ..._extract import fuzzy_score_matrix
+
+        return fuzzy_score_matrix([query], names)[0]
+    return [_fuzzy_score(query, name) for name in names]
+
+
+def task_candidate_scores(graph: Graph, query: str, limit: int) -> list[tuple[float, NodeId]]:
+    """Rank definitions first. Only use edit distance for identifier queries."""
+    return _score_tiered(graph, query, limit=limit, prefer_definitions=True,
+                         fuzzy_on_candidates=len(query.split()) <= 1)

@@ -51,6 +51,7 @@ pipx install graphician
 
 | Extra | Adds |
 |-------|------|
+| `minilm` | Lightweight CPU queries against cached MiniLM weights |
 | `embeddings` | Local embedding model (`sentence-transformers`) |
 | `jedi` | Jedi-based Python call enrichment |
 | `dev` | Test and lint tooling |
@@ -557,6 +558,24 @@ produced by the same encoder. If the database contains multiple embedding models
 also specify `model`. Search checks vector dimensions and never compares different
 model spaces. Retrieval streams stored vectors and retains the top results without
 materializing and sorting the full score list.
+
+### Fast first query with MiniLM
+
+For databases indexed with `all-MiniLM-L6-v2`, install
+`pip install "graphician[minilm]"` or `pipx inject graphician huggingface-hub safetensors tokenizers`.
+The lightweight encoder reads the local Hugging Face cache for
+`sentence-transformers/all-MiniLM-L6-v2` at revision
+`1110a243fdf4706b3f48f1d95db1a4f5529b4d41`. It requires the original
+`model.safetensors` and `tokenizer.json` and never downloads files.
+It uses float32 NumPy inference with an approximate GELU, so near-tied
+similarities may change order. To force the reference encoder, set
+`GRAPHICIAN_MINILM_BACKEND=sentence-transformers` before starting the server.
+
+Use the `embeddings` extra to build learned embeddings or load other revisions
+and models. When the lightweight path is unavailable, Graphician tries
+Sentence Transformers if installed, then other indexed models such as
+`ariadne-hash-v2`. The MCP server defaults to at most four OpenMP threads
+when neither `OMP_NUM_THREADS` nor `MKL_NUM_THREADS` is set.
 
 ## Bounded agent context
 

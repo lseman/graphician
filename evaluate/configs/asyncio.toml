@@ -1,0 +1,36 @@
+name = "asyncio"
+url = "https://github.com/python/cpython"
+commit = "v3.12.14"
+evaluation_note = "Development queries for the asyncio package copied under asyncio/ from CPython 3.12.14. Labels are now used for tuning."
+
+[[search_queries]]
+query = "how are callbacks scheduled to run after a delay"
+relevant_symbols = ["file::asyncio/base_events.py::BaseEventLoop::call_later"]
+
+[[search_queries]]
+query = "where does a task request cancellation and propagate it to a waiter"
+relevant_symbols = ["file::asyncio/tasks.py::Task::cancel"]
+
+[[search_queries]]
+query = "how are coroutine results gathered in the original order"
+relevant_symbols = ["file::asyncio/tasks.py::gather"]
+
+[[search_queries]]
+query = "where does a stream reader wait until a separator is found"
+relevant_symbols = ["file::asyncio/streams.py::StreamReader::readuntil"]
+
+[[search_queries]]
+query = "how do producers block when a queue is full"
+relevant_symbols = ["file::asyncio/queues.py::Queue::put"]
+
+[[search_queries]]
+query = "where does a lock wake the next waiting coroutine"
+relevant_symbols = ["file::asyncio/locks.py::Lock::_wake_up_first"]
+
+[[search_queries]]
+query = "how does the event loop run until a future is complete"
+relevant_symbols = ["file::asyncio/base_events.py::BaseEventLoop::run_until_complete"]
+
+[[search_queries]]
+query = "how are blocking functions executed in a separate thread with context variables"
+relevant_symbols = ["file::asyncio/threads.py::to_thread"]

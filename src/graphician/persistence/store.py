@@ -1532,12 +1532,20 @@ class GraphStore:
         if query_norm == 0.0:
             return []
 
-        # Decoded vectors are cached per model for the life of this store
-        # instance: re-fetching and re-decoding ~16k BLOBs on every query
-        # dominated fused-search latency. Any write to the embeddings table
-        # invalidates the cache (see _invalidate_embeddings_cache call sites).
+        from .embeddings import matrix_cache
+
+        key = matrix_cache.snapshot_key(self._conn, model)
         cache = self._embedding_cache()
-        entry = cache.get(model)
+        # SQLite data_version tracks commits from other connections and
+        # total_changes covers local direct SQL, including subsequently rolled-back writes.
+        stamp = (self._conn.total_changes, self._conn.execute("PRAGMA data_version").fetchone()[0],
+                 key[:3] if key else None)
+        if stamp != getattr(self, "_embedding_stamp", None):
+            cache.clear()
+            self._embedding_stamp = stamp
+        entry = None if self._conn.in_transaction else cache.get(model)
+        if entry is None and key is not None:
+            entry = matrix_cache.lookup(key)
         if entry is None:
             rows = self._conn.execute(
                 "SELECT n.qualified_name, e.vector FROM embeddings e "
@@ -1567,6 +1575,11 @@ class GraphStore:
                 matrix = np.empty((0, dimension), dtype=np.float64)
                 norms = np.empty(0, dtype=np.float64)
             entry = (cached_names, matrix, norms)
+            # A writer may have committed between reading the key and scanning
+            # the vectors. Only publish if both reads saw the same generation.
+            if key is not None and key == matrix_cache.snapshot_key(self._conn, model):
+                matrix_cache.publish(key, entry)
+        if not self._conn.in_transaction and entry[0]:
             cache[model] = entry
         cached_names, matrix, norms = entry
         if matrix.shape[1] != dimension:

@@ -85,6 +85,9 @@ _CANDIDATE_CACHE_SIZE = 8
 _MAX_CACHED_CANDIDATES = 2048
 _candidate_cache: OrderedDict[tuple[str, str, str], tuple[int, dict[str, float], dict[str, Any]]] = OrderedDict()
 _candidate_lock = Lock()
+# Keep only the final lexical scores and ordinals, even for very broad queries.
+# Source, edges, embeddings, and intent adjustments are always read afresh.
+_score_cache: OrderedDict[tuple[str, str, str, int], tuple[tuple[float, NodeId], ...]] = OrderedDict()
 
 
 class SearchProjection(Graph):
@@ -109,6 +112,13 @@ class SearchProjection(Graph):
         self._decode = store._row_to_node
         self._full: Graph | None = None
         self._candidate_key = (str(Path(filename).resolve()), metadata.get('search_projection_generation', ''), query)
+        # Structural edits rebuild the projection. Body-only edits advance a
+        # separate generation so they need not rebuild lexical candidates.
+        if self._candidate_key[1]:
+            latest = self._snapshot.execute(
+                'SELECT generation FROM search_content_changes ORDER BY seq DESC LIMIT 1'
+            ).fetchone()
+            self._content_cache_key = (*self._candidate_key[:2], latest[0] if latest else None)
         self._search_prepared = False
         if defer_search:
             self._total = self._snapshot.execute('SELECT COUNT(*) FROM nodes').fetchone()[0]
@@ -155,13 +165,6 @@ class SearchProjection(Graph):
         terms = list(dict.fromkeys(_extract_query_identifiers(query) or [
             term for term in _normalize_identifier(query).split() if len(term) > 1
         ]))
-        counts = {}
-        for term in terms:
-            count = self._snapshot.execute(
-                'SELECT COUNT(*) FROM search_projection WHERE instr(label,?) OR instr(source,?)',
-                (term, term),
-            ).fetchone()[0]
-            counts[term] = math.log(1 + total / max(count, 1))
         predicates, parameters = [], []
         for term in terms:
             predicates.append('(instr(label,?) OR instr(tokens,?) OR instr(source,?) OR instr(qname,?) OR instr(nid,?))')
@@ -170,6 +173,17 @@ class SearchProjection(Graph):
             'SELECT * FROM search_projection WHERE ' + (' OR '.join(predicates) or '0') + ' ORDER BY ordinal',
             parameters,
         ).fetchall()
+        # The candidate predicate includes every label and source match.
+        # Count document frequencies here instead of rescanning the entire
+        # projection in SQLite once per query term.
+        frequencies = dict.fromkeys(terms, 0)
+        for row in rows:
+            label, source = row["label"], row["source"]
+            for term in terms:
+                if term in label or term in source:
+                    frequencies[term] += 1
+        counts = {term: math.log(1 + total / max(count, 1))
+                  for term, count in frequencies.items()}
         return total, counts, rows
 
     def for_query(self, query: str) -> Graph:
@@ -177,8 +191,28 @@ class SearchProjection(Graph):
             self.nodes()
             assert self._full is not None
             return self._full
-        self._prepare_candidates()
         return self
+
+    def task_scores(self, query: str, limit: int) -> list[tuple[float, NodeId]]:
+        from ..analysis.search.trigram_index import task_candidate_scores
+
+        key = (*self._candidate_key, limit)
+        cacheable = bool(key[1]) and query == self._query and len(query) <= 4096 and limit <= 512
+        if cacheable:
+            with _candidate_lock:
+                cached = _score_cache.get(key)
+                if cached is not None:
+                    _score_cache.move_to_end(key)
+                    return list(cached)
+        self._prepare_candidates()
+        scores = task_candidate_scores(self, query, limit)
+        if cacheable:
+            with _candidate_lock:
+                _score_cache[key] = tuple(scores)
+                _score_cache.move_to_end(key)
+                while len(_score_cache) > _CANDIDATE_CACHE_SIZE:
+                    _score_cache.popitem(last=False)
+        return scores
 
     def node_count(self) -> int:
         return self._total
@@ -214,6 +248,24 @@ class SearchProjection(Graph):
             'WHERE n.name=? ORDER BY p.ordinal', (name,),
         )
         return [NodeId(row[0]) for row in rows]
+
+    def content_changes_since(self, generation: str | None) -> list[NodeId] | None:
+        """Return changed ordinals, or None if the bounded journal cannot bridge snapshots."""
+        changes = self._snapshot.execute(
+            'SELECT seq, generation, node_id FROM search_content_changes ORDER BY seq DESC'
+        ).fetchall()
+        changed = set()
+        for row in changes:
+            if row["generation"] == generation:
+                break
+            changed.add(row["node_id"])
+        else:
+            if generation is not None or not changes or changes[-1]["seq"] != 1:
+                return None
+        return [NodeId(row[0]) for row in self._snapshot.execute(
+            'SELECT ordinal FROM search_projection WHERE node_id IN ('
+            + ','.join('?' for _ in changed) + ')', tuple(changed),
+        )]
 
     def nodes(self):
         if self._full is None:

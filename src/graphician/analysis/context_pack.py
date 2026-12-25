@@ -15,7 +15,7 @@ from ..core.edge import Confidence, EdgeKind
 from ..core.graph import Graph
 from ..core.id import NodeId
 from ..core.node import NodeKind
-from .source_excerpts import fit_excerpt
+from .source_excerpts import fit_excerpt, minimum_excerpt_tokens, record_tokens
 
 if TYPE_CHECKING:
     from ..persistence.store import GraphStore
@@ -100,7 +100,13 @@ def build_context_pack(
             priority=priority,
         )
 
+    from .search.graph_ranking import preserve_file_slots, rerank
+    from .search.vocabulary import _extract_query_identifiers
+
     seeds = hybrid_search(graph, query, intent=intent, limit=20, store=store)["results"]
+    descriptive = len(query.split()) > 1 and len(_extract_query_identifiers(query)) > 1
+    if descriptive and len({seed["source_uri"] for seed in seeds}) < len(seeds):
+        seeds = preserve_file_slots(seeds, rerank(graph, seeds, 0.15))
     for rank, seed in enumerate(seeds, 1):
         nid = graph.find_by_qname(seed["qualified_name"])
         if nid is not None:
@@ -124,7 +130,7 @@ def build_context_pack(
                 if accepted >= 20:
                     break
 
-    selected = _select_diverse(expanded, query, token_budget, max_items)
+    selected = _select_diverse(expanded, query, token_budget, max_items, share_budget=descriptive)
     result: dict[str, Any] = {
         "context_pack": [item.record() for item in selected],
         "total_tokens": sum(item.token_count for item in selected),
@@ -162,6 +168,7 @@ def _select_diverse(
     query: str,
     token_budget: int,
     max_items: int,
+    *, share_budget: bool = False,
 ) -> list[ContextItem]:
     """Select source excerpts, charging metadata and avoiding overlapping ranges."""
     selected: list[ContextItem] = []
@@ -169,15 +176,46 @@ def _select_diverse(
     used_files: set[str] = set()
     used_kinds: set[str] = set()
     used_tokens = 0
-    relevance = {name: item.priority + _compute_relevance(item, query)
-                 for name, item in remaining.items()}
+    # Substring matches in the name and qualified name are cheap. Bound
+    # content matching by 1 and term coverage by its maximum weight (3+2+1).
+    query_lower = query.lower()
+    relevance = {
+        name: item.priority + 7.0 + 3 * (query_lower in item.name.lower())
+        + 2 * (query_lower in item.qualified_name.lower())
+        for name, item in remaining.items()
+    }
+    scored: set[str] = set()
+    # Leave room for several distinct candidates on descriptive queries.
+    # A single long source line may still use the full remaining allowance.
+    slots = min(5, len(items), max_items)
+    allowance = max(480, token_budget // slots) if share_budget and slots > 1 else token_budget
+    if allowance < token_budget:
+        # Avoid shortening any excerpt if all candidates already fit.
+        total = 0
+        for candidate in items.values():
+            total += record_tokens(candidate.record()) + 1
+            if total > token_budget:
+                break
+        else:
+            allowance = token_budget
     while remaining and len(selected) < max_items:
         item = max(remaining.values(), key=lambda candidate:
             relevance[candidate.qualified_name]
             * _compute_diversity_penalty(candidate, used_files, used_kinds))
-        del remaining[item.qualified_name]
         available = token_budget - used_tokens
-        record = fit_excerpt(item.record(), query, available)
+        name = item.qualified_name
+        if name not in scored:
+            if minimum_excerpt_tokens(item.record()) > available:
+                del remaining[name]
+                continue
+            relevance[name] = item.priority + _compute_relevance(item, query)
+            scored.add(name)
+            # Reconsider the leader against all remaining upper bounds.
+            continue
+        del remaining[name]
+        record = fit_excerpt(item.record(), query, min(allowance, available))
+        if record is None and allowance < available:
+            record = fit_excerpt(item.record(), query, available)
         if record is None:
             continue
         if any(record["source_uri"] == previous.source_uri

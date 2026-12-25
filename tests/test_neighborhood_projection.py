@@ -188,3 +188,81 @@ def test_duplicate_bare_names_stay_ambiguous(database):
             assert _resolve_node(view, 'target') is None
         finally:
             view.close()
+
+
+def test_content_index_reuse_and_snapshot_isolation(database):
+    from contextlib import ExitStack
+
+    from graphician.analysis.search.content import content_search
+
+    with GraphStore(database) as store, ExitStack() as stack:
+        def view(query):
+            graph = store.load_query_graph(query, with_edges=True)
+            stack.callback(graph.close)
+            return graph
+
+        old = view("renew")
+        assert content_search(old, "renew")
+        same = view("leases")
+        assert content_search(same, "leases")
+        assert same._full is None  # The second query avoided materializing all nodes.
+
+        store.conn.execute("UPDATE nodes SET source_text='replacement'")
+        store.conn.commit()
+        fresh = view("replacement")
+        assert content_search(fresh, "replacement")
+        assert not content_search(fresh, "renew")
+        assert content_search(old, "renew")
+        assert not content_search(old, "replacement")
+
+        store.conn.execute("""UPDATE nodes SET properties='{"leading_comments":"annotation"}'""")
+        store.conn.commit()
+        assert content_search(view("annotation"), "annotation")
+        assert not content_search(fresh, "annotation")
+
+
+def test_content_delta_matches_rebuild_and_falls_back_after_journal_rollover(database):
+    from contextlib import closing
+
+    from graphician.analysis.search.content import content_search
+
+    with GraphStore(database) as store:
+        def check(query, incremental):
+            with closing(store.load_query_graph(query, with_edges=True)) as view:
+                assert content_search(view, query) == content_search(store.load_graph(), query)
+                assert (view._full is None) == incremental
+
+        check("expired leases", False)
+        store.conn.execute("UPDATE nodes SET source_text='expired expired' WHERE name='target'")
+        store.conn.execute("""UPDATE nodes SET properties='{"_stub":true}' WHERE name='helper'""")
+        store.conn.commit()
+        check("expired leases", True)
+        store.conn.executemany("UPDATE nodes SET source_text=? WHERE name='target'",
+                               [(f"renewal {i}",) for i in range(257)])
+        store.conn.commit()
+        assert store.conn.execute("SELECT count(*) FROM search_content_changes").fetchone()[0] == 256
+        check("renewal", False)
+        store.conn.execute("UPDATE nodes SET source_text='revoked' WHERE name='target'")
+        store.conn.commit()
+        check("revoked", True)
+
+
+def test_lexical_scores_reuse_only_matching_generation_and_limit(database):
+    from contextlib import closing
+
+    with GraphStore(database) as store:
+        def scores(limit, cached):
+            with closing(store.load_query_graph("target", with_edges=True)) as view:
+                result = view.task_scores("target", limit)
+                assert view._search_prepared is not cached
+                return result
+
+        expected = scores(50, False)
+        assert expected
+        scores(50, True).clear()
+        assert scores(50, True) == expected
+        assert scores(1, False) == expected[:1]
+        store.conn.execute("UPDATE nodes SET name='different', qualified_name='different' "
+                           "WHERE name='target'")
+        store.conn.commit()
+        assert scores(50, False) != expected

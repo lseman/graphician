@@ -79,9 +79,14 @@ def test_knowledge_gaps_skip_reached_symbols_and_stand_ins() -> None:
     graph, ids = _chain(2)
     stub = graph.add_node(Node.new(NodeKind.FUNCTION, "stub::import::json::dumps"))
     lonely = graph.add_node(Node.new(NodeKind.FUNCTION, "app::lonely"))
+    busiest = graph.add_node(Node.new(NodeKind.CLASS, "app::Busiest"))
+    file = graph.add_node(Node.new(NodeKind.FILE, "file::app.py"))
+    graph.add_edge(file, busiest, Edge.extracted(EdgeKind.DEFINES))
     for index in range(6):
         caller = graph.add_node(Node.new(NodeKind.FUNCTION, f"app::caller_{index}"))
-        for target in (ids[1], stub, lonely):
+        for target in (ids[1], stub, lonely, busiest):
             graph.add_edge(caller, target, Edge.extracted(EdgeKind.CALLS))
-    hotspots = {item["qualified_name"] for item in knowledge_gaps(graph)["untested_hotspots"]}
-    assert hotspots == {"app::lonely"}
+        importer = graph.add_node(Node.new(NodeKind.FILE, f"file::importer_{index}.py"))
+        graph.add_edge(importer, file, Edge.extracted(EdgeKind.IMPORTS))
+    hotspots = [item["qualified_name"] for item in knowledge_gaps(graph)["untested_hotspots"]]
+    assert hotspots == ["app::Busiest", "app::lonely"]

@@ -13,7 +13,7 @@ relevant_files = ["src/graphician/extraction/compiler.py"]
 
 [[search_queries]]
 query = "where are embedding query dimensions validated"
-relevant_files = ["src/graphician/persistence/store.py"]
+relevant_files = ["src/graphician/persistence/embedding_store.py"]
 
 [[search_queries]]
 query = "where are hybrid search candidates scored and fused"

@@ -28,7 +28,7 @@ from ..core.node import Node
 from ..core.normalize import _normalize_identifier as normalize_name
 
 if TYPE_CHECKING:
-    from .store import GraphStore
+    from .connection import StoreConnection
 
 
 
@@ -44,7 +44,7 @@ def projection_version() -> str:
     return digest.hexdigest()
 
 
-def ensure_projection(store: GraphStore) -> None:
+def ensure_projection(store: StoreConnection) -> None:
     version = projection_version()
     if (store.get_metadata('search_projection_version') == version
             and store.get_metadata('search_projection_generation') is not None):
@@ -97,7 +97,7 @@ class SearchProjection(Graph):
     lazy node bodies to one generation even when a watcher publishes an update.
     """
 
-    def __init__(self, store: GraphStore, filename: str, query: str, *, defer_search: bool = False):
+    def __init__(self, store: StoreConnection, filename: str, query: str, *, defer_search: bool = False):
         super().__init__()
         self._snapshot = sqlite3.connect(filename)
         self._snapshot.row_factory = sqlite3.Row
@@ -290,7 +290,7 @@ class NeighborhoodProjection(SearchProjection):
     never enters the process graph cache; its transaction ends with the request.
     """
 
-    def __init__(self, store: GraphStore, filename: str, query: str):
+    def __init__(self, store: StoreConnection, filename: str, query: str):
         super().__init__(store, filename, query, defer_search=True)
         self._decode_edge = store._edge_row_to_edge
 

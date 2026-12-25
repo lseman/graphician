@@ -45,7 +45,7 @@ def test_semantic_search_numpy_scores_filter_threshold_and_order(tmp_path):
 
 
 def test_semantic_search_chunking_preserves_results(tmp_path, monkeypatch):
-    import graphician.persistence.store as store_mod
+    import graphician.persistence.embedding_store as store_mod
 
     graph = _graph_with(*[f"n::{i}" for i in range(5)])
     vectors = {f"n::{i}": [float(i), 1.0] for i in range(5)}

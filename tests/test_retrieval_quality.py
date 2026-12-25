@@ -1,7 +1,9 @@
 """Guard lexical retrieval accuracy on this repository's labeled smoke queries.
 
 Learned embeddings need downloaded weights, so this covers only the channels
-every installation has. The floors sit just below the measured values.
+every installation has. The corpus is this repository's own source, so ordinary
+edits move individual ranks. The loose floors catch broken retrieval, not small
+ranking changes; use ``graphician eval`` on pinned repositories for those.
 """
 
 from __future__ import annotations
@@ -31,5 +33,5 @@ def test_labeled_queries_find_their_files(tmp_path):
                 (rank for rank, path in enumerate(files, 1) if path in relevant), None)
     mrr = sum(1 / rank for rank in ranks.values() if rank) / len(ranks)
     found = sum(rank is not None and rank <= 5 for rank in ranks.values())
-    assert mrr >= 0.55, ranks
-    assert found >= 5, ranks
+    assert mrr >= 0.4, ranks
+    assert found >= 4, ranks

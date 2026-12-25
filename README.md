@@ -703,7 +703,8 @@ node --check static/app.js
 node --test tests/js/*.test.cjs
 
 # Native Rust unit tests (link Python for the test executable)
-cargo test --manifest-path graphician-native/Cargo.toml --no-default-features --lib
+LD_LIBRARY_PATH="$(python -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')" \
+  cargo test --manifest-path graphician-native/Cargo.toml --no-default-features --lib
 
 # Lint
 ruff check

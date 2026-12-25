@@ -1172,18 +1172,6 @@ class ExtractionPipeline:
         if added:
             logger.info("Library stub resolution: %d resolved", added)
 
-        # Tier 8: Cross-language call resolution
-        try:
-            cross_stats = self._enrich_cross_language()
-            if cross_stats.get("resolved", 0):
-                logger.info(
-                    "Cross-language resolution: %d resolved, %d remaining",
-                    cross_stats["resolved"],
-                    cross_stats.get("unresolved_remaining", 0),
-                )
-        except Exception:
-            logger.warning("Cross-language resolution failed", exc_info=True)
-
         return visibility
 
     def _finish_extraction(self, root: Path) -> None:
@@ -1196,11 +1184,6 @@ class ExtractionPipeline:
         resolve_mentions(self.graph)
         self._clean_edges()
         self._create_stub_nodes()
-
-    def _enrich_cross_language(self) -> dict[str, int]:
-        """Run cross-language call resolution (Tier 8)."""
-        from .cross_language import enrich_with_cross_language_data
-        return enrich_with_cross_language_data(self.graph)
 
     def _clean_edges(self) -> None:
         """Apply the native filter, coverage and deduplication plan in graph order."""

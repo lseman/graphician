@@ -339,7 +339,7 @@ class ExtractionPipeline:
         for ignore_file in (root / ".gitignore", root / ".graphicianignore"):
             if not ignore_file.exists():
                 continue
-            for line in ignore_file.read_text(errors="replace").splitlines():
+            for line in ignore_file.read_text(encoding="utf-8-sig", errors="replace").splitlines():
                 # Leading spaces are literal. Keep a trailing space if escaped.
                 trimmed = line.rstrip(" ")
                 if len(trimmed) < len(line) and (len(trimmed) - len(trimmed.rstrip("\\"))) % 2:

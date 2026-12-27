@@ -51,6 +51,35 @@ logger = logging.getLogger(__name__)
 _GLOB_CHARS = frozenset("*?[")
 
 
+_POSIX_CLASSES = {
+    "alnum": "a-zA-Z0-9", "alpha": "a-zA-Z", "blank": r" \t",
+    "cntrl": r"\x00-\x1f\x7f", "digit": "0-9", "graph": r"\x21-\x7e",
+    "lower": "a-z", "print": r"\x20-\x7e", "punct": r"\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e",
+    "space": r"\t-\r ", "upper": "A-Z", "xdigit": "0-9a-fA-F",
+}
+_NAMED_CLASS = re.compile(r"\[:(" + "|".join(_POSIX_CLASSES) + r"):\]")
+
+
+def _translate_class(content: str) -> str:
+    """Combine POSIX classes with ordinary fnmatch ranges before negating."""
+    negative = content.startswith(("!", "^"))
+    if negative:
+        content = content[1:]
+    alternatives = []
+    for i, part in enumerate(_NAMED_CLASS.split(content)):
+        if i % 2:
+            alternatives.append(f"[{_POSIX_CLASSES[part]}]")
+        elif part:
+            # fnmatch treats a leading ! as negation, already handled above.
+            if part.startswith("!"):
+                alternatives.append("!")
+                part = part[1:]
+            if part:
+                alternatives.append(fnmatch.translate(f"[{part}]")[4:-3])
+    union = "(?:" + "|".join(alternatives) + ")"
+    return f"(?!{union})[^/]" if negative else f"(?!/){union}"
+
+
 def _path_glob(pattern: str) -> re.Pattern[str]:
     """Compile slash-aware ignore globs; only a whole ** crosses directories."""
     parts = pattern.split("/")
@@ -73,16 +102,13 @@ def _path_glob(pattern: str) -> re.Pattern[str]:
                     end += 1
                 if end < len(part) and part[end] == "]":
                     end += 1
-                end = part.find("]", end)
-                if end == -1:
+                while end < len(part) and part[end] != "]":
+                    named = _NAMED_CLASS.match(part, end)
+                    end = named.end() if named else end + 1
+                if end == len(part):
                     translated.append(r"\[")
                 else:
-                    # Let fnmatch handle ranges, negation and malformed classes.
-                    translated.append("(?!/)")  # Negated classes must stay inside a component.
-                    char_class = part[index:end + 1]
-                    if char_class.startswith("[^"):
-                        char_class = "[!" + char_class[2:]
-                    translated.append(fnmatch.translate(char_class)[4:-3])
+                    translated.append(_translate_class(part[index + 1:end]))
                     index = end
             elif char == "\\" and index + 1 < len(part):
                 index += 1

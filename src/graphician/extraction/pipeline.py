@@ -99,7 +99,7 @@ class _IgnoreRule:
     directory boundaries and distinguish root-anchored and basename rules.
     """
 
-    __slots__ = ("anchored", "directory_only", "full_re", "literal", "negated", "part_re", "under_re")
+    __slots__ = ("anchored", "base_depth", "directory_only", "full_re", "literal", "negated", "part_re", "under_re")
 
     def __init__(
         self,
@@ -112,6 +112,7 @@ class _IgnoreRule:
         anchored: bool = False,
         directory_only: bool = False,
     ) -> None:
+        self.base_depth = 0
         self.negated = negated
         self.literal = literal
         self.full_re = full_re
@@ -121,6 +122,9 @@ class _IgnoreRule:
         self.directory_only = directory_only
 
     def matches(self, value: str, parts: tuple[str, ...], *, is_dir: bool = False) -> bool:
+        if self.base_depth:
+            parts = parts[self.base_depth:]
+            value = "/".join(parts)
         if self.directory_only and not is_dir:
             parts = parts[:-1]
             value = "/".join(parts)
@@ -171,6 +175,25 @@ def _compile_ignore_patterns(patterns: list[str]) -> list[_IgnoreRule]:
                 directory_only=directory_only,
             )
         )
+    return rules
+
+
+def _read_ignore_rules(ignore_file: Path, depth: int = 0) -> list[_IgnoreRule]:
+    if ignore_file.is_symlink() or not ignore_file.is_file():
+        return []
+    ignore_patterns: list[str] = []
+    for line in ignore_file.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        # Leading spaces are literal. Keep a trailing space if escaped.
+        trimmed = line.rstrip(" ")
+        if len(trimmed) < len(line) and (len(trimmed) - len(trimmed.rstrip("\\"))) % 2:
+            trimmed += " "
+        line = trimmed
+        if line and not line.startswith("#"):
+            ignore_patterns.append(line)
+
+    rules = _compile_ignore_patterns(ignore_patterns)
+    for rule in rules:
+        rule.base_depth = depth
     return rules
 
 
@@ -333,35 +356,29 @@ class ExtractionPipeline:
         exclude = explicit_exclude | DEFAULT_EXCLUDES
         root = root.resolve()
         files: list[Path] = []
-        ignore_patterns: list[str] = []
-
-        # Graphician-specific rules override the repository's Git defaults.
-        for ignore_file in (root / ".gitignore", root / ".graphicianignore"):
-            if not ignore_file.exists():
-                continue
-            for line in ignore_file.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                # Leading spaces are literal. Keep a trailing space if escaped.
-                trimmed = line.rstrip(" ")
-                if len(trimmed) < len(line) and (len(trimmed) - len(trimmed.rstrip("\\"))) % 2:
-                    trimmed += " "
-                line = trimmed
-                if line and not line.startswith("#"):
-                    ignore_patterns.append(line)
+        overrides = _read_ignore_rules(root / ".graphicianignore")
 
         # Prune default build/dependency directories before descending.
         # os.walk still descends into excluded trees such as target/ and
         # node_modules/, which can dominate discovery time even though none
         # of their files are retained.
         exclude_literals, exclude_globs = _split_exclude_patterns(exclude)
-        rules = _compile_ignore_patterns(ignore_patterns)
-        # An ignored directory can be skipped unless a later rule includes files again.
-        last_negated = max((index for index, rule in enumerate(rules) if rule.negated), default=-1)
-        deciding = {"": -1}
+        # Each subtree inherits its own ordered rules and pruning decisions.
+        deciding = {"": (overrides, -1, -1)}
         supported_extensions = self.registry.supported_extensions() | DOCUMENT_SUFFIXES
         for directory, dirnames, filenames in os.walk(root, topdown=True):
             relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
             prefix = "" if relative_dir == "." else relative_dir + "/"
-            inherited = deciding.pop(prefix)
+            rules, inherited, last_negated = deciding.pop(prefix)
+            if ".gitignore" in filenames:
+                local = _read_ignore_rules(Path(directory) / ".gitignore", prefix.count("/"))
+                # Insert deeper Git rules before the global Graphician overrides.
+                split = len(rules) - len(overrides)
+                rules = rules[:split] + local + overrides
+                if inherited >= split:
+                    inherited += len(local)
+            if not prefix or ".gitignore" in filenames:
+                last_negated = max((i for i, rule in enumerate(rules) if rule.negated), default=-1)
             kept = [
                 name
                 for name in dirnames
@@ -377,7 +394,7 @@ class ExtractionPipeline:
                 rule = _deciding_rule(prefix + name, rules, inherited, is_dir=True)
                 if rule < 0 or rules[rule].negated or rule < last_negated:
                     dirnames.append(name)
-                    deciding[f"{prefix}{name}/"] = rule
+                    deciding[f"{prefix}{name}/"] = (rules, rule, last_negated)
             directory_path = Path(directory)
             for filename in filenames:
                 if (os.path.splitext(filename)[1].lower() not in supported_extensions

@@ -171,6 +171,9 @@ resolution continues to use the canonical callable. Importable source packages
 named `env` or `venv` are included when they contain `__init__.py` and no virtual
 environment markers. Explicit exclusions and repository ignore rules still apply.
 
+Nested `.gitignore` files apply within their own subtrees. The root
+`.graphicianignore` takes precedence over all Git rules.
+
 Root ignore rules preserve their leading-slash scope: `/app` does not hide
 `src/app/`. Trailing-slash rules match directories, and single-star globs stay
 within path components. `.graphicianignore` rules override `.gitignore` rules.

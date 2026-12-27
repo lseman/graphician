@@ -38,7 +38,7 @@ from .import_resolution import ImportVisibility
 from .languages import Language, LanguageRegistry
 from .languages.tsconfig_resolver import resolve_ts_path_aliases
 from .library_stubs import resolve_library_stubs
-from .manifests import extract_manifest
+from .manifests import MANIFEST_NAMES, extract_manifest
 from .module_paths import module_matches_source
 from .parallel import MIN_FILES, extract_in_processes, worker_count
 from .type_resolution import resolve_type_placeholders
@@ -223,7 +223,6 @@ DEFAULT_EXCLUDES = {
     ".pytest_cache", ".ruff_cache", ".eggs", "*.egg-info",
 }
 DOCUMENT_SUFFIXES = {".md", ".markdown", ".html", ".htm", ".svg"}
-MANIFEST_NAMES = {"package.json", "pyproject.toml", "cargo.toml", "setup.py", "setup.cfg"}
 # Language interop families for cross-language phantom edge filtering.
 # Families group by real interop (JS/TS share a module graph; C/C++ share headers;
 # JVM langs share bytecode), so a legitimate TS→JS import survives, while a

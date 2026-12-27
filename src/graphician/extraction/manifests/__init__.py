@@ -27,6 +27,10 @@ def extract_manifest(
     """
     path = Path(path)
     name = path.name.lower()
+    parser = _PARSERS.get(name)
+    if parser is None:
+        return {"error": f"Unsupported manifest: {name}", "packages": 0, "edges": 0}
+
     try:
         source = path.read_text(encoding="utf-8", errors="replace")
     except OSError as error:
@@ -42,14 +46,7 @@ def extract_manifest(
         node_id for node_id, node in graph.nodes() if node.kind == NodeKind.PACKAGE
     }
 
-    if name == "package.json":
-        result = _extract_package_json(path, graph)
-    elif name in ("pyproject.toml", "setup.py", "setup.cfg"):
-        result = _extract_pyproject_toml(path, graph)
-    elif name == "cargo.toml":
-        result = _extract_cargo_toml(path, graph)
-    else:
-        return {"error": f"Unsupported manifest: {name}", "packages": 0, "edges": 0}
+    result = parser(path, graph)
 
     for package_id, package_node in graph.nodes():
         if package_node.kind == NodeKind.PACKAGE and package_id not in packages_before:
@@ -283,3 +280,11 @@ def _split_pep508(req: str) -> tuple[str, str | None]:
     """
     name, _, version = requirement_parts(req)
     return name, version
+
+
+_PARSERS = {
+    "package.json": _extract_package_json,
+    "pyproject.toml": _extract_pyproject_toml,
+    "cargo.toml": _extract_cargo_toml,
+}
+MANIFEST_NAMES = frozenset(_PARSERS)

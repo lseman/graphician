@@ -68,7 +68,9 @@ def _parse_diff(diff_text: str) -> list[DiffHunk]:
         if path is not None and not file_has_hunks:
             hunks.append(DiffHunk(path, 0, 0, kind, "", old_path))
 
-    for line in diff_text.splitlines():
+    # Git separates patch records with LF. Unicode separators can be source text.
+    for line in diff_text.split("\n"):
+        line = line.removesuffix("\r")
         if line.startswith("diff --git "):
             flush_file()
             path, old_path = None, None

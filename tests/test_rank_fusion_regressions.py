@@ -106,3 +106,36 @@ def test_public_search_ignores_duplicate_and_stale_fts_candidates():
                                      (beta.node.qualified_name, 100),
                                      (alpha.node.qualified_name, 1)]
     assert hybrid_search(graph, "alpha", store=store) == expected
+
+
+def test_hybrid_ranking_reuses_hits_without_leaking_scores_or_reasons(monkeypatch):
+    graph, (alpha, beta, _) = make_hits()
+    alpha.node.source_uri = "benchmarks/shared.py"
+    store = Mock()
+    store.fts_search.return_value = [(alpha.node.qualified_name, 1.0)]
+    monkeypatch.setattr("graphician.analysis.search.search.content_search",
+                        lambda *_: [(alpha.id, 1.5), (beta.id, 1.5)])
+
+    def results(query):
+        return {row["name"]: row for row in hybrid_search(
+            graph, query, store=store, use_semantic=False,
+        )["results"]}
+
+    first = results("alpha beta")
+    assert first["alpha"]["score"] < first["beta"]["score"]
+    assert first["alpha"]["reasons"].count("noise_penalty") == 1
+    assert "bm25_match" in first["alpha"]["reasons"]
+    for query in ("alpha beta benchmarking", "alpha beta examples"):
+        explicit = results(query)
+        assert explicit["alpha"]["score"] == explicit["beta"]["score"]
+        assert "noise_penalty" not in explicit["alpha"]["reasons"]
+    assert results("alpha beta") == first
+
+
+def test_public_fusion_owns_its_reasons_and_deduplicates_first_vote():
+    _, (alpha, _, _) = make_hits()
+    alpha.reasons = ["name", "name"]
+    result = reciprocal_rank_fusion([[alpha]])
+    assert result[0].reasons == ["name"]
+    assert result[0] is not alpha
+    assert alpha.reasons == ["name", "name"]

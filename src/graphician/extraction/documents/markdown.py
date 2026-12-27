@@ -14,8 +14,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from markdown_it import MarkdownIt
-
 from ...core.edge import Edge, EdgeKind
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
@@ -41,6 +39,8 @@ def extract_file(path: str | Path, graph) -> None:
         Node.new(NodeKind.DOCUMENT, file_qn)
         .with_source(file_uri, 0, len(source.splitlines()))
     )
+
+    from markdown_it import MarkdownIt
 
     tokens = MarkdownIt("commonmark").parse(source)
     current = file_id

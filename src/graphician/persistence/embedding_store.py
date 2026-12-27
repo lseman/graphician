@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import heapq
 import logging
 import math
 import sqlite3
@@ -101,6 +100,21 @@ class EmbeddingStore(StoreConnection):
         if len(rows) == 1:
             return (rows[0]["cnt"], rows[0]["model"])
         return (sum(row["cnt"] for row in rows), None)
+
+    def embedding_model_names(self) -> list[str]:
+        """Skip duplicate index entries when only model names are needed."""
+        # Each MIN seeks the next distinct key in idx_embeddings_model.
+        # One statement also keeps the entire enumeration on one snapshot.
+        rows = self._conn.execute("""
+            WITH RECURSIVE names(model) AS (
+                SELECT MIN(model) FROM embeddings
+                UNION ALL
+                SELECT (SELECT MIN(model) FROM embeddings WHERE model > names.model)
+                FROM names WHERE model IS NOT NULL
+            )
+            SELECT model FROM names WHERE model IS NOT NULL ORDER BY model
+        """)
+        return [row[0] for row in rows]
 
     def embedding_models(self) -> list[tuple[str, int]]:
         """Return ``(model, row_count)`` for every model stored in embeddings.
@@ -314,9 +328,7 @@ class EmbeddingStore(StoreConnection):
             return []
 
         if model is None:
-            models = [row[0] for row in self._conn.execute(
-                "SELECT DISTINCT model FROM embeddings ORDER BY model"
-            )]
+            models = self.embedding_model_names()
             if not models:
                 return []
             if len(models) != 1:
@@ -393,19 +405,14 @@ class EmbeddingStore(StoreConnection):
         # Normalize first so an unusually large query cannot overflow float32.
         query_unit = (np.asarray(query_vector, dtype=np.float64) / query_norm).astype(np.float32)
 
-        def candidates():
-            # Score in bounded chunks; zero-norm or non-finite rows score 0.0
-            # (below the threshold).
-            for start in range(0, len(cached_names), _EMBEDDING_SCORE_CHUNK):
-                stop = start + _EMBEDDING_SCORE_CHUNK
-                block = matrix[start:stop]
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    scores = (block @ query_unit) / norms[start:stop]
-                scores = np.where(np.isfinite(scores), scores, 0.0)
-                for qname, score in zip(
-                    cached_names[start:stop], map(float, scores.tolist()), strict=True
-                ):
-                    if score >= _EMBEDDING_SCORE_THRESHOLD:
-                        yield qname, score
+        from .._extract import SemanticTopK
 
-        return heapq.nlargest(limit, candidates(), key=lambda item: item[1])
+        # Keep float32 cosine arithmetic unchanged. Pass the contiguous score
+        # buffer directly to Rust and materialize only the winning Python rows.
+        top = SemanticTopK(min(limit, len(cached_names)), _EMBEDDING_SCORE_THRESHOLD)
+        for start in range(0, len(cached_names), _EMBEDDING_SCORE_CHUNK):
+            stop = start + _EMBEDDING_SCORE_CHUNK
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores = (matrix[start:stop] @ query_unit) / norms[start:stop]
+            top.push(scores)
+        return [(cached_names[index], score) for index, score in top.finish()]

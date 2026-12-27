@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
@@ -41,13 +40,14 @@ def parse_confidence(conf_class: str, confidence: float) -> Confidence:
         return Confidence.INFERRED
 
 
-def restored_edges(rows: Iterable[sqlite3.Row]) -> Iterator[tuple[int, int, Edge]]:
-    """Decode edge rows, parsing each distinct evidence record once.
+def restored_edges(rows: Iterable[tuple]) -> Iterator[tuple[int, int, Edge]]:
+    """Decode edge rows, parsing each distinct flat evidence record once.
 
     Most edges share a small set of kinds and property strings.
     """
     kinds: dict[str, EdgeKind] = {}
-    evidence: dict[tuple[str, float, str], tuple[Confidence, dict[str, Any], bool]] = {}
+    revisions: dict[str | None, str | None] = {}
+    evidence: dict[tuple[str, float, str], tuple[Confidence, dict[str, Any] | None]] = {}
     for source, target, kind_name, conf_class, score, text, valid_from, valid_to in rows:
         kind = kinds.get(kind_name)
         if kind is None:
@@ -58,8 +58,17 @@ def restored_edges(rows: Iterable[sqlite3.Row]) -> Iterator[tuple[int, int, Edge
             confidence = parse_confidence(conf_class or "extracted", score)
             properties = edge_properties(text, confidence, score)
             nested = any(isinstance(value, (dict, list)) for value in properties.values())
-            known = evidence[key] = confidence, properties, nested
-        confidence, properties, nested = known
-        # Every edge owns its properties, because callers may edit them.
-        properties = edge_properties(text, confidence, score) if nested else properties.copy()
-        yield source, target, Edge.restored(kind, confidence, properties, valid_from, valid_to)
+            # Nested evidence is decoded per edge to prevent shared mutable values.
+            template = None if nested else properties
+            evidence[key] = confidence, template
+        else:
+            confidence, template = known
+            if template is None:
+                properties = edge_properties(text, confidence, score)
+        if template is not None:
+            # Edge.restored wraps inferred properties in its own score dictionary.
+            properties = template if confidence is Confidence.INFERRED else template.copy()
+        yield source, target, Edge.restored(
+            kind, confidence, properties,
+            revisions.setdefault(valid_from, valid_from), revisions.setdefault(valid_to, valid_to),
+        )

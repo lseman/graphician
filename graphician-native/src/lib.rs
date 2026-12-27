@@ -3,6 +3,7 @@ pub mod analysis;
 mod context;
 pub mod graph;
 mod name_index;
+mod semantic;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -1200,6 +1201,10 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     m.add_function(wrap_pyfunction!(analysis::dedup::dedup_candidate_pairs, m)?)?;
     m.add_function(wrap_pyfunction!(analysis::search::fuzzy_score_matrix, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        analysis::search::normalize_ascii_identifier,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(analysis::trigram::build_trigram_index, m)?)?;
     m.add_function(wrap_pyfunction!(analysis::trigram::trigram_candidates, m)?)?;
     m.add_function(wrap_pyfunction!(
@@ -1219,6 +1224,7 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<CommunityOptions>()?;
     m.add_class::<graph::NativeGraph>()?;
     m.add_class::<name_index::NameIndex>()?;
+    m.add_class::<semantic::SemanticTopK>()?;
     m.add_class::<context::ContextTraversal>()?;
     m.add(
         "__doc__",

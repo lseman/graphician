@@ -123,8 +123,14 @@ class _ScoreProperties(dict[str, Any]):
         return dict, (dict(self),)
 
 
-@dataclass
-class Edge:
+class _EdgeState:
+    # Keep observers out of dataclass fields. Extensions can still attach
+    # attributes without allocating a dictionary for every restored edge.
+    __slots__ = ("__dict__", "_native_watchers")
+
+
+@dataclass(slots=True, weakref_slot=True)
+class Edge(_EdgeState):
     """A typed relationship between two nodes."""
     kind: EdgeKind
     confidence: Confidence = Confidence.EXTRACTED
@@ -144,20 +150,14 @@ class Edge:
         return float(score) if 0 <= score <= 1 and math.isfinite(score) else 0.0
 
     def _wrap_properties(self) -> None:
-        properties = self.__dict__.get("properties")
+        properties = getattr(self, "properties", None)
         if self.confidence == Confidence.INFERRED and isinstance(properties, dict):
             owned = isinstance(properties, _ScoreProperties) and properties._owner_ref is not None and properties._owner_ref() is self
             if not owned:
-                self.__dict__["properties"] = _ScoreProperties(properties, self)
+                object.__setattr__(self, "properties", _ScoreProperties(properties, self))
 
     def __setattr__(self, name: str, value: Any) -> None:
-        if name not in self.__dict__:
-            # First assignment, during construction: nothing to invalidate.
-            object.__setattr__(self, name, value)
-            if name in {"properties", "confidence"}:
-                self._wrap_properties()
-            return
-        previous = self.__dict__.get(name)
+        previous = getattr(self, name, None)
         previous_score = self.score() if name == "properties" and previous is not None else None
         object.__setattr__(self, name, value)
         if name in {"properties", "confidence"}:
@@ -169,7 +169,7 @@ class Edge:
 
     def _invalidate_native_snapshots(self) -> None:
         # Bookkeeping stays outside dataclass fields and serialized evidence.
-        for owner_ref, edge_id in self.__dict__.get("_native_watchers", ()):
+        for owner_ref, edge_id in getattr(self, "_native_watchers", ()):
             owner = owner_ref()
             if owner is None:
                 continue
@@ -178,7 +178,10 @@ class Edge:
                 owner._invalidate_native_snapshot()
 
     def _watch_native_snapshot(self, graph: Graph, edge_id: int) -> None:
-        watchers = self.__dict__.setdefault("_native_watchers", [])
+        watchers = getattr(self, "_native_watchers", None)
+        if watchers is None:
+            watchers = []
+            object.__setattr__(self, "_native_watchers", watchers)
         # One representative ID per graph suffices: a structural edit already
         # invalidates its snapshot, and the next build refreshes this ID.
         for index, (owner_ref, _) in enumerate(watchers):
@@ -190,12 +193,12 @@ class Edge:
 
     def __getstate__(self) -> dict[str, Any]:
         # Copies and persisted edges must not retain another graph's observers.
-        state = {key: value for key, value in self.__dict__.items() if key != "_native_watchers"}
-        state["properties"] = dict(self.properties)
-        return state
+        return dict(self.__dict__, kind=self.kind, confidence=self.confidence,
+                    properties=dict(self.properties), valid_from=self.valid_from, valid_to=self.valid_to)
 
     def __setstate__(self, state: dict[str, Any]) -> None:
-        self.__dict__.update(state)
+        for key, value in state.items():
+            object.__setattr__(self, key, value)
         self._wrap_properties()
 
     @staticmethod
@@ -203,10 +206,13 @@ class Edge:
                  valid_from: str | None, valid_to: str | None) -> Edge:
         """Build a stored edge without the change tracking of attribute assignment."""
         edge = object.__new__(Edge)
-        edge.__dict__.update(kind=kind, confidence=confidence, properties=properties,
-                             valid_from=valid_from, valid_to=valid_to)
+        object.__setattr__(edge, "kind", kind)
+        object.__setattr__(edge, "confidence", confidence)
+        object.__setattr__(edge, "valid_from", valid_from)
+        object.__setattr__(edge, "valid_to", valid_to)
         if confidence is Confidence.INFERRED:
-            edge.__dict__["properties"] = _ScoreProperties(properties, edge)
+            properties = _ScoreProperties(properties, edge)
+        object.__setattr__(edge, "properties", properties)
         return edge
 
     @staticmethod

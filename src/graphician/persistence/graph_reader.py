@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Iterator
 
 from ..core.edge import Edge, EdgeKind
 from ..core.gc_pause import gc_paused
 from ..core.graph import Graph
-from ..core.node import Node
+from ..core.node import Node, NodeKind
 from .connection import StoreConnection
 from .records import parse_confidence, restored_edges
 from .utils import edge_properties
@@ -26,7 +27,7 @@ class GraphReader(StoreConnection):
         Source bodies, properties and node IDs match ``load_graph``. This view
         deliberately has no edges and must not be used for graph traversal.
         """
-        return self._load_nodes()[0]
+        return self._load_nodes(map_ids=False)[0]
 
     def prepare_search(self) -> None:
         """Refresh durable lexical fields after a graph publication."""
@@ -59,19 +60,36 @@ class GraphReader(StoreConnection):
                 continue
         return self.load_graph() if with_edges else self.load_search_graph()
 
-    def _load_nodes(self) -> tuple[Graph, dict[int, int]]:
+    def _load_nodes(self, *, map_ids: bool = True) -> tuple[Graph, dict[int, int]]:
         """Load nodes and map database IDs to graph node indexes."""
         graph = Graph()
-        database_ids: list[int] = []
+        index: dict[int, int] = {}
+        paths: dict[str | None, str | None] = {}
+        revisions: dict[str | None, str | None] = {}
+        kinds: dict[str, NodeKind] = {}
+        rows = self._conn.execute(
+            "SELECT id,kind,name,qualified_name,source_uri,line_start,line_end,properties,"
+            "valid_from,valid_to,source_text FROM nodes ORDER BY id"
+        )
+        rows.row_factory = None
 
         def nodes() -> Iterator[Node]:
-            for row in self._conn.execute("SELECT * FROM nodes ORDER BY id"):
-                database_ids.append(row["id"])
-                yield self._row_to_node(row)
+            for ordinal, row in enumerate(rows):
+                db_id, kind, name, qname, uri, start, end, props, since, until, body = row
+                if kind not in kinds:
+                    kinds[kind] = NodeKind(kind)
+                if map_ids:
+                    index[db_id] = ordinal
+                yield Node(
+                    kind=kinds[kind], name=name, qualified_name=qname,
+                    source_uri=paths.setdefault(uri, uri), line_start=start, line_end=end,
+                    properties=json.loads(props) if props else {},
+                    valid_from=revisions.setdefault(since, since),
+                    valid_to=revisions.setdefault(until, until), source_text=body,
+                )
 
         graph.extend_nodes(nodes())
-        # Qualified names are unique, so rows and node indexes align.
-        return graph, {database_id: index for index, database_id in enumerate(database_ids)}
+        return graph, index
 
     @gc_paused()
     def load_graph(self) -> Graph:
@@ -81,6 +99,7 @@ class GraphReader(StoreConnection):
             "SELECT src_id, dst_id, kind, conf_class, confidence, properties, valid_from, valid_to "
             "FROM edges ORDER BY id"
         )
+        rows.row_factory = None
         graph.extend_edges(
             (index.get(source), index.get(target), edge)
             for source, target, edge in restored_edges(rows)

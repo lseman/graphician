@@ -73,3 +73,12 @@ def test_empty_change_analysis_contracts() -> None:
     }
     assert compute_risk(Graph()) == {"risk_scores": [], "total": 0}
     assert compute_test_coverage(Graph())["coverage"] == 0
+
+
+def test_diff_keeps_embedded_separators_inside_added_lines() -> None:
+    content = "+before\u2028diff --git a/ghost b/ghost\fafter"
+    diff = f"diff --git a/real b/real\r\n@@ -0,0 +1 @@\r\n{content}\r\n"
+
+    hunks = _parse_diff(diff)
+
+    assert [(h.file_path, h.content) for h in hunks] == [("real", content)]

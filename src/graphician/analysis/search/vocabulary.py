@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from ..._extract import normalize_ascii_identifier
+
 # Extended stopwords: question/filler words dropped from query terms so content
 # words drive candidate selection. Mirrors graphify's _QUERY_STOPWORDS approach.
 SEARCH_STOPWORDS: tuple[str, ...] = (
@@ -56,15 +58,6 @@ def _extract_query_identifiers(query: str) -> list[str]:
     return [t for t in tokens if t not in SEARCH_STOPWORDS and len(t) > 1]
 
 
-# ASCII identifiers and source excerpts dominate retrieval. Keep those scans in
-# the regex engine; Unicode retains the character-class rules below.
-_ASCII_BOUNDARIES = tuple(re.compile(pattern) for pattern in (
-    r"([A-Z])([A-Z][a-z])", r"([a-z])([A-Z])",
-    r"([a-zA-Z])([0-9])", r"([0-9])([a-zA-Z])",
-))
-_ASCII_SEPARATORS = re.compile(r"[^a-zA-Z0-9]+")
-
-
 def _normalize_identifier(name: str) -> str:
     """Normalize an identifier for fuzzy matching.
 
@@ -76,9 +69,7 @@ def _normalize_identifier(name: str) -> str:
       "extractDir"        -> "extract dir"
     """
     if name.isascii():
-        for boundary in _ASCII_BOUNDARIES:
-            name = boundary.sub(r"\1 \2", name)
-        return _ASCII_SEPARATORS.sub(" ", name).strip().lower()
+        return normalize_ascii_identifier(name)
 
     out: list[str] = []
     prev: str | None = None

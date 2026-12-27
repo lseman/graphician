@@ -1,0 +1,224 @@
+{
+  "pytest": {
+    "commit": "bfae4224fd554d3d7f2c277a4cc092b6ec6af3ae",
+    "base": {
+      "target": "file::src/_pytest/config/__init__.py::Config",
+      "context_digest": "4aeff1d8d74f241022cc24b6d84e26e8aaa47cf0c47244b43620e3828e804411",
+      "graph_digest": "3df6914caddb444e30585f0c27febc70dd3d076658b1f1c87f092f274be85276",
+      "loads": [
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 138.92736,
+          "peak_kib": 88204
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 149.654953,
+          "peak_kib": 88256
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 137.608739,
+          "peak_kib": 88208
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 136.671649,
+          "peak_kib": 88248
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 141.769459,
+          "peak_kib": 88312
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 136.246711,
+          "peak_kib": 88248
+        }
+      ],
+      "cli_ms": [
+        180.263245,
+        93.30109,
+        92.353831,
+        92.673704,
+        93.075302,
+        91.62036
+      ],
+      "median_load_ms": 138.26804950000002,
+      "median_peak_mib": 86.1796875,
+      "median_cli_ms": 92.874503
+    },
+    "new": {
+      "target": "file::src/_pytest/config/__init__.py::Config",
+      "context_digest": "4aeff1d8d74f241022cc24b6d84e26e8aaa47cf0c47244b43620e3828e804411",
+      "graph_digest": "3df6914caddb444e30585f0c27febc70dd3d076658b1f1c87f092f274be85276",
+      "loads": [
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 104.647621,
+          "peak_kib": 81368
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 104.775284,
+          "peak_kib": 81308
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 105.191873,
+          "peak_kib": 81232
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 105.306106,
+          "peak_kib": 81412
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 104.011784,
+          "peak_kib": 81344
+        },
+        {
+          "nodes": 8086,
+          "edges": 35135,
+          "ms": 103.972547,
+          "peak_kib": 81236
+        }
+      ],
+      "cli_ms": [
+        82.083313,
+        81.425698,
+        85.121533,
+        82.940948,
+        85.315543,
+        81.154252
+      ],
+      "median_load_ms": 104.71145250000001,
+      "median_peak_mib": 79.419921875,
+      "median_cli_ms": 82.51213050000001
+    }
+  },
+  "django": {
+    "commit": "bc833e8883db4a333a6485d91637b78c85e2b13b",
+    "base": {
+      "target": "file::django/db/models/base.py::Model::save",
+      "context_digest": "e1ee241d91a0408b753bc7488749ca979dde9148b5a80a903a452f204b5b2589",
+      "graph_digest": "cacb602a572b7260284f50025b976c32ef651abd3b12e5c3964f4593833a1c75",
+      "loads": [
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1024.540287,
+          "peak_kib": 396132
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1025.189283,
+          "peak_kib": 395800
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1010.332258,
+          "peak_kib": 395968
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1020.645853,
+          "peak_kib": 395260
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1021.386834,
+          "peak_kib": 396380
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 1027.184907,
+          "peak_kib": 396020
+        }
+      ],
+      "cli_ms": [
+        94.084339,
+        92.654934,
+        95.993708,
+        92.948989,
+        92.407358,
+        94.369804
+      ],
+      "median_load_ms": 1022.9635605000001,
+      "median_peak_mib": 386.712890625,
+      "median_cli_ms": 93.51666399999999
+    },
+    "new": {
+      "target": "file::django/db/models/base.py::Model::save",
+      "context_digest": "e1ee241d91a0408b753bc7488749ca979dde9148b5a80a903a452f204b5b2589",
+      "graph_digest": "cacb602a572b7260284f50025b976c32ef651abd3b12e5c3964f4593833a1c75",
+      "loads": [
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 772.604879,
+          "peak_kib": 342200
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 774.705298,
+          "peak_kib": 341716
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 768.507765,
+          "peak_kib": 341860
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 779.642896,
+          "peak_kib": 341384
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 780.125781,
+          "peak_kib": 341444
+        },
+        {
+          "nodes": 48695,
+          "edges": 203712,
+          "ms": 781.85365,
+          "peak_kib": 342044
+        }
+      ],
+      "cli_ms": [
+        85.747289,
+        81.3749,
+        87.678477,
+        82.456573,
+        82.607715,
+        84.309266
+      ],
+      "median_load_ms": 777.174097,
+      "median_peak_mib": 333.77734375,
+      "median_cli_ms": 83.4584905
+    }
+  }
+}

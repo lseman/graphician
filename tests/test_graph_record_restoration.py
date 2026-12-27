@@ -86,3 +86,36 @@ def test_identifier_normalization(name, expected):
     from graphician.core.normalize import _normalize_identifier
 
     assert _normalize_identifier(name) == expected
+
+
+def test_bulk_and_point_reads_match_with_sparse_ids_and_shared_metadata(tmp_path):
+    from graphician.persistence.store import GraphStore
+
+    graph = Graph()
+    ids = [graph.add_node(Node.new(NodeKind.FUNCTION, f"file::a.py::{name}")
+                          .with_source("a.py", i, i).with_source_text(f"def {name}(): pass"))
+           for i, name in enumerate(("first", "removed", "last"), 1)]
+    for _ in range(2):
+        graph.add_edge(ids[0], ids[2], Edge.inferred(EdgeKind.CALLS, 0.75))
+    with GraphStore(tmp_path / "sparse.db") as store:
+        store.save_graph(graph)
+        store.conn.execute("DELETE FROM nodes WHERE name='removed'")
+        for table in ("nodes", "edges"):
+            store.conn.execute(f"UPDATE {table} SET valid_from='revision-a', valid_to='revision-b'")
+        expected = [store._row_to_node(row) for row in store.conn.execute("SELECT * FROM nodes ORDER BY id")]
+        full = store.load_graph()
+        search = store.load_search_graph()
+    nodes = list(full.nodes())
+    assert nodes == list(search.nodes())
+    assert search.edge_count() == 0
+    for (_, node), reference in zip(nodes, expected, strict=True):
+        reference.normalized_name = node.normalized_name
+        reference.normalized_qname = node.normalized_qname
+        assert node == reference
+    assert nodes[0][1].source_uri is nodes[1][1].source_uri
+    assert [row[1:3] for row in full.edge_records()] == [(0, 1), (0, 1)]
+    a, b = (row[-1] for row in full.edge_records())
+    assert a.valid_from == "revision-a" and a.valid_from is b.valid_from
+    assert a.valid_to == "revision-b" and a.valid_to is b.valid_to
+    a.properties["score"] = 0.25
+    assert b.score() == 0.75

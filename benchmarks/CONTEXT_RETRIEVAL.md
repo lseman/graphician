@@ -144,3 +144,89 @@ SQLite projections retain their own name queries. Rust discovers neighbors
 through the graph interface and keeps at most the remaining node allowance
 plus one entry per priority tier. Python controls serialized token budgets
 and decides which nodes can be expanded.
+
+## Semantic candidate selection and SQLite model discovery
+
+Run `OPENBLAS_NUM_THREADS=1 python benchmarks/semantic_candidates.py graphician.db`
+with each build on the same database. The [measurements](results/semantic-candidates-2026-12-27.json)
+compare 3748594 and the native selector in baseline, candidate, candidate,
+baseline order. Each value averages two run medians. Each run timed 20
+repetitions per query for six questions, with warm caches. The model-name
+probe used 20 repetitions per run. The database contained 5,433 MiniLM
+embeddings and 4,231 local hash embeddings.
+
+| Operation | Before (ms) | After (ms) |
+|---|---:|---:|
+| List model names | 0.184 | 0.003 |
+| MiniLM top 450 | 0.357 | 0.134 |
+| Local hash top 450 | 0.358 | 0.115 |
+| In-process minimal_context | 4.364 | 3.914 |
+
+SQLite now seeks successive distinct model keys. The statistics API still
+computes counts on request. NumPy computes cosine scores as before. Rust
+reads each score block, drops nonfinite and below-threshold rows, and breaks
+ties by original row position. Only the final matches become Python objects.
+
+All four runs produced the same digest of model names, scored results at
+limits 20, 150 and 450, and complete context responses. The semantic timings
+use precomputed query vectors. The context timing includes cached query
+encoding and ranking but excludes graph loading and MCP transport. The seven
+repository checks also reproduced all 105 question and prefix results, 39
+owner probes, 16 caller cases and 65 name collisions.
+
+## Hybrid ranking and allocation reduction
+
+Run `OPENBLAS_NUM_THREADS=1 python benchmarks/hybrid_ranking.py graphician.db --expected-source src`
+with the matching Python environment. When comparing source trees, point
+both PYTHONPATH and --expected-source at each build's src directory. The
+[results](results/hybrid-ranking-2026-12-27.json) compare the preceding
+semantic optimization with the fusion changes and an experimental Rust
+identifier scorer. The builds ran in that order and then in reverse with
+verified imports. Each cell averages two warm medians, each from 15 calls per
+query for six questions or six identifiers. Each call requested 50 hits.
+
+| Query and channels | Semantic baseline (ms) | Fusion (ms) | Experimental scorer (ms) |
+|---|---:|---:|---:|
+| Questions with embeddings | 3.649 | 2.469 | 2.410 |
+| Questions without embeddings | 2.477 | 1.468 | 1.423 |
+| Identifiers with embeddings | 1.535 | 1.391 | 1.362 |
+| Identifiers without embeddings | 1.021 | 0.968 | 0.925 |
+
+All builds returned the same digest for complete hybrid responses and raw
+tiered scores. The retained implementation reuses query-local hits, combines
+sorting passes, and caches immutable name terms and source-path penalties.
+The public fusion helper still copies its inputs. The experimental scorer
+saved 0.06 ms on questions with embeddings, so the additional binding was
+removed. These are warm timings on the local index. Cold caches and other
+query distributions can produce different results.
+
+## Fresh-process loading and memory
+
+The [raw results](results/cold-loading-2026-12-27.json) compare the preceding
+fusion build with the loading changes on Python-only indexes of pytest 8.4.2
+and Django 5.2.1. Both builds read copies of the same databases. Each number
+is the median of six fresh Python processes in two batches of three per
+build. The second batch reversed the build order. The OS file cache was warm.
+
+| Repository | Nodes | Edges | Full load (ms) | Peak RSS (MiB) | CLI lookup (ms) |
+|---|---:|---:|---:|---:|---:|
+| pytest | 8,086 | 35,135 | 138.3 → 104.7 | 86.2 → 79.4 | 92.9 → 82.5 |
+| Django | 48,695 | 203,712 | 1,023.0 → 777.2 | 386.7 → 333.8 | 93.5 → 83.5 |
+
+To reproduce on Linux, check out the pinned commits, build each database
+with `graphician --db <database> build <checkout> --python`, then run
+`python benchmarks/cold_graph_loading.py <database> <target> --verify --repeats 3`
+using the qualified targets in the results file. Set PYTHONPATH to the
+desired build's src directory, including its matching native extension.
+
+Full load measures opening the database and loading the graph after imports.
+Peak RSS comes from VmHWM before verification. The separate CLI measurement
+includes interpreter startup and uses an already prepared SQLite projection.
+The verification pass hashed all ordered node fields, IDs, edge endpoints,
+kinds, confidence classes, properties and validity ranges. Graph digests
+matched, as did CLI response digests after excluding index freshness metadata.
+
+The loader shares repeated paths and revisions within each load. Edge fields
+use slots, so use dataclasses.asdict(edge) for field inspection. vars(edge)
+only includes dynamically attached attributes. The Rust normalizer handles
+ASCII identifiers and each Python caller retains its previous Unicode rules.

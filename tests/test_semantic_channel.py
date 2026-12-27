@@ -285,3 +285,38 @@ def test_semantic_search_cached_dimension_mismatch_raises(tmp_path):
         store.semantic_search("q", query_vector=[1.0, 0.0], model="m")  # builds cache
         with pytest.raises(ValueError, match="dimension"):
             store.semantic_search("q", query_vector=[1.0, 0.0, 0.0], model="m")
+
+
+def test_model_names_follow_transaction_visibility_without_counting(tmp_path):
+    graph = _graph_with("a", "b")
+    with GraphStore(tmp_path / "models.db") as store:
+        store.save_graph(graph)
+        assert store.embedding_model_names() == []
+        for model in ("z", "a", "A", "mødel"):
+            store.save_embeddings(model, {"a": [1.0], "b": [1.0]})
+        expected = ["A", "a", "mødel", "z"]
+        assert store.embedding_model_names() == expected
+        store.conn.execute("DELETE FROM embeddings WHERE model='a'")
+        assert store.embedding_model_names() == ["A", "mødel", "z"]
+        store.conn.rollback()
+        assert store.embedding_model_names() == expected
+        store.clear_embeddings()
+        assert store.embedding_model_names() == []
+
+
+@pytest.mark.parametrize("block_size", [1, 3, 5, 4096])
+def test_semantic_cutoff_keeps_earliest_qualified_names_across_blocks(tmp_path, monkeypatch, block_size):
+    from graphician.persistence import embedding_store
+
+    monkeypatch.setattr(embedding_store, "_EMBEDDING_SCORE_CHUNK", block_size)
+    names = [f"app::f{i:02}" for i in reversed(range(30))]
+    with GraphStore(tmp_path / "ties.db") as store:
+        store.save_graph(_graph_with(*names))
+        vectors = {name: [3.0, 4.0] for name in names}
+        vectors["app::f00"] = [0.0, 0.0]
+        vectors["app::f01"] = [-1.0, 0.0]
+        vectors["app::f29"] = [1.0, 0.0]
+        store.save_embeddings("m", vectors)
+        results = store.semantic_search("q", 4, model="m", query_vector=[1.0, 0.0])
+        assert [name for name, _ in results] == ["app::f29", "app::f02", "app::f03", "app::f04"]
+        assert [score for _, score in results] == pytest.approx([1.0, 0.6, 0.6, 0.6])

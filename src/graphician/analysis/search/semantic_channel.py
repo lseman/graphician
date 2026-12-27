@@ -109,13 +109,12 @@ def _semantic_hits(
     limit: int,
     model: str | None,
 ) -> SemanticResult:
-    stored_models = store.embedding_models()
-    if not stored_models:
+    names = store.embedding_model_names()
+    if not names:
         return SemanticResult(None, [])
     if model is not None:
         candidates = [model]
     else:
-        names = [name for name, _count in stored_models]
         # Learned models first; the hash model sorts last and always works.
         candidates = sorted(names, key=lambda name: (name == DEFAULT_EMBEDDING_MODEL, name))
     for candidate in candidates:

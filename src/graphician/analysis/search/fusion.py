@@ -10,6 +10,7 @@ Retriever scores are deliberately ignored: only their ranked order is fused.
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import lru_cache
 
 from ...core.graph import Graph
 from ...core.id import NodeId
@@ -30,6 +31,12 @@ def reciprocal_rank_fusion(rankings: list[list[SearchHit]]) -> list[SearchHit]:
     retriever instead contributes ``1 / (60 + rank)``. Duplicate symbols in
     one ranking neither add votes nor displace later distinct candidates.
     """
+    merged = _merge_rankings(rankings, reuse_hits=False)
+    return sorted(merged.values(), key=lambda hit: (-hit.score, hit.node.qualified_name))
+
+
+def _merge_rankings(rankings: list[list[SearchHit]], *, reuse_hits: bool) -> dict[str, SearchHit]:
+    """Only reuse hits when the caller owns every channel's temporary results."""
     merged: dict[str, SearchHit] = {}
     for ranking in rankings:
         seen: set[str] = set()
@@ -38,14 +45,21 @@ def reciprocal_rank_fusion(rankings: list[list[SearchHit]]) -> list[SearchHit]:
             if qname in seen:
                 continue
             seen.add(qname)
-            if qname not in merged:
-                merged[qname] = SearchHit(id=hit.id, node=hit.node, score=0.0)
-            fused = merged[qname]
-            fused.score += reciprocal_rank_boost(len(seen) - 1, 1.0)
+            vote = reciprocal_rank_boost(len(seen) - 1, 1.0)
+            fused = merged.get(qname)
+            if fused is None:
+                if reuse_hits:
+                    hit.score = vote
+                    merged[qname] = hit
+                else:
+                    merged[qname] = SearchHit(id=hit.id, node=hit.node, score=vote,
+                                               reasons=list(dict.fromkeys(hit.reasons)))
+                continue
+            fused.score += vote
             for reason in hit.reasons:
                 if reason not in fused.reasons:
                     fused.reasons.append(reason)
-    return sorted(merged.values(), key=lambda hit: (-hit.score, hit.node.qualified_name))
+    return merged
 
 
 def fts_ranked_search(
@@ -241,26 +255,33 @@ def _apply_noise_penalty(
     Reduces scores for test files, declaration files, examples, and
     generated/legacy code — unless the query explicitly asks for them.
     """
-    if node.source_uri is None:
-        return
+    multiplier = _noise_multiplier(node.source_uri, frozenset(normalized_query.split()))
+    if multiplier < 1.0:
+        hit.score *= multiplier
+        if "noise_penalty" not in hit.reasons:
+            hit.reasons.append("noise_penalty")
 
-    # Skip if query explicitly requests noisy content
-    if any(token in normalized_query.split() for token in (
-        "test", "tests", "testing", "spec", "specs", "example",
-        "examples", "sample", "samples", "legacy", "compat",
-        "generated", "declaration", "types",
-    )):
-        return
 
-    source_lower = node.source_uri.replace("\\", "/").lower()
+_NOISE_TERMS = frozenset({
+    "test", "tests", "testing", "spec", "specs", "example", "examples", "sample",
+    "samples", "legacy", "compat", "generated", "declaration", "types",
+})
+_BENCH_DIRS = frozenset({"bench", "benches", "benchmark", "benchmarks"})
+_BENCH_TERMS = _BENCH_DIRS | {"benchmarking"}
+
+
+def _noise_multiplier(source: str | None, terms: frozenset[str]) -> float:
+    if source is None or not _NOISE_TERMS.isdisjoint(terms):
+        return 1.0
+    return _path_multiplier(source, _BENCH_TERMS.isdisjoint(terms))
+
+
+@lru_cache(maxsize=4096)
+def _path_multiplier(source: str, penalize_benchmarks: bool) -> float:
+    source_lower = source.replace("\\", "/").lower()
     multiplier = 1.0
-
-    # Benchmark harnesses often repeat the exact task description as data.
-    if ({"bench", "benches", "benchmark", "benchmarks"}.intersection(source_lower.split("/")[:-1])
-            and not {"bench", "benches", "benchmark", "benchmarks", "benchmarking"}.intersection(
-                normalized_query.split()
-            )):
-        multiplier = min(multiplier, 0.82)
+    if penalize_benchmarks and not _BENCH_DIRS.isdisjoint(source_lower.split("/")[:-1]):
+        multiplier = 0.82
     if _is_test_file_path(source_lower):
         multiplier = min(multiplier, 0.72)
     if source_lower.endswith(".d.ts"):
@@ -270,10 +291,7 @@ def _apply_noise_penalty(
     if any(x in source_lower for x in ("/legacy/", "legacy/", "/compat/", "compat/", "/generated/", "generated/")):
         multiplier = min(multiplier, 0.78)
 
-    if multiplier < 1.0:
-        hit.score *= multiplier
-        if "noise_penalty" not in hit.reasons:
-            hit.reasons.append("noise_penalty")
+    return multiplier
 
 
 def _extract_query_identifiers(query: str) -> list[str]:

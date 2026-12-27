@@ -9,12 +9,13 @@ See trigram_index.py for the core engine.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from ...core.graph import Graph
 from ...core.node import NodeKind
 from .content import content_search
-from .fusion import _apply_noise_penalty, reciprocal_rank_boost, reciprocal_rank_fusion
+from .fusion import _merge_rankings, _noise_multiplier, reciprocal_rank_boost
 from .semantic_channel import SemanticResult, semantic_retrieval
 from .trigram_index import _score_tiered, task_candidate_scores
 from .types import SearchHit, SearchIntent
@@ -200,6 +201,11 @@ def _blend_semantic(hits: list[SearchHit], semantic_hits: list[SearchHit]) -> di
     return scores
 
 
+@lru_cache(maxsize=4096)
+def _name_terms(name: str) -> frozenset[str]:
+    return frozenset(_extract_query_identifiers(_normalize_identifier(name)))
+
+
 def hybrid_search(
     graph: Graph,
     query: str,
@@ -250,17 +256,21 @@ def hybrid_search(
                 # Only the learned channel benefits from the extra depth.
                 rankings.append(semantic.hits if semantic.learned
                                 else semantic.hits[:candidate_limit])
-        hits = reciprocal_rank_fusion(rankings)
-        hits.sort(key=lambda hit: (
-            hit.node.qualified_name == query,
-            bool(hit.node.source_uri) and hit.node.source_uri != "."
-            and hit.node.kind is not NodeKind.VARIABLE,
-            hit.score,
-        ), reverse=True)
+        # These channel hits are local to this query. The later semantic
+        # blend reads only their original positions and qualified names.
+        merged = _merge_rankings(rankings, reuse_hits=True)
+        hits = sorted(merged.values(), key=lambda hit: (
+            hit.node.qualified_name != query,
+            not hit.node.source_uri or hit.node.source_uri == "."
+            or hit.node.kind is NodeKind.VARIABLE,
+            -hit.score,
+            hit.node.qualified_name,
+        ))
     if limit > 0 and query.strip() and (descriptive or not hits):
         by_qname = {hit.node.qualified_name: hit for hit in hits}
         body_scores: dict[str, float] = {}
         normalized_query = _normalize_identifier(query)
+        tokens = frozenset(normalized_query.split())
         query_terms = set(_extract_query_identifiers(normalized_query))
         for rank, (nid, score) in enumerate(content_search(graph, query, candidate_limit), 1):
             node = graph.node(nid)
@@ -269,19 +279,18 @@ def hybrid_search(
             # Apply the same source preferences as FTS/semantic retrieval,
             # within each coverage tier so complete matches still lead.
             tier = int(score)
-            source_hit = SearchHit(id=nid, node=node, score=score - tier)
-            _apply_noise_penalty(source_hit, node, normalized_query)
-            # BM25 saturates on long source files. Prefer a matching symbol
-            # over incidental mentions while preserving complete-match tiers.
+            multiplier = _noise_multiplier(node.source_uri, tokens)
+            fraction = (score - tier) * multiplier
             if descriptive and query_terms:
-                name_terms = set(_extract_query_identifiers(_normalize_identifier(node.name)))
-                coverage = len(name_terms & query_terms) / len(query_terms)
-                source_hit.score *= 0.9 + 0.1 * coverage
-            body_scores[node.qualified_name] = tier + source_hit.score
-            if node.qualified_name not in by_qname:
-                by_qname[node.qualified_name] = SearchHit(id=nid, node=node, score=score, rank=rank)
-            by_qname[node.qualified_name].reasons.append("source_match")
-            by_qname[node.qualified_name].reasons.extend(source_hit.reasons)
+                coverage = len(_name_terms(node.name) & query_terms) / len(query_terms)
+                fraction *= 0.9 + 0.1 * coverage
+            body_scores[node.qualified_name] = tier + fraction
+            hit = by_qname.get(node.qualified_name)
+            if hit is None:
+                hit = by_qname[node.qualified_name] = SearchHit(id=nid, node=node, score=score, rank=rank)
+            hit.reasons.append("source_match")
+            if multiplier < 1.0:
+                hit.reasons.append("noise_penalty")
         hits = list(by_qname.values())
         # Descriptions ask about behavior: matching body/docstring content is
         # the primary signal. Exact identifier lookups still take precedence.

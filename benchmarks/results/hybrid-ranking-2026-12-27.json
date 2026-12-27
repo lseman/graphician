@@ -1,0 +1,68 @@
+{
+  "semantic_baseline": [
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 3.69826,
+        "questions_lexical": 2.50151,
+        "identifiers_semantic": 1.53734,
+        "identifiers_lexical": 1.02217
+      }
+    },
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 3.59953,
+        "questions_lexical": 2.45181,
+        "identifiers_semantic": 1.53213,
+        "identifiers_lexical": 1.01993
+      }
+    }
+  ],
+  "fusion": [
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 2.46439,
+        "questions_lexical": 1.46248,
+        "identifiers_semantic": 1.39672,
+        "identifiers_lexical": 0.98366
+      }
+    },
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 2.47339,
+        "questions_lexical": 1.47399,
+        "identifiers_semantic": 1.38552,
+        "identifiers_lexical": 0.95147
+      }
+    }
+  ],
+  "experimental_rust_scorer": [
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 2.4087,
+        "questions_lexical": 1.41809,
+        "identifiers_semantic": 1.33501,
+        "identifiers_lexical": 0.93341
+      }
+    },
+    {
+      "repeats": 15,
+      "digest": "cb3524814e40a9f1c2730bf934aeddd7db81c03f87be68047fe7f156915f8497",
+      "median_ms": {
+        "questions_semantic": 2.4108,
+        "questions_lexical": 1.42762,
+        "identifiers_semantic": 1.3894,
+        "identifiers_lexical": 0.91663
+      }
+    }
+  ]
+}

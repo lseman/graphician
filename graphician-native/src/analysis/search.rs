@@ -3,6 +3,30 @@
 use pyo3::prelude::*;
 use std::collections::HashSet;
 
+/// Normalize ASCII names in a single pass over the original bytes. Looking
+/// ahead one byte preserves the boundary between an acronym and a word.
+#[pyfunction]
+pub fn normalize_ascii_identifier(name: &str) -> String {
+    let bytes = name.as_bytes();
+    let mut result = String::with_capacity(bytes.len());
+    let mut previous = 0u8;
+    for (i, &ch) in bytes.iter().enumerate() {
+        if ch.is_ascii_alphanumeric() {
+            let boundary = !previous.is_ascii_alphanumeric()
+                || previous.is_ascii_digit() != ch.is_ascii_digit()
+                || (ch.is_ascii_uppercase()
+                    && (previous.is_ascii_lowercase()
+                        || bytes.get(i + 1).is_some_and(u8::is_ascii_lowercase)));
+            if boundary && !result.is_empty() {
+                result.push(' ');
+            }
+            result.push(ch.to_ascii_lowercase() as char);
+        }
+        previous = ch;
+    }
+    result
+}
+
 #[pyfunction]
 pub fn fuzzy_score_matrix(queries: Vec<String>, targets: Vec<String>) -> Vec<Vec<f64>> {
     queries
@@ -161,6 +185,19 @@ fn subsequence_ratio(query: &str, candidate: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalization_preserves_boundaries_and_collapses_separators() {
+        for (name, expected) in [
+            ("HTTPServer42ID", "http server 42 id"),
+            ("__src/aB9C::getURL__", "src a b 9 c get url"),
+            ("a\x00b\tC", "a b c"),
+            ("FOOBar", "foo bar"),
+            ("!!!", ""),
+        ] {
+            assert_eq!(normalize_ascii_identifier(name), expected);
+        }
+    }
 
     #[test]
     fn scores_exact_partial_and_acronym_matches() {

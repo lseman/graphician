@@ -1,0 +1,112 @@
+{
+  "baseline": "3748594",
+  "openblas_num_threads": 1,
+  "order": [
+    "baseline",
+    "candidate",
+    "candidate",
+    "baseline"
+  ],
+  "runs": [
+    {
+      "models": [
+        [
+          "all-MiniLM-L6-v2",
+          5433
+        ],
+        [
+          "ariadne-hash-v2",
+          4231
+        ]
+      ],
+      "queries": 6,
+      "repeats": 20,
+      "digest": "fbf715530fafa185cd9d6b3858a667aa79dfc68478a963756163f344e3b2c46c",
+      "median_ms": {
+        "model_names": 0.18402,
+        "all-MiniLM-L6-v2/20": 0.28447,
+        "all-MiniLM-L6-v2/150": 0.320028,
+        "all-MiniLM-L6-v2/450": 0.355811,
+        "ariadne-hash-v2/20": 0.271051,
+        "ariadne-hash-v2/150": 0.309123,
+        "ariadne-hash-v2/450": 0.359142,
+        "minimal_context": 4.348871
+      }
+    },
+    {
+      "models": [
+        [
+          "all-MiniLM-L6-v2",
+          5433
+        ],
+        [
+          "ariadne-hash-v2",
+          4231
+        ]
+      ],
+      "queries": 6,
+      "repeats": 20,
+      "digest": "fbf715530fafa185cd9d6b3858a667aa79dfc68478a963756163f344e3b2c46c",
+      "median_ms": {
+        "model_names": 0.00276,
+        "all-MiniLM-L6-v2/20": 0.111329,
+        "all-MiniLM-L6-v2/150": 0.120149,
+        "all-MiniLM-L6-v2/450": 0.134588,
+        "ariadne-hash-v2/20": 0.092645,
+        "ariadne-hash-v2/150": 0.10077,
+        "ariadne-hash-v2/450": 0.114699,
+        "minimal_context": 3.931012
+      }
+    },
+    {
+      "models": [
+        [
+          "all-MiniLM-L6-v2",
+          5433
+        ],
+        [
+          "ariadne-hash-v2",
+          4231
+        ]
+      ],
+      "queries": 6,
+      "repeats": 20,
+      "digest": "fbf715530fafa185cd9d6b3858a667aa79dfc68478a963756163f344e3b2c46c",
+      "median_ms": {
+        "model_names": 0.002769,
+        "all-MiniLM-L6-v2/20": 0.111329,
+        "all-MiniLM-L6-v2/150": 0.119709,
+        "all-MiniLM-L6-v2/450": 0.134163,
+        "ariadne-hash-v2/20": 0.09429,
+        "ariadne-hash-v2/150": 0.101995,
+        "ariadne-hash-v2/450": 0.115479,
+        "minimal_context": 3.897069
+      }
+    },
+    {
+      "models": [
+        [
+          "all-MiniLM-L6-v2",
+          5433
+        ],
+        [
+          "ariadne-hash-v2",
+          4231
+        ]
+      ],
+      "queries": 6,
+      "repeats": 20,
+      "digest": "fbf715530fafa185cd9d6b3858a667aa79dfc68478a963756163f344e3b2c46c",
+      "median_ms": {
+        "model_names": 0.18413,
+        "all-MiniLM-L6-v2/20": 0.28459,
+        "all-MiniLM-L6-v2/150": 0.315939,
+        "all-MiniLM-L6-v2/450": 0.357426,
+        "ariadne-hash-v2/20": 0.26701,
+        "ariadne-hash-v2/150": 0.313874,
+        "ariadne-hash-v2/450": 0.357201,
+        "minimal_context": 4.378258
+      }
+    }
+  ]
+}

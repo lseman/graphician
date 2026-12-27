@@ -103,6 +103,9 @@ def _extract_package_json(
     except json.JSONDecodeError as e:
         return {"error": f"Invalid JSON: {e}", "packages": 0, "edges": 0}
 
+    if not isinstance(data, dict) or not isinstance(data.get("name", ""), str):
+        return {"error": "Invalid package.json object or package name", "packages": 0, "edges": 0}
+
     name = data.get("name")
     if not name:
         return {"packages": 0, "edges": 0}

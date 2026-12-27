@@ -111,12 +111,16 @@ def _extract_package_json(
         return {"packages": 0, "edges": 0}
 
     own_id = _add_package_node(graph, name)
-    dep_fields = ["dependencies", "devDependencies", "peerDependencies"]
+    # npm optionalDependencies override same-name dependencies.
+    optional = data.get("optionalDependencies")
+    if not isinstance(optional, dict):
+        optional = {}
+    regular = data.get("dependencies")
+    runtime = {**regular, **optional} if isinstance(regular, dict) else optional
     packages = 1
     edges = 0
 
-    for field in dep_fields:
-        deps = data.get(field)
+    for deps in (runtime, data.get("devDependencies"), data.get("peerDependencies")):
         if not isinstance(deps, dict):
             continue
         for dep_name, version in deps.items():

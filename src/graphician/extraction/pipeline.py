@@ -152,7 +152,7 @@ def _compile_ignore_patterns(patterns: list[str]) -> list[_IgnoreRule]:
         if not pattern:
             continue
         pattern = os.path.normcase(pattern)
-        if not any(c in _GLOB_CHARS for c in pattern):
+        if "\\" not in pattern and not any(c in _GLOB_CHARS for c in pattern):
             rules.append(_IgnoreRule(negated, pattern, None, None, None,
                                      anchored=anchored, directory_only=directory_only))
             continue
@@ -339,7 +339,11 @@ class ExtractionPipeline:
             if not ignore_file.exists():
                 continue
             for line in ignore_file.read_text(errors="replace").splitlines():
-                line = line.strip()
+                # Leading spaces are literal. Keep a trailing space if escaped.
+                trimmed = line.rstrip(" ")
+                if len(trimmed) < len(line) and (len(trimmed) - len(trimmed.rstrip("\\"))) % 2:
+                    trimmed += " "
+                line = trimmed
                 if line and not line.startswith("#"):
                     ignore_patterns.append(line)
 

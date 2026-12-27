@@ -50,7 +50,39 @@ pub(crate) fn traverse(
     max_hops: usize,
     min_confidence: f32,
 ) -> PyResult<Vec<u64>> {
+    let mut result = Vec::new();
+    breadth_first(
+        graph,
+        start,
+        reverse,
+        max_hops,
+        |edge| {
+            edge_kind.is_none_or(|kind| edge.kind.as_ref() == kind)
+                && edge.confidence >= min_confidence
+        },
+        |index| result.push(graph.node_ids[index]),
+    )?;
+    Ok(result)
+}
+
+pub(crate) fn max_depth(graph: &NativeGraph, start: u64, max_hops: usize) -> PyResult<usize> {
+    breadth_first(graph, start, false, max_hops, |_| true, |_| {})
+}
+
+// First discovery gives the shortest distance. Report the last layer without
+// queueing it, which keeps one-hop queries independent of frontier width in queue space.
+fn breadth_first(
+    graph: &NativeGraph,
+    start: u64,
+    reverse: bool,
+    max_hops: usize,
+    allows: impl Fn(&NativeEdge) -> bool,
+    mut visit: impl FnMut(usize),
+) -> PyResult<usize> {
     let start = start_index(graph, start)?;
+    if max_hops == 0 {
+        return Ok(0);
+    }
     let adjacency = if reverse {
         &graph.reverse_adjacency
     } else {
@@ -58,28 +90,28 @@ pub(crate) fn traverse(
     };
     let mut visited = vec![false; graph.node_ids.len()];
     visited[start] = true;
-    let mut queue = VecDeque::from([(start, 0usize)]);
-    let mut result = Vec::new();
-    while let Some((node, depth)) = queue.pop_front() {
-        if depth >= max_hops {
-            continue;
+    let mut queue = VecDeque::from([start]);
+    let mut maximum = 0;
+    for depth in 1..=max_hops {
+        if queue.is_empty() {
+            break;
         }
-        for edge in &adjacency[node] {
-            if edge_kind.is_some_and(|kind| edge.kind.as_ref() != kind) {
-                continue;
+        for _ in 0..queue.len() {
+            let node = queue.pop_front().expect("current BFS layer");
+            for edge in &adjacency[node] {
+                if visited[edge.target] || !allows(edge) {
+                    continue;
+                }
+                visited[edge.target] = true;
+                maximum = depth;
+                visit(edge.target);
+                if depth < max_hops {
+                    queue.push_back(edge.target);
+                }
             }
-            if edge.confidence < min_confidence {
-                continue;
-            }
-            if visited[edge.target] {
-                continue;
-            }
-            visited[edge.target] = true;
-            result.push(graph.node_ids[edge.target]);
-            queue.push_back((edge.target, depth + 1));
         }
     }
-    Ok(result)
+    Ok(maximum)
 }
 
 pub(crate) fn paths(graph: &NativeGraph, query: PathQuery) -> PyResult<Vec<Vec<u64>>> {
@@ -112,27 +144,6 @@ pub(crate) fn paths(graph: &NativeGraph, query: PathQuery) -> PyResult<Vec<Vec<u
     Ok(result)
 }
 
-pub(crate) fn max_depth(graph: &NativeGraph, start: u64, max_hops: usize) -> PyResult<usize> {
-    let start = start_index(graph, start)?;
-    let mut depth = vec![usize::MAX; graph.node_ids.len()];
-    depth[start] = 0;
-    let mut queue = VecDeque::from([start]);
-    let mut maximum = 0;
-    while let Some(node) = queue.pop_front() {
-        if depth[node] >= max_hops {
-            continue;
-        }
-        for edge in &graph.adjacency[node] {
-            let next_depth = depth[node] + 1;
-            if next_depth < depth[edge.target] {
-                depth[edge.target] = next_depth;
-                maximum = maximum.max(next_depth);
-                queue.push_back(edge.target);
-            }
-        }
-    }
-    Ok(maximum)
-}
 // Dijkstra-style top-k path search with diversity scoring.
 // Returns weighted paths as (node_ids, cost, edge_info) tuples.
 pub(crate) fn top_paths(

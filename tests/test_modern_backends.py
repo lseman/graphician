@@ -81,10 +81,9 @@ def test_mcp_hints_use_advertised_names(tmp_path):
     import json
 
     from graphician.interfaces.transport.mcp import GraphicianMCP
-    from graphician.interfaces.transport.mcp_tools import TOOL_MAP, UNIMPLEMENTED_TOOLS
+    from graphician.interfaces.transport.mcp_tools import TOOL_MAP
     server = GraphicianMCP(str(tmp_path/'index.db'))
     reply = server._handle_tool_call({'name': 'search_graph', 'arguments': {'query': 'missing'}}, 1)
     result = json.loads(reply['result']['content'][0]['text'])
     for step in result.get('_hints', {}).get('next_steps', []):
         assert step['tool'] in TOOL_MAP
-        assert step['tool'] not in UNIMPLEMENTED_TOOLS

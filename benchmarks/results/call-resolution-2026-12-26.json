@@ -1,0 +1,464 @@
+{
+  "versions": {
+    "python": "3.12.14 (main, Aug 14 2026, 15:34:45) [Clang 22.1.3 ]",
+    "graphician_commit": "0c5ec2271e7e2a7439873fb94a151f2755275f17",
+    "graphician_extraction_fingerprint": "035d1c38a699e25dd1b0e680555b7cb612bef32ef94cd255216ff30256f23c77",
+    "codegraph": "1.6.2",
+    "graphify": "graphify 0.9.65",
+    "graphician_worktree": "Local changes including rebuilt traversal and --python-dispatch fixture"
+  },
+  "methodology": "Frozen source/labels; actual executables; no LLM enrichment; development cases",
+  "scorer_sha256": "ce3911b2c531140ed09d6c1c93cf9973ba9c1c70c7b434e22b6e6a90b5208b94",
+  "runs": [
+    {
+      "tool": "graphician",
+      "case": "controlled",
+      "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+      "calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "call_checks": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": []
+    },
+    {
+      "tool": "codegraph",
+      "case": "controlled",
+      "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+      "calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "call_checks": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": []
+    },
+    {
+      "tool": "graphify",
+      "case": "controlled",
+      "source_sha256": "ac560649739505c3c791c65cf4f1cd283e74a8543b999016163d49d48925bf05",
+      "calls": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "call_checks": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": []
+    },
+    {
+      "tool": "graphician",
+      "case": "python_dispatch",
+      "source_sha256": "a32ca86ed42ecf63a344676edbfb66a61a87c77174a54c491773a6e9afa07d15",
+      "calls": {
+        "true_positive": 9,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "call_checks": [],
+      "missing_edges": [],
+      "unexpected_labeled_calls": []
+    },
+    {
+      "tool": "codegraph",
+      "case": "python_dispatch",
+      "source_sha256": "a32ca86ed42ecf63a344676edbfb66a61a87c77174a54c491773a6e9afa07d15",
+      "calls": {
+        "true_positive": 8,
+        "false_positive": 1,
+        "false_negative": 1
+      },
+      "call_checks": [],
+      "missing_edges": [
+        [
+          "file::app.py::by_assignment",
+          "file::left.py::Left::save",
+          "calls"
+        ]
+      ],
+      "unexpected_labeled_calls": [
+        [
+          "file::app.py::shadow",
+          "file::left.py::render",
+          "calls"
+        ]
+      ]
+    },
+    {
+      "tool": "graphify",
+      "case": "python_dispatch",
+      "source_sha256": "a32ca86ed42ecf63a344676edbfb66a61a87c77174a54c491773a6e9afa07d15",
+      "calls": {
+        "true_positive": 6,
+        "false_positive": 1,
+        "false_negative": 3
+      },
+      "call_checks": [],
+      "missing_edges": [
+        [
+          "file::app.py::by_assignment",
+          "file::left.py::Left::save",
+          "calls"
+        ],
+        [
+          "file::app.py::by_module_alias",
+          "file::right.py::render",
+          "calls"
+        ],
+        [
+          "file::app.py::by_type",
+          "file::right.py::Right::save",
+          "calls"
+        ]
+      ],
+      "unexpected_labeled_calls": [
+        [
+          "file::app.py::shadow",
+          "file::left.py::render",
+          "calls"
+        ]
+      ]
+    },
+    {
+      "tool": "graphician",
+      "case": "requests",
+      "source_sha256": "f5a936f4849cb02c10a32ac74b2a6160d7cfeb8339a4b410f47154458edf05fe",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::prepare_request",
+          "note": "Direct self.prepare_request(req) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::send",
+          "note": "Direct self.send(prep, **send_kwargs) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::SessionRedirectMixin::get_redirect_target",
+          "expected": false,
+          "note": "get_redirect_target is not a direct call from Session.request.",
+          "found": false
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 2,
+        "recovered_positive": 2,
+        "negative_total": 1,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    },
+    {
+      "tool": "codegraph",
+      "case": "requests",
+      "source_sha256": "f5a936f4849cb02c10a32ac74b2a6160d7cfeb8339a4b410f47154458edf05fe",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::prepare_request",
+          "note": "Direct self.prepare_request(req) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::send",
+          "note": "Direct self.send(prep, **send_kwargs) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::SessionRedirectMixin::get_redirect_target",
+          "expected": false,
+          "note": "get_redirect_target is not a direct call from Session.request.",
+          "found": false
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 2,
+        "recovered_positive": 2,
+        "negative_total": 1,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    },
+    {
+      "tool": "graphify",
+      "case": "requests",
+      "source_sha256": "f5a936f4849cb02c10a32ac74b2a6160d7cfeb8339a4b410f47154458edf05fe",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::prepare_request",
+          "note": "Direct self.prepare_request(req) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::Session::send",
+          "note": "Direct self.send(prep, **send_kwargs) call in Session.request.",
+          "found": true
+        },
+        {
+          "caller": "file::src/requests/sessions.py::Session::request",
+          "callee": "file::src/requests/sessions.py::SessionRedirectMixin::get_redirect_target",
+          "expected": false,
+          "note": "get_redirect_target is not a direct call from Session.request.",
+          "found": false
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 2,
+        "recovered_positive": 2,
+        "negative_total": 1,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    },
+    {
+      "tool": "graphician",
+      "case": "ky",
+      "source_sha256": "1c297b95ecb5e76793d9af66131269ac40d2115b45b064780e3891d86babbace",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::source/utils/is.ts::isNonArrayObject",
+          "callee": "file::source/utils/is.ts::isObject",
+          "note": "Expression-bodied exported arrow calls the local isObject arrow.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonArrayObject",
+          "note": "Direct call imported from ./is.js, whose source is is.ts.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonNegativeNumber",
+          "note": "Direct call inside the validation loop through the same .js specifier.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/core/Ky.ts::Ky::create",
+          "note": "Direct Ky.create call through an imported class.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts",
+          "callee": "file::source/index.ts::createInstance",
+          "note": "Module initialization invokes createInstance to produce the default export.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "These calls belong to nested functions created by the factory, not the factory body.",
+          "found": false
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/index.ts::createRequest",
+          "expected": false,
+          "note": "The request calls belong to deferred ky functions, not factory execution.",
+          "found": false
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "createRequest invokes its getOptions parameter; it does not directly invoke validateAndMerge.",
+          "found": false
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/normalize.ts::normalizeRetryMethod",
+          "expected": false,
+          "note": "The invocation is owned by the nested methods.map callback.",
+          "found": false
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 4,
+        "recovered_positive": 4,
+        "negative_total": 4,
+        "false_positive": 0,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    },
+    {
+      "tool": "codegraph",
+      "case": "ky",
+      "source_sha256": "1c297b95ecb5e76793d9af66131269ac40d2115b45b064780e3891d86babbace",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::source/utils/is.ts::isNonArrayObject",
+          "callee": "file::source/utils/is.ts::isObject",
+          "note": "Expression-bodied exported arrow calls the local isObject arrow.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonArrayObject",
+          "note": "Direct call imported from ./is.js, whose source is is.ts.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonNegativeNumber",
+          "note": "Direct call inside the validation loop through the same .js specifier.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/core/Ky.ts::Ky::create",
+          "note": "Direct Ky.create call through an imported class.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts",
+          "callee": "file::source/index.ts::createInstance",
+          "note": "Module initialization invokes createInstance to produce the default export.",
+          "found": false
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "These calls belong to nested functions created by the factory, not the factory body.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/index.ts::createRequest",
+          "expected": false,
+          "note": "The request calls belong to deferred ky functions, not factory execution.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "createRequest invokes its getOptions parameter; it does not directly invoke validateAndMerge.",
+          "found": false
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/normalize.ts::normalizeRetryMethod",
+          "expected": false,
+          "note": "The invocation is owned by the nested methods.map callback.",
+          "found": true
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 4,
+        "recovered_positive": 4,
+        "negative_total": 4,
+        "false_positive": 3,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    },
+    {
+      "tool": "graphify",
+      "case": "ky",
+      "source_sha256": "1c297b95ecb5e76793d9af66131269ac40d2115b45b064780e3891d86babbace",
+      "calls": null,
+      "call_checks": [
+        {
+          "caller": "file::source/utils/is.ts::isNonArrayObject",
+          "callee": "file::source/utils/is.ts::isObject",
+          "note": "Expression-bodied exported arrow calls the local isObject arrow.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonArrayObject",
+          "note": "Direct call imported from ./is.js, whose source is is.ts.",
+          "found": true
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/is.ts::isNonNegativeNumber",
+          "note": "Direct call inside the validation loop through the same .js specifier.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/core/Ky.ts::Ky::create",
+          "note": "Direct Ky.create call through an imported class.",
+          "found": false
+        },
+        {
+          "caller": "file::source/index.ts",
+          "callee": "file::source/index.ts::createInstance",
+          "note": "Module initialization invokes createInstance to produce the default export.",
+          "found": false
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "These calls belong to nested functions created by the factory, not the factory body.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createInstance",
+          "callee": "file::source/index.ts::createRequest",
+          "expected": false,
+          "note": "The request calls belong to deferred ky functions, not factory execution.",
+          "found": true
+        },
+        {
+          "caller": "file::source/index.ts::createRequest",
+          "callee": "file::source/utils/merge.ts::validateAndMerge",
+          "expected": false,
+          "note": "createRequest invokes its getOptions parameter; it does not directly invoke validateAndMerge.",
+          "found": false
+        },
+        {
+          "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "callee": "file::source/utils/normalize.ts::normalizeRetryMethod",
+          "expected": false,
+          "note": "The invocation is owned by the nested methods.map callback.",
+          "found": true
+        }
+      ],
+      "labeled_direct_call_checks": {
+        "positive_total": 4,
+        "recovered_positive": 3,
+        "negative_total": 4,
+        "false_positive": 3,
+        "note": "Labeled direct function-call pairs only. Module initializer owner representations are reported separately, not penalized here."
+      },
+      "missing_edges": [],
+      "unexpected_labeled_calls": null
+    }
+  ],
+  "reproduce": "python -m benchmarks.compare_alternatives --workspace NEW_DIRECTORY --python-dispatch --requests REQUESTS_CHECKOUT --ky KY_CHECKOUT",
+  "commits": {
+    "requests": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+    "ky": "3541888878c4d303a8bc2ad61815f4e048f55a5d"
+  }
+}

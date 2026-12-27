@@ -1,0 +1,4210 @@
+{
+  "base": {
+    "commits": {
+      "flask": "49943b5a94413a530761350f04e896f76e8d620e",
+      "ky": "3541888878c4d303a8bc2ad61815f4e048f55a5d",
+      "gson-context-development": "a961b0fe088f8558d00cc1b56e506a3656907a91",
+      "double-conversion": "71b329c21e8255643e9c5a23e1013c6eba4f604b"
+    },
+    "summary": {
+      "question": {
+        "count": 24,
+        "hit1": 0.875,
+        "recall5": 0.9167,
+        "precision5": 0.1833,
+        "tokens": 1987.25,
+        "median_ms": 3.58875,
+        "p95_ms": 11.4839
+      },
+      "prefix": {
+        "count": 25,
+        "hit1": 0.64,
+        "recall5": 0.92,
+        "precision5": 0.184,
+        "tokens": 1987.72,
+        "median_ms": 1.1057,
+        "p95_ms": 2.1575
+      }
+    },
+    "rows": [
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are signed session cookies decoded with maximum age and invalid signatures handled",
+        "labels": [
+          "src/flask/sessions.py"
+        ],
+        "ms": [
+          2.9264,
+          2.9031,
+          2.8664,
+          2.8668,
+          2.8762,
+          2.8598,
+          2.838,
+          2.8921,
+          2.8395,
+          2.8231,
+          2.9471,
+          2.8507,
+          2.9154,
+          2.8122
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are empty modified sessions removed and cookie attributes applied when saving",
+        "labels": [
+          "src/flask/sessions.py"
+        ],
+        "ms": [
+          2.5054,
+          2.5565,
+          2.5247,
+          2.4934,
+          2.4992,
+          2.5007,
+          2.525,
+          2.4793,
+          2.5608,
+          2.5119,
+          2.5273,
+          2.4845,
+          2.5038,
+          2.5037
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 1999,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are application instances and factory functions discovered in an imported module",
+        "labels": [
+          "src/flask/cli.py"
+        ],
+        "ms": [
+          2.9515,
+          2.9561,
+          2.8985,
+          2.9415,
+          2.9329,
+          2.9006,
+          2.8678,
+          2.9616,
+          2.8923,
+          2.9305,
+          2.9808,
+          2.9551,
+          2.9141,
+          2.8746
+        ],
+        "top5": [
+          "src/flask/cli.py",
+          "tests/test_cli.py",
+          "<python-stdlib:list>"
+        ],
+        "tokens": 1997,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are dotenv files merged by precedence without replacing existing environment variables",
+        "labels": [
+          "src/flask/cli.py"
+        ],
+        "ms": [
+          4.7745,
+          4.6485,
+          4.6202,
+          4.6194,
+          4.6027,
+          4.7473,
+          4.8461,
+          4.7608,
+          4.7704,
+          4.687,
+          4.9664,
+          4.6237,
+          4.8068,
+          4.8319
+        ],
+        "top5": [
+          "src/flask/cli.py",
+          "src/flask/helpers.py",
+          "src/flask/app.py",
+          "tests/test_cli.py",
+          "tests/test_basic.py"
+        ],
+        "tokens": 1983,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are request preprocessing and dispatch wrapped with user exception handling before finalization",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.3474,
+          3.2817,
+          3.3261,
+          3.3386,
+          3.2939,
+          3.3484,
+          3.2949,
+          3.3311,
+          3.3029,
+          3.308,
+          3.4666,
+          3.376,
+          3.3498,
+          3.3002
+        ],
+        "top5": [
+          "src/flask/app.py",
+          "src/flask/sansio/scaffold.py",
+          "src/flask/ctx.py",
+          "src/flask/globals.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 1990,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are view return values converted from tuples dictionaries and generators into responses",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.4453,
+          3.5161,
+          3.4269,
+          3.3877,
+          3.3952,
+          3.4049,
+          3.456,
+          3.4593,
+          3.424,
+          3.3677,
+          3.4694,
+          3.4306,
+          3.415,
+          3.4659
+        ],
+        "top5": [
+          "src/flask/app.py",
+          "src/flask/helpers.py",
+          "src/flask/views.py",
+          "src/flask/json/provider.py",
+          "<python-stdlib:TypeError>"
+        ],
+        "tokens": 1980,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are after request handlers called in reverse registration order before saving the session",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.6031,
+          3.5824,
+          3.5941,
+          3.5644,
+          3.5647,
+          3.4924,
+          3.5756,
+          3.5356,
+          3.5824,
+          3.5503,
+          3.7027,
+          3.5293,
+          3.5265,
+          3.5712
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "src/flask/sansio/scaffold.py",
+          "src/flask/testing.py",
+          "<python-stdlib:NotImplementedError>"
+        ],
+        "tokens": 1995,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are tagged JSON values recursively reconstructed in dictionaries and lists",
+        "labels": [
+          "src/flask/json/tag.py"
+        ],
+        "ms": [
+          2.8534,
+          2.8834,
+          2.8746,
+          2.8312,
+          2.9015,
+          2.8639,
+          2.86,
+          2.8573,
+          2.8731,
+          2.8983,
+          2.8764,
+          2.9046,
+          2.8693,
+          2.9425
+        ],
+        "top5": [
+          "src/flask/json/tag.py",
+          "tests/test_json_tag.py",
+          "src/flask/sessions.py",
+          "<python-stdlib:KeyError>"
+        ],
+        "tokens": 1989,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "full_dispatch",
+        "labels": [
+          "file::src/flask/app.py::Flask::full_dispatch_request"
+        ],
+        "ms": [
+          0.9127,
+          0.8804,
+          0.9073,
+          0.8652,
+          0.8579,
+          0.8833,
+          0.8774,
+          0.925,
+          0.8759,
+          0.8926,
+          0.8943,
+          0.8644,
+          0.8802,
+          0.8855
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::full_dispatch_request",
+          "file::src/flask/app.py::Flask::dispatch_request",
+          "file::src/flask/views.py::View::dispatch_request",
+          "module::warnings",
+          "file::src/flask/app.py::Flask::finalize_request"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "make_res",
+        "labels": [
+          "file::src/flask/app.py::Flask::make_response"
+        ],
+        "ms": [
+          1.1376,
+          1.1517,
+          1.1429,
+          1.1759,
+          1.2271,
+          1.1774,
+          1.1646,
+          1.1478,
+          1.1465,
+          1.1796,
+          1.2508,
+          1.229,
+          1.1887,
+          1.1719
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::make_response",
+          "file::src/flask/helpers.py::make_response",
+          "file::tests/test_basic.py::test_make_response",
+          "file::src/flask/json/provider.py::JSONProvider::response",
+          "file::src/flask/app.py::Flask"
+        ],
+        "tokens": 1997,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "process_re",
+        "labels": [
+          "file::src/flask/app.py::Flask::process_response"
+        ],
+        "ms": [
+          2.286,
+          2.3713,
+          2.3071,
+          2.2831,
+          2.3036,
+          2.3738,
+          2.3025,
+          2.3332,
+          2.4104,
+          2.362,
+          2.4858,
+          2.3797,
+          2.4454,
+          2.3627
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::process_response",
+          "file::examples/celery/src/task_app/tasks.py::process",
+          "file::examples/celery/src/task_app/views.py::process",
+          "file::src/flask/sessions.py::SessionInterface::save_session",
+          "file::src/flask/ctx.py::AppContext::_get_session"
+        ],
+        "tokens": 1971,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "find_bes",
+        "labels": [
+          "file::src/flask/cli.py::find_best_app"
+        ],
+        "ms": [
+          0.9396,
+          0.9005,
+          0.8908,
+          0.9028,
+          0.8675,
+          0.9119,
+          0.8619,
+          0.9499,
+          0.9209,
+          0.9031,
+          0.9739,
+          0.8928,
+          0.9018,
+          0.9325
+        ],
+        "top5": [
+          "file::src/flask/cli.py::find_best_app",
+          "file::tests/test_cli.py::test_find_best_app",
+          "file::tests/test_cli.py::test_find_best_app::Module",
+          "module::.",
+          "file::src/flask/cli.py::NoAppException"
+        ],
+        "tokens": 1983,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "load_do",
+        "labels": [
+          "file::src/flask/cli.py::load_dotenv"
+        ],
+        "ms": [
+          2.1302,
+          1.9909,
+          2.1061,
+          2.0499,
+          2.0725,
+          1.9918,
+          1.9641,
+          2.2696,
+          2.0248,
+          2.1167,
+          2.1926,
+          2.3861,
+          2.0688,
+          1.9868
+        ],
+        "top5": [
+          "file::src/flask/cli.py::load_dotenv",
+          "file::src/flask/helpers.py::get_load_dotenv",
+          "file::tests/test_cli.py::test_load_dotenv",
+          "module::dotenv",
+          "file::tests/test_cli.py::test_dotenv_path"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "_untag_",
+        "labels": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan"
+        ],
+        "ms": [
+          0.6435,
+          0.6341,
+          0.601,
+          0.5881,
+          0.6147,
+          0.5635,
+          0.578,
+          0.6356,
+          0.6074,
+          0.6015,
+          0.6216,
+          0.6209,
+          0.5808,
+          0.612
+        ],
+        "top5": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::untag",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+          "call::items"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "loa",
+        "labels": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::loads"
+        ],
+        "ms": [
+          1.0201,
+          1.0307,
+          1.028,
+          1.0203,
+          0.9279,
+          1.0384,
+          1.0133,
+          1.0235,
+          1.0228,
+          1.0551,
+          1.0995,
+          0.9521,
+          1.0408,
+          1.0297
+        ],
+        "top5": [
+          "file::src/flask/json/__init__.py::load",
+          "file::src/flask/json/__init__.py::loads",
+          "file::src/flask/json/provider.py::JSONProvider::load",
+          "file::tests/test_json.py::test_json_dump_to_file",
+          "file::src/flask/json/__init__.py"
+        ],
+        "tokens": 1993,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "open_ses",
+        "labels": [
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session"
+        ],
+        "ms": [
+          1.1807,
+          1.1756,
+          1.1431,
+          1.1424,
+          1.1463,
+          1.173,
+          1.166,
+          1.2141,
+          1.1815,
+          1.1558,
+          1.1794,
+          1.178,
+          1.1465,
+          1.1901
+        ],
+        "top5": [
+          "file::src/flask/sessions.py::SessionInterface::open_session",
+          "file::tests/test_session_interface.py::test_open_session_with_endpoint::MySessionInterface::open_session",
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+          "file::src/flask/sessions.py::SessionInterface",
+          "file::src/flask/ctx.py::AppContext::_get_session"
+        ],
+        "tokens": 1962,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "save_ses",
+        "labels": [
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session"
+        ],
+        "ms": [
+          1.2197,
+          1.165,
+          1.1499,
+          1.1338,
+          1.1416,
+          1.1562,
+          1.1708,
+          1.2335,
+          1.1476,
+          1.1551,
+          1.2268,
+          1.1438,
+          1.1628,
+          1.1778
+        ],
+        "top5": [
+          "file::src/flask/sessions.py::SessionInterface::save_session",
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+          "file::tests/test_session_interface.py::test_open_session_with_endpoint::MySessionInterface::save_session",
+          "file::src/flask/sessions.py::SessionInterface",
+          "file::src/flask/app.py::Flask::process_response"
+        ],
+        "tokens": 1982,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are retry limits methods status codes and backoff options validated",
+        "labels": [
+          "source/utils/normalize.ts"
+        ],
+        "ms": [
+          7.7511,
+          8.2545,
+          7.7413,
+          7.8092,
+          7.8705,
+          7.9513,
+          7.6379,
+          7.6334,
+          7.8147,
+          7.5458,
+          7.9021,
+          7.7996,
+          7.6771,
+          7.557
+        ],
+        "top5": [
+          "source/utils/normalize.ts",
+          "source/types/retry.ts",
+          "source/utils/is.ts",
+          "source/core/Ky.ts",
+          "test/normalize.ts"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "how are Request objects from another realm recognized using their internal brand",
+        "labels": [
+          "source/utils/is.ts"
+        ],
+        "ms": [
+          3.8253,
+          3.7658,
+          3.6921,
+          3.6638,
+          3.7183,
+          3.8063,
+          3.7376,
+          3.736,
+          3.7199,
+          3.6603,
+          3.8011,
+          3.6645,
+          3.6835,
+          3.6693
+        ],
+        "top5": [
+          "source/utils/is.ts",
+          "source/core/Ky.ts",
+          "source/errors/ForceRetryError.ts",
+          "source/errors/NonError.ts",
+          "source/utils/is-network-error.ts"
+        ],
+        "tokens": 1989,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are plain objects and arrays recursively cloned while preserving shared and cyclic references",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          3.1538,
+          3.3338,
+          2.9814,
+          3.0009,
+          3.0357,
+          3.063,
+          2.98,
+          2.9876,
+          2.9773,
+          2.9154,
+          3.0066,
+          3.029,
+          2.962,
+          2.9698
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/core/Ky.ts",
+          "source/index.ts",
+          "<javascript-stdlib:Object>",
+          "source/utils/is.ts"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are errors thrown during request setup converted into rejected response promises",
+        "labels": [
+          "source/index.ts"
+        ],
+        "ms": [
+          5.2548,
+          5.1117,
+          5.3837,
+          5.1166,
+          5.1047,
+          5.0553,
+          5.1797,
+          5.1391,
+          5.1343,
+          5.0604,
+          5.1613,
+          5.0919,
+          5.048,
+          5.1131
+        ],
+        "top5": [
+          "source/index.ts",
+          "source/core/Ky.ts",
+          "source/core/constants.ts",
+          "<javascript-stdlib:Promise>",
+          "<javascript-stdlib:Object>"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "how are headers merged with undefined deletion markers from the second source",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          4.3669,
+          4.1044,
+          4.0272,
+          4.0746,
+          3.923,
+          4.3069,
+          4.004,
+          4.039,
+          4.0031,
+          3.9538,
+          4.0658,
+          3.9472,
+          4.0357,
+          3.9833
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/types/ky.ts",
+          "source/core/Ky.ts",
+          "<javascript-stdlib:Object>"
+        ],
+        "tokens": 1980,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are option arguments checked to be objects before deep merging",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          7.8239,
+          8.2172,
+          7.7919,
+          8.1389,
+          7.7017,
+          8.1528,
+          7.4915,
+          7.9931,
+          7.7096,
+          7.6623,
+          7.6168,
+          7.6112,
+          7.5938,
+          7.3228
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/core/Ky.ts"
+        ],
+        "tokens": 1977,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "createRe",
+        "labels": [
+          "file::source/index.ts::createRequest"
+        ],
+        "ms": [
+          1.4711,
+          1.4723,
+          1.4674,
+          1.4488,
+          1.3442,
+          1.4848,
+          1.5746,
+          1.4601,
+          1.4887,
+          1.4221,
+          1.4996,
+          1.2989,
+          1.3912,
+          1.4821
+        ],
+        "top5": [
+          "file::source/index.ts::createRequest",
+          "file::test/hooks.ts::createRequestLike",
+          "file::test/hooks.ts::createResponseLike",
+          "file::source/index.ts::createRequest::callback_26_19",
+          "file::source/core/constants.ts::getSupportedResponseTypes"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "isRequ",
+        "labels": [
+          "file::source/utils/is.ts::isRequest"
+        ],
+        "ms": [
+          0.9528,
+          0.9191,
+          1.0276,
+          0.9162,
+          0.965,
+          0.9911,
+          0.9972,
+          0.9447,
+          0.9996,
+          0.9603,
+          1.0108,
+          0.9727,
+          0.9769,
+          0.9608
+        ],
+        "top5": [
+          "file::source/utils/is.ts::isRequest",
+          "file::source/utils/is.ts",
+          "file::source/core/Ky.ts::Ky::#runBeforeRequestHooks",
+          "file::source/core/Ky.ts::Ky::#retryFromError",
+          "file::source/core/Ky.ts::cancelReturnedBody"
+        ],
+        "tokens": 1990,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "cloneD",
+        "labels": [
+          "file::source/utils/merge.ts::cloneDeep"
+        ],
+        "ms": [
+          0.9538,
+          0.9468,
+          1.0378,
+          0.9245,
+          0.9655,
+          1.0079,
+          1.0217,
+          0.949,
+          0.9724,
+          0.9792,
+          1.0043,
+          0.9681,
+          0.9526,
+          0.9936
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::cloneDeep",
+          "file::source/utils/merge.ts::isMergeable",
+          "file::source/utils/merge.ts",
+          "file::source/core/Ky.ts::cloneInitHookOptions",
+          "file::source/index.ts::createInstance::callback_43_14"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "mergeHea",
+        "labels": [
+          "file::source/utils/merge.ts::mergeHeaders"
+        ],
+        "ms": [
+          1.1101,
+          1.0488,
+          1.0164,
+          1.023,
+          1.02,
+          1.0511,
+          1.0141,
+          1.0978,
+          1.074,
+          1.0715,
+          1.054,
+          1.0448,
+          1.0487,
+          1.0067
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::mergeHeaderContainers",
+          "file::source/utils/merge.ts::mergeHeaders",
+          "file::source/utils/merge.ts::toHeaderObject",
+          "file::source/utils/merge.ts",
+          "file::source/core/Ky.ts::cloneInitHookOptions"
+        ],
+        "tokens": 2000,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "validateAn",
+        "labels": [
+          "file::source/utils/merge.ts::validateAndMerge"
+        ],
+        "ms": [
+          1.0684,
+          1.0831,
+          1.0842,
+          1.1299,
+          1.1052,
+          1.1051,
+          1.1205,
+          1.1276,
+          1.0648,
+          1.1109,
+          1.0935,
+          1.1399,
+          1.0397,
+          1.0877
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::validateAndMerge",
+          "file::source/utils/merge.ts::deepMerge",
+          "file::source/utils/is.ts::isNonArrayObject",
+          "file::source/utils/merge.ts",
+          "file::source/index.ts::createInstance::callback_43_14"
+        ],
+        "tokens": 1978,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "normalizeRetr",
+        "labels": [
+          "file::source/utils/normalize.ts::normalizeRetryOptions"
+        ],
+        "ms": [
+          1.1584,
+          1.1526,
+          1.2052,
+          1.1185,
+          1.1509,
+          1.1815,
+          1.16,
+          1.1227,
+          1.1191,
+          1.1829,
+          1.1879,
+          1.164,
+          1.1448,
+          1.117
+        ],
+        "top5": [
+          "file::source/utils/normalize.ts::normalizeRetryMethod",
+          "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "file::source/utils/normalize.ts::normalizeRetryOptions::callback_95_56",
+          "file::source/utils/normalize.ts",
+          "file::source/core/Ky.ts::Ky::#calculateRetryDelay"
+        ],
+        "tokens": 1999,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where is a nested JSON value skipped without materializing it",
+        "labels": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "ms": [
+          10.4502,
+          10.3761,
+          9.8393,
+          10.0179,
+          11.417,
+          9.9245,
+          9.9784,
+          10.4869,
+          10.5323,
+          9.9606,
+          10.0433,
+          9.7934,
+          9.8796,
+          11.5468
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "how are quotes control characters and unicode separators escaped in JSON strings",
+        "labels": [
+          "gson/src/main/java/com/google/gson/stream/JsonWriter.java"
+        ],
+        "ms": [
+          11.4839,
+          13.0006,
+          11.2153,
+          11.3472,
+          11.4439,
+          11.4195,
+          12.282,
+          11.57,
+          11.7364,
+          11.3922,
+          11.2532,
+          11.5153,
+          11.403,
+          12.1951
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "tokens": 1956,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where is an AVL tree rebalanced after insertion or removal",
+        "labels": [
+          "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java"
+        ],
+        "ms": [
+          4.0489,
+          3.6327,
+          3.5834,
+          3.5808,
+          3.6427,
+          3.858,
+          3.6539,
+          3.6979,
+          3.7989,
+          3.5723,
+          3.6083,
+          3.6197,
+          3.6558,
+          3.6235
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java"
+        ],
+        "tokens": 1958,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "why does parsing an empty JSON document return a null element",
+        "labels": [
+          "gson/src/main/java/com/google/gson/internal/Streams.java"
+        ],
+        "ms": [
+          11.0708,
+          11.8265,
+          11.0977,
+          11.1627,
+          11.9641,
+          12.0335,
+          11.3254,
+          11.2229,
+          11.4586,
+          11.0597,
+          11.0827,
+          11.0766,
+          10.9615,
+          11.3896
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "gson/src/test/java/com/google/gson/JsonParserTest.java",
+          "gson/src/main/java/com/google/gson/JsonParser.java",
+          "gson/src/main/java/com/google/gson/JsonStreamParser.java",
+          "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where are trailing JSON tokens rejected after reading an object",
+        "labels": [
+          "gson/src/main/java/com/google/gson/Gson.java"
+        ],
+        "ms": [
+          10.8469,
+          11.6307,
+          10.7035,
+          10.4951,
+          10.5065,
+          10.7984,
+          32.2332,
+          10.569,
+          10.9922,
+          10.7186,
+          10.5446,
+          10.5355,
+          10.758,
+          31.5243
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/sql/SqlDateTypeAdapter.java",
+          "gson/src/main/java/com/google/gson/stream/JsonToken.java",
+          "gson/src/main/java/com/google/gson/TypeAdapter.java"
+        ],
+        "tokens": 1971,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "how does a type token capture and validate its generic superclass argument",
+        "labels": [
+          "gson/src/main/java/com/google/gson/reflect/TypeToken.java"
+        ],
+        "ms": [
+          11.3619,
+          11.2956,
+          11.3471,
+          11.1933,
+          11.2024,
+          11.6206,
+          11.14,
+          11.2485,
+          11.7108,
+          11.3747,
+          11.189,
+          11.0842,
+          11.4148,
+          12.3018
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/reflect/TypeToken.java",
+          "gson/src/main/java/com/google/gson/internal/TroubleshootingGuide.java",
+          "gson/src/main/java/com/google/gson/internal/GsonTypes.java"
+        ],
+        "tokens": 1988,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "assertFullCon",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::assertFullConsumption"
+        ],
+        "ms": [
+          1.1259,
+          1.1354,
+          1.2203,
+          1.0922,
+          1.134,
+          1.1056,
+          1.2268,
+          1.1426,
+          1.2889,
+          1.2407,
+          1.1446,
+          1.1288,
+          1.1264,
+          1.3738
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::assertFullConsumption",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::fromJson",
+          "call::peek",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::Gson"
+        ],
+        "tokens": 1998,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "rebala",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rebalance"
+        ],
+        "ms": [
+          1.0263,
+          1.0621,
+          1.0558,
+          1.0295,
+          1.1403,
+          1.0968,
+          1.1415,
+          1.0898,
+          1.0455,
+          1.0547,
+          1.0686,
+          1.1479,
+          1.0521,
+          1.2385
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rebalance",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rotateRight",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rotateLeft",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::find"
+        ],
+        "tokens": 1998,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "par",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse"
+        ],
+        "ms": [
+          2.0888,
+          2.0232,
+          2.0574,
+          1.9934,
+          2.0724,
+          2.1575,
+          2.1396,
+          2.0219,
+          2.1066,
+          2.0727,
+          2.0433,
+          2.0651,
+          1.9743,
+          2.1094
+        ],
+        "top5": [
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::GsonStreamParser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::GsonSkipParser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::timeParse"
+        ],
+        "tokens": 1963,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "getTypeTokenTyp",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::getTypeTokenTypeArgument"
+        ],
+        "ms": [
+          1.2686,
+          1.7555,
+          1.1444,
+          1.112,
+          1.1421,
+          1.1058,
+          1.1676,
+          1.2594,
+          1.3677,
+          1.0986,
+          1.1834,
+          1.1493,
+          1.1448,
+          1.1442
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::getTypeTokenTypeArgument",
+          "file::gson/src/main/java/com/google/gson/internal/TroubleshootingGuide.java::TroubleshootingGuide::createUrl",
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::verifyNoTypeVariable",
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::isCapturingTypeVariablesForbidden",
+          "file::gson/src/main/java/com/google/gson/internal/GsonTypes.java::GsonTypes::canonicalize"
+        ],
+        "tokens": 1986,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "skipVa",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue"
+        ],
+        "ms": [
+          1.4102,
+          1.2657,
+          1.2967,
+          1.1977,
+          1.7859,
+          1.2236,
+          1.8425,
+          1.3056,
+          1.2598,
+          1.3014,
+          1.2361,
+          1.2803,
+          1.2289,
+          1.7855
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::skipValue",
+          "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+          "file::gson/src/test/java/com/google/gson/stream/JsonReaderTest.java::JsonReaderTest::testCharacterOffset_skipValue",
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::popStack",
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::endObject"
+        ],
+        "tokens": 2000,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "stri",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::string"
+        ],
+        "ms": [
+          1.9413,
+          2.1034,
+          1.9583,
+          2.047,
+          1.9508,
+          2.0651,
+          1.9922,
+          1.9579,
+          1.9983,
+          2.0396,
+          2.0784,
+          2.0003,
+          2.0562,
+          1.9798
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/Strictness.java::Strictness",
+          "file::gson/src/test/java/com/google/gson/functional/StringTest.java::StringTest",
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::string",
+          "file::gson/src/main/java/com/google/gson/Strictness.java",
+          "file::gson/src/test/java/com/google/gson/functional/StringTest.java::StringTest::setUp"
+        ],
+        "tokens": 1994,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "how is an arbitrary precision integer multiplied by a 64 bit factor",
+        "labels": [
+          "double-conversion/bignum.cc"
+        ],
+        "ms": [
+          2.3978,
+          2.3342,
+          2.3421,
+          2.3396,
+          2.3606,
+          2.3604,
+          2.3279,
+          2.3468,
+          2.3206,
+          2.3436,
+          2.321,
+          2.3601,
+          2.3229,
+          2.3294
+        ],
+        "top5": [
+          "double-conversion/bignum.cc",
+          "double-conversion/strtod.cc",
+          "double-conversion/bignum.h",
+          "double-conversion/ieee.h",
+          "double-conversion/cached-powers.cc"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "where is a cached power selected for a requested decimal exponent",
+        "labels": [
+          "double-conversion/cached-powers.cc"
+        ],
+        "ms": [
+          1.8969,
+          1.8941,
+          1.9023,
+          1.8864,
+          1.8776,
+          1.8759,
+          1.8946,
+          1.8865,
+          1.9066,
+          1.8889,
+          1.9039,
+          1.8668,
+          1.8721,
+          1.8804
+        ],
+        "top5": [
+          "double-conversion/cached-powers.cc",
+          "double-conversion/strtod.cc",
+          "double-conversion/fast-dtoa.cc",
+          "double-conversion/ieee.h"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "how is the shortest decimal representation of a floating point number formatted",
+        "labels": [
+          "double-conversion/double-to-string.cc"
+        ],
+        "ms": [
+          2.4661,
+          2.4022,
+          2.4209,
+          2.4249,
+          3.282,
+          2.4337,
+          2.4162,
+          3.1403,
+          2.4155,
+          2.415,
+          2.4378,
+          2.4314,
+          2.4038,
+          2.4477
+        ],
+        "top5": [
+          "double-conversion/double-to-string.cc",
+          "double-conversion/double-to-string.h",
+          "double-conversion/ieee.h"
+        ],
+        "tokens": 1981,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "where are leading zeros trimmed from the input digit buffer",
+        "labels": [
+          "double-conversion/strtod.cc"
+        ],
+        "ms": [
+          2.0303,
+          1.9962,
+          1.9915,
+          1.9742,
+          1.9767,
+          1.9982,
+          2.0054,
+          1.9909,
+          1.9739,
+          1.9712,
+          1.9895,
+          2.0043,
+          1.9802,
+          1.9741
+        ],
+        "top5": [
+          "double-conversion/strtod.cc"
+        ],
+        "tokens": 1986,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "MultiplyBy",
+        "labels": [
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt64"
+        ],
+        "ms": [
+          0.4644,
+          0.4636,
+          0.446,
+          0.4664,
+          0.4605,
+          0.444,
+          0.4705,
+          0.4615,
+          0.4564,
+          0.4421,
+          0.4675,
+          0.4635,
+          0.4497,
+          0.4665
+        ],
+        "top5": [
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt32",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt64",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByPowerOfTen",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::RawBigit",
+          "file::double-conversion/bignum.h::double_conversion::Bignum::EnsureCapacity"
+        ],
+        "tokens": 1995,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "GetCachedPowerForDec",
+        "labels": [
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache::GetCachedPowerForDecimalExponent"
+        ],
+        "ms": [
+          0.2914,
+          0.2924,
+          0.3092,
+          0.2893,
+          0.3133,
+          0.319,
+          0.3149,
+          0.2967,
+          0.2873,
+          0.3163,
+          0.2826,
+          0.3125,
+          0.3106,
+          0.3098
+        ],
+        "top5": [
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache::GetCachedPowerForDecimalExponent",
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache",
+          "file::double-conversion/strtod.cc::double_conversion::DiyFpStrtod",
+          "call::DOUBLE_CONVERSION_ASSERT",
+          "call::DiyFp"
+        ],
+        "tokens": 1974,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "ToShortestIe",
+        "labels": [
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::ToShortestIeeeNumber"
+        ],
+        "ms": [
+          0.4065,
+          0.3931,
+          0.3939,
+          0.3967,
+          0.386,
+          0.3961,
+          0.3885,
+          0.3997,
+          0.3928,
+          0.3907,
+          0.3931,
+          0.3856,
+          0.3942,
+          0.3851
+        ],
+        "top5": [
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::ToShortestIeeeNumber",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::CreateExponentialRepresentation",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::CreateDecimalRepresentation",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::DoubleToAscii",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::HandleSpecialValues"
+        ],
+        "tokens": 1982,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "TrimLeadin",
+        "labels": [
+          "file::double-conversion/strtod.cc::double_conversion::TrimLeadingZeros"
+        ],
+        "ms": [
+          0.3129,
+          0.3163,
+          0.2977,
+          0.3094,
+          0.2972,
+          0.3146,
+          0.2934,
+          0.3178,
+          0.3128,
+          0.2939,
+          0.3091,
+          0.2953,
+          0.3166,
+          0.3
+        ],
+        "top5": [
+          "file::double-conversion/strtod.cc::double_conversion::TrimLeadingZeros",
+          "file::double-conversion/strtod.cc::double_conversion",
+          "file::double-conversion/strtod.cc::double_conversion::TrimAndCut",
+          "call::Vector",
+          "call::start"
+        ],
+        "tokens": 1968,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      }
+    ],
+    "collisions": [
+      {
+        "repo": "flask",
+        "name": "Config",
+        "target": "file::src/flask/config.py::Config",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "Flask",
+        "target": "file::src/flask/app.py::Flask",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "TagDict",
+        "target": "file::src/flask/json/tag.py::TagDict",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "View",
+        "target": "file::src/flask/views.py::View::as_view::view",
+        "group": "other"
+      },
+      {
+        "repo": "flask",
+        "name": "__call__",
+        "target": "file::src/flask/app.py::Flask::__call__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__getattr__",
+        "target": "file::src/flask/ctx.py::__getattr__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__init__",
+        "target": "file::src/flask/app.py::Flask::__init__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__iter__",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::__iter__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "after_request",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::after_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "app",
+        "target": "file::src/flask/sansio/app.py::App",
+        "group": "other"
+      },
+      {
+        "repo": "flask",
+        "name": "before_request",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::before_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "check",
+        "target": "file::src/flask/json/tag.py::JSONTag::check",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "context_processor",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::context_processor",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "create_global_jinja_loader",
+        "target": "file::src/flask/sansio/app.py::App::create_global_jinja_loader",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "delete",
+        "target": "file::examples/tutorial/flaskr/blog.py::delete",
+        "group": "test_or_example"
+      },
+      {
+        "repo": "flask",
+        "name": "dispatch_request",
+        "target": "file::src/flask/app.py::Flask::dispatch_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "generate",
+        "target": "file::src/flask/templating.py::_stream::generate",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::get",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get_cookie_name",
+        "target": "file::src/flask/sessions.py::SessionInterface::get_cookie_name",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get_send_file_max_age",
+        "target": "file::src/flask/app.py::Flask::get_send_file_max_age",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "handle_exception",
+        "target": "file::src/flask/app.py::Flask::handle_exception",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "invoke",
+        "target": "file::src/flask/testing.py::FlaskCliRunner::invoke",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "loads",
+        "target": "file::src/flask/json/__init__.py::loads",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "log_exception",
+        "target": "file::src/flask/app.py::Flask::log_exception",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "open_session",
+        "target": "file::src/flask/sessions.py::SessionInterface::open_session",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "post",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::post",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "record",
+        "target": "file::src/flask/sansio/blueprints.py::Blueprint::record",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "redirect",
+        "target": "file::src/flask/helpers.py::redirect",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "register",
+        "target": "file::examples/tutorial/flaskr/auth.py::register",
+        "group": "test_or_example"
+      },
+      {
+        "repo": "flask",
+        "name": "save_session",
+        "target": "file::src/flask/sessions.py::SessionInterface::save_session",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "setdefault",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::setdefault",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "teardown_request",
+        "target": "file::tests/test_basic.py::test_teardown_request_handler::teardown_request",
+        "group": "test_or_example"
+      },
+      {
+        "repo": "flask",
+        "name": "to_json",
+        "target": "file::src/flask/json/tag.py::JSONTag::to_json",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "to_python",
+        "target": "file::src/flask/json/tag.py::JSONTag::to_python",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "view",
+        "target": "file::src/flask/views.py::View::as_view::view",
+        "group": "library"
+      },
+      {
+        "repo": "ky",
+        "name": "constructor",
+        "target": "file::source/core/Ky.ts::Ky::constructor",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "Node",
+        "target": "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::Node::Node",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "add",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::add",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "append",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::append",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "arrayOf",
+        "target": "file::gson/src/main/java/com/google/gson/internal/GsonTypes.java::GsonTypes::arrayOf",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "close",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::close",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "create",
+        "target": "file::gson/src/main/java/com/google/gson/GsonBuilder.java::GsonBuilder::create",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "createInstance",
+        "target": "file::gson/src/main/java/com/google/gson/InstanceCreator.java::InstanceCreator::createInstance",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "deserialize",
+        "target": "file::gson/src/main/java/com/google/gson/JsonDeserializer.java::JsonDeserializer::deserialize",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "entrySet",
+        "target": "file::gson/src/main/java/com/google/gson/JsonObject.java::JsonObject::entrySet",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "equals",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::equals",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "flush",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::flush",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "getName",
+        "target": "file::gson/src/main/java/com/google/gson/FieldAttributes.java::FieldAttributes::getName",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "getValue",
+        "target": "file::gson/src/test/java/com/google/gson/ParameterizedTypeFixtures.java::ParameterizedTypeFixtures::MyParameterizedType::getValue",
+        "group": "test_or_example"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "hashCode",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::hashCode",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "iterator",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::iterator",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "put",
+        "target": "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::put",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "read",
+        "target": "file::extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java::UtcDateTypeAdapter::read",
+        "group": "other"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "serialize",
+        "target": "file::gson/src/main/java/com/google/gson/JsonSerializer.java::JsonSerializer::serialize",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "shouldSkipClass",
+        "target": "file::gson/src/main/java/com/google/gson/ExclusionStrategy.java::ExclusionStrategy::shouldSkipClass",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "shouldSkipField",
+        "target": "file::gson/src/main/java/com/google/gson/ExclusionStrategy.java::ExclusionStrategy::shouldSkipField",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "size",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::size",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "toJson",
+        "target": "file::gson/src/main/java/com/google/gson/Gson.java::Gson::toJson",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "toString",
+        "target": "file::gson/src/main/java/com/google/gson/FieldAttributes.java::FieldAttributes::toString",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "translateName",
+        "target": "file::gson/src/main/java/com/google/gson/FieldNamingStrategy.java::FieldNamingStrategy::translateName",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "write",
+        "target": "file::extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java::UtcDateTypeAdapter::write",
+        "group": "other"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "AssignDecimalString",
+        "target": "file::double-conversion/bignum.cc::double_conversion::Bignum::AssignDecimalString",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "AssignHexString",
+        "target": "file::double-conversion/bignum.cc::double_conversion::Bignum::AssignHexString",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "DoubleToAscii",
+        "target": "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::DoubleToAscii",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "last",
+        "target": "file::double-conversion/utils.h::double_conversion::Vector::last",
+        "group": "library"
+      }
+    ],
+    "search_sha256": "c6b9507ba30dee7bbe86f3f4217d9c6678c208f1a11cb99fa67038b983ebe860"
+  },
+  "candidate": {
+    "commits": {
+      "flask": "49943b5a94413a530761350f04e896f76e8d620e",
+      "ky": "3541888878c4d303a8bc2ad61815f4e048f55a5d",
+      "gson-context-development": "a961b0fe088f8558d00cc1b56e506a3656907a91",
+      "double-conversion": "71b329c21e8255643e9c5a23e1013c6eba4f604b"
+    },
+    "summary": {
+      "question": {
+        "count": 24,
+        "hit1": 0.875,
+        "recall5": 0.9167,
+        "precision5": 0.1833,
+        "tokens": 1987.25,
+        "median_ms": 3.6315999999999997,
+        "p95_ms": 12.5734
+      },
+      "prefix": {
+        "count": 25,
+        "hit1": 0.68,
+        "recall5": 0.92,
+        "precision5": 0.184,
+        "tokens": 1986.96,
+        "median_ms": 1.09645,
+        "p95_ms": 2.3333
+      }
+    },
+    "rows": [
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are signed session cookies decoded with maximum age and invalid signatures handled",
+        "labels": [
+          "src/flask/sessions.py"
+        ],
+        "ms": [
+          2.9257,
+          2.9073,
+          2.8886,
+          2.8603,
+          4.3273,
+          2.9902,
+          2.9532,
+          2.8144,
+          2.9175,
+          2.906,
+          2.9287,
+          2.9316,
+          2.8989,
+          2.8961
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are empty modified sessions removed and cookie attributes applied when saving",
+        "labels": [
+          "src/flask/sessions.py"
+        ],
+        "ms": [
+          2.5058,
+          2.5265,
+          2.5443,
+          2.5059,
+          2.5978,
+          2.572,
+          2.5626,
+          2.4777,
+          2.5032,
+          2.5949,
+          2.5149,
+          2.533,
+          2.5601,
+          2.5276
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 1999,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are application instances and factory functions discovered in an imported module",
+        "labels": [
+          "src/flask/cli.py"
+        ],
+        "ms": [
+          2.9466,
+          2.917,
+          2.8587,
+          2.9314,
+          3.0915,
+          3.0308,
+          3.0304,
+          2.84,
+          3.0404,
+          4.8718,
+          2.9558,
+          3.0219,
+          3.0289,
+          2.9481
+        ],
+        "top5": [
+          "src/flask/cli.py",
+          "tests/test_cli.py",
+          "<python-stdlib:list>"
+        ],
+        "tokens": 1997,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are dotenv files merged by precedence without replacing existing environment variables",
+        "labels": [
+          "src/flask/cli.py"
+        ],
+        "ms": [
+          4.775,
+          4.6477,
+          4.6816,
+          4.6441,
+          6.0347,
+          5.0054,
+          5.0174,
+          4.5753,
+          4.5893,
+          4.8701,
+          4.6921,
+          4.7083,
+          4.8842,
+          4.916
+        ],
+        "top5": [
+          "src/flask/cli.py",
+          "src/flask/helpers.py",
+          "src/flask/app.py",
+          "tests/test_cli.py",
+          "tests/test_basic.py"
+        ],
+        "tokens": 1983,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are request preprocessing and dispatch wrapped with user exception handling before finalization",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.3545,
+          3.3284,
+          3.3064,
+          3.3666,
+          3.2836,
+          3.5302,
+          3.4299,
+          3.2838,
+          3.2701,
+          5.2386,
+          3.3742,
+          3.3962,
+          3.4303,
+          3.3569
+        ],
+        "top5": [
+          "src/flask/app.py",
+          "src/flask/sansio/scaffold.py",
+          "src/flask/ctx.py",
+          "src/flask/globals.py",
+          "tests/test_reqctx.py"
+        ],
+        "tokens": 1990,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are view return values converted from tuples dictionaries and generators into responses",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.4569,
+          3.5242,
+          3.3816,
+          3.4139,
+          5.7593,
+          3.5254,
+          3.5976,
+          3.3491,
+          3.3761,
+          3.5374,
+          3.4286,
+          3.4909,
+          3.4997,
+          3.4998
+        ],
+        "top5": [
+          "src/flask/app.py",
+          "src/flask/helpers.py",
+          "src/flask/views.py",
+          "src/flask/json/provider.py",
+          "<python-stdlib:TypeError>"
+        ],
+        "tokens": 1980,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "where are after request handlers called in reverse registration order before saving the session",
+        "labels": [
+          "src/flask/app.py"
+        ],
+        "ms": [
+          3.5925,
+          3.5757,
+          3.5249,
+          3.5211,
+          3.8714,
+          3.6013,
+          3.6619,
+          3.4839,
+          4.2674,
+          3.5792,
+          3.5979,
+          3.6336,
+          3.5672,
+          3.6488
+        ],
+        "top5": [
+          "src/flask/sessions.py",
+          "src/flask/app.py",
+          "src/flask/sansio/scaffold.py",
+          "src/flask/testing.py",
+          "<python-stdlib:NotImplementedError>"
+        ],
+        "tokens": 1995,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "question",
+        "query": "how are tagged JSON values recursively reconstructed in dictionaries and lists",
+        "labels": [
+          "src/flask/json/tag.py"
+        ],
+        "ms": [
+          2.8763,
+          2.8723,
+          2.8756,
+          2.8669,
+          3.0562,
+          2.9986,
+          3.0401,
+          2.8162,
+          3.1855,
+          2.924,
+          2.8885,
+          2.9923,
+          2.9465,
+          2.9411
+        ],
+        "top5": [
+          "src/flask/json/tag.py",
+          "tests/test_json_tag.py",
+          "src/flask/sessions.py",
+          "<python-stdlib:KeyError>"
+        ],
+        "tokens": 1989,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "full_dispatch",
+        "labels": [
+          "file::src/flask/app.py::Flask::full_dispatch_request"
+        ],
+        "ms": [
+          0.9482,
+          0.8806,
+          0.8964,
+          0.915,
+          0.8748,
+          0.935,
+          0.9453,
+          0.8881,
+          0.8734,
+          2.1461,
+          0.8996,
+          0.8821,
+          0.9097,
+          0.9202
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::full_dispatch_request",
+          "file::src/flask/app.py::Flask::dispatch_request",
+          "file::src/flask/views.py::View::dispatch_request",
+          "module::warnings",
+          "file::src/flask/app.py::Flask::finalize_request"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "make_res",
+        "labels": [
+          "file::src/flask/app.py::Flask::make_response"
+        ],
+        "ms": [
+          1.1995,
+          1.1772,
+          1.186,
+          1.2059,
+          1.3234,
+          1.2827,
+          1.2584,
+          1.166,
+          1.1944,
+          1.3305,
+          1.2363,
+          1.2564,
+          1.2637,
+          1.2065
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::make_response",
+          "file::src/flask/helpers.py::make_response",
+          "file::tests/test_basic.py::test_make_response",
+          "file::src/flask/json/provider.py::JSONProvider::response",
+          "file::src/flask/app.py::Flask"
+        ],
+        "tokens": 1997,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "process_re",
+        "labels": [
+          "file::src/flask/app.py::Flask::process_response"
+        ],
+        "ms": [
+          2.2989,
+          2.3185,
+          2.3078,
+          2.2956,
+          2.3047,
+          2.5804,
+          2.5618,
+          2.2348,
+          2.3347,
+          3.1796,
+          2.3897,
+          2.4852,
+          2.556,
+          2.4073
+        ],
+        "top5": [
+          "file::src/flask/app.py::Flask::process_response",
+          "file::examples/celery/src/task_app/tasks.py::process",
+          "file::examples/celery/src/task_app/views.py::process",
+          "file::src/flask/sessions.py::SessionInterface::save_session",
+          "file::src/flask/ctx.py::AppContext::_get_session"
+        ],
+        "tokens": 1971,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "find_bes",
+        "labels": [
+          "file::src/flask/cli.py::find_best_app"
+        ],
+        "ms": [
+          0.9349,
+          0.9188,
+          0.9159,
+          0.9102,
+          0.9526,
+          0.9593,
+          0.9171,
+          0.8971,
+          0.8993,
+          1.0016,
+          0.9768,
+          0.94,
+          0.9487,
+          0.9096
+        ],
+        "top5": [
+          "file::src/flask/cli.py::find_best_app",
+          "file::tests/test_cli.py::test_find_best_app",
+          "file::tests/test_cli.py::test_find_best_app::Module",
+          "module::.",
+          "file::src/flask/cli.py::NoAppException"
+        ],
+        "tokens": 1983,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "load_do",
+        "labels": [
+          "file::src/flask/cli.py::load_dotenv"
+        ],
+        "ms": [
+          2.1329,
+          1.9839,
+          2.0797,
+          2.0667,
+          2.0298,
+          2.1923,
+          2.1218,
+          1.9636,
+          2.0251,
+          2.8431,
+          2.2473,
+          2.3333,
+          2.0777,
+          2.011
+        ],
+        "top5": [
+          "file::src/flask/cli.py::load_dotenv",
+          "file::src/flask/helpers.py::get_load_dotenv",
+          "file::tests/test_cli.py::test_load_dotenv",
+          "module::dotenv",
+          "file::tests/test_cli.py::test_dotenv_path"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "_untag_",
+        "labels": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan"
+        ],
+        "ms": [
+          0.6316,
+          0.6145,
+          0.5829,
+          0.5847,
+          0.9995,
+          0.5906,
+          0.6264,
+          0.6068,
+          0.6079,
+          0.6058,
+          0.5884,
+          0.6354,
+          0.5793,
+          0.6126
+        ],
+        "top5": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::untag",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer",
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+          "call::items"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "loa",
+        "labels": [
+          "file::src/flask/json/tag.py::TaggedJSONSerializer::loads"
+        ],
+        "ms": [
+          1.05,
+          1.0445,
+          1.0492,
+          1.026,
+          0.9757,
+          1.0964,
+          1.1047,
+          0.9875,
+          1.06,
+          1.1039,
+          1.081,
+          0.9563,
+          1.0621,
+          1.095
+        ],
+        "top5": [
+          "file::src/flask/json/__init__.py::load",
+          "file::src/flask/json/__init__.py::loads",
+          "file::src/flask/json/provider.py::JSONProvider::load",
+          "file::tests/test_json.py::test_json_dump_to_file",
+          "file::src/flask/json/__init__.py"
+        ],
+        "tokens": 1993,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "open_ses",
+        "labels": [
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session"
+        ],
+        "ms": [
+          1.2131,
+          1.2137,
+          1.173,
+          1.1669,
+          1.2803,
+          1.1865,
+          1.2658,
+          1.1772,
+          1.5091,
+          1.1723,
+          1.1804,
+          1.2147,
+          1.1978,
+          1.2116
+        ],
+        "top5": [
+          "file::src/flask/sessions.py::SessionInterface::open_session",
+          "file::tests/test_session_interface.py::test_open_session_with_endpoint::MySessionInterface::open_session",
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+          "file::src/flask/sessions.py::SessionInterface",
+          "file::src/flask/ctx.py::AppContext::_get_session"
+        ],
+        "tokens": 1962,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "flask",
+        "kind": "prefix",
+        "query": "save_ses",
+        "labels": [
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session"
+        ],
+        "ms": [
+          1.2627,
+          1.1838,
+          1.1696,
+          1.2085,
+          1.2025,
+          1.1675,
+          1.2098,
+          1.1794,
+          1.202,
+          1.1985,
+          1.2116,
+          1.1747,
+          1.1685,
+          1.2027
+        ],
+        "top5": [
+          "file::src/flask/sessions.py::SessionInterface::save_session",
+          "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+          "file::tests/test_session_interface.py::test_open_session_with_endpoint::MySessionInterface::save_session",
+          "file::src/flask/sessions.py::SessionInterface",
+          "file::src/flask/app.py::Flask::process_response"
+        ],
+        "tokens": 1982,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are retry limits methods status codes and backoff options validated",
+        "labels": [
+          "source/utils/normalize.ts"
+        ],
+        "ms": [
+          7.2706,
+          7.2162,
+          7.2178,
+          7.3042,
+          7.3363,
+          7.2453,
+          7.2431,
+          7.3391,
+          7.298,
+          7.2882,
+          7.2392,
+          7.3012,
+          7.3003,
+          7.2947
+        ],
+        "top5": [
+          "source/utils/normalize.ts",
+          "source/types/retry.ts",
+          "source/utils/is.ts",
+          "source/core/Ky.ts",
+          "test/normalize.ts"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "how are Request objects from another realm recognized using their internal brand",
+        "labels": [
+          "source/utils/is.ts"
+        ],
+        "ms": [
+          3.6872,
+          3.6949,
+          3.6199,
+          3.6804,
+          3.6937,
+          3.6589,
+          3.6651,
+          3.6839,
+          3.6963,
+          3.6454,
+          3.6505,
+          3.6106,
+          3.6569,
+          3.6998
+        ],
+        "top5": [
+          "source/utils/is.ts",
+          "source/core/Ky.ts",
+          "source/errors/ForceRetryError.ts",
+          "source/errors/NonError.ts",
+          "source/utils/is-network-error.ts"
+        ],
+        "tokens": 1989,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are plain objects and arrays recursively cloned while preserving shared and cyclic references",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          3.02,
+          2.9445,
+          2.9875,
+          2.9404,
+          2.9604,
+          2.9593,
+          2.9982,
+          2.9596,
+          2.9801,
+          2.9649,
+          2.9367,
+          2.9329,
+          2.9513,
+          2.9732
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/core/Ky.ts",
+          "source/index.ts",
+          "<javascript-stdlib:Object>",
+          "source/utils/is.ts"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are errors thrown during request setup converted into rejected response promises",
+        "labels": [
+          "source/index.ts"
+        ],
+        "ms": [
+          5.0286,
+          4.9879,
+          4.9991,
+          5.0572,
+          4.9954,
+          4.9521,
+          4.9593,
+          5.0155,
+          4.9964,
+          4.9823,
+          4.9553,
+          4.9436,
+          4.9576,
+          4.9902
+        ],
+        "top5": [
+          "source/index.ts",
+          "source/core/Ky.ts",
+          "source/core/constants.ts",
+          "<javascript-stdlib:Promise>",
+          "<javascript-stdlib:Object>"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "how are headers merged with undefined deletion markers from the second source",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          4.1924,
+          3.9175,
+          3.903,
+          3.9274,
+          3.8663,
+          3.9454,
+          3.9467,
+          3.9584,
+          3.9251,
+          3.8885,
+          3.9048,
+          3.9205,
+          3.9184,
+          3.9151
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/types/ky.ts",
+          "source/core/Ky.ts",
+          "<javascript-stdlib:Object>"
+        ],
+        "tokens": 1980,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "question",
+        "query": "where are option arguments checked to be objects before deep merging",
+        "labels": [
+          "source/utils/merge.ts"
+        ],
+        "ms": [
+          7.148,
+          7.0835,
+          7.1022,
+          7.1872,
+          7.1193,
+          7.1799,
+          7.0307,
+          7.257,
+          7.0566,
+          7.2149,
+          7.1982,
+          7.1483,
+          7.15,
+          7.0573
+        ],
+        "top5": [
+          "source/utils/merge.ts",
+          "source/core/Ky.ts"
+        ],
+        "tokens": 1977,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "createRe",
+        "labels": [
+          "file::source/index.ts::createRequest"
+        ],
+        "ms": [
+          1.3945,
+          1.3361,
+          1.419,
+          1.3783,
+          1.2996,
+          1.3125,
+          1.3708,
+          1.4069,
+          1.3656,
+          1.4238,
+          1.3757,
+          1.2753,
+          1.3244,
+          1.4341
+        ],
+        "top5": [
+          "file::source/index.ts::createRequest",
+          "file::test/hooks.ts::createRequestLike",
+          "file::test/hooks.ts::createResponseLike",
+          "file::source/index.ts::createRequest::callback_26_19",
+          "file::source/core/constants.ts::getSupportedResponseTypes"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "isRequ",
+        "labels": [
+          "file::source/utils/is.ts::isRequest"
+        ],
+        "ms": [
+          0.9254,
+          0.9405,
+          0.9395,
+          0.9643,
+          0.994,
+          0.9628,
+          0.963,
+          0.9511,
+          0.9304,
+          0.9355,
+          0.9287,
+          0.9731,
+          0.9534,
+          0.961
+        ],
+        "top5": [
+          "file::source/utils/is.ts::isRequest",
+          "file::source/utils/is.ts",
+          "file::source/core/Ky.ts::Ky::#runBeforeRequestHooks",
+          "file::source/core/Ky.ts::Ky::#retryFromError",
+          "file::source/core/Ky.ts::cancelReturnedBody"
+        ],
+        "tokens": 1990,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "cloneD",
+        "labels": [
+          "file::source/utils/merge.ts::cloneDeep"
+        ],
+        "ms": [
+          0.9331,
+          0.9673,
+          0.9687,
+          0.9298,
+          1.0004,
+          0.9695,
+          0.9634,
+          0.9726,
+          0.9633,
+          0.9803,
+          0.9635,
+          0.9911,
+          0.9652,
+          0.9605
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::cloneDeep",
+          "file::source/utils/merge.ts::isMergeable",
+          "file::source/utils/merge.ts",
+          "file::source/core/Ky.ts::cloneInitHookOptions",
+          "file::source/index.ts::createInstance::callback_43_14"
+        ],
+        "tokens": 1995,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "mergeHea",
+        "labels": [
+          "file::source/utils/merge.ts::mergeHeaders"
+        ],
+        "ms": [
+          1.0525,
+          1.0908,
+          1.0166,
+          1.0595,
+          1.0599,
+          1.0958,
+          1.0519,
+          1.0515,
+          1.0345,
+          1.0047,
+          1.0598,
+          1.0291,
+          1.0166,
+          1.0021
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::mergeHeaderContainers",
+          "file::source/utils/merge.ts::mergeHeaders",
+          "file::source/utils/merge.ts::toHeaderObject",
+          "file::source/utils/merge.ts",
+          "file::source/core/Ky.ts::cloneInitHookOptions"
+        ],
+        "tokens": 2000,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "validateAn",
+        "labels": [
+          "file::source/utils/merge.ts::validateAndMerge"
+        ],
+        "ms": [
+          1.1004,
+          1.0727,
+          1.0946,
+          1.0731,
+          1.0657,
+          1.082,
+          1.0541,
+          1.0624,
+          1.0701,
+          1.0902,
+          1.0723,
+          1.1223,
+          1.0415,
+          1.0549
+        ],
+        "top5": [
+          "file::source/utils/merge.ts::validateAndMerge",
+          "file::source/utils/merge.ts::deepMerge",
+          "file::source/utils/is.ts::isNonArrayObject",
+          "file::source/utils/merge.ts",
+          "file::source/index.ts::createInstance::callback_43_14"
+        ],
+        "tokens": 1978,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "ky",
+        "kind": "prefix",
+        "query": "normalizeRetr",
+        "labels": [
+          "file::source/utils/normalize.ts::normalizeRetryOptions"
+        ],
+        "ms": [
+          1.0935,
+          1.1325,
+          1.1442,
+          1.1664,
+          1.1252,
+          1.1352,
+          1.1125,
+          1.103,
+          1.1012,
+          1.1166,
+          1.1455,
+          1.1029,
+          1.1415,
+          1.1179
+        ],
+        "top5": [
+          "file::source/utils/normalize.ts::normalizeRetryMethod",
+          "file::source/utils/normalize.ts::normalizeRetryOptions",
+          "file::source/utils/normalize.ts::normalizeRetryOptions::callback_95_56",
+          "file::source/utils/normalize.ts",
+          "file::source/core/Ky.ts::Ky::#calculateRetryDelay"
+        ],
+        "tokens": 1999,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where is a nested JSON value skipped without materializing it",
+        "labels": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "ms": [
+          9.7211,
+          9.643,
+          9.3502,
+          9.3839,
+          9.4088,
+          9.4637,
+          9.3302,
+          11.7419,
+          11.159,
+          11.2254,
+          12.0078,
+          12.3758,
+          10.9819,
+          12.864
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "tokens": 1996,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "how are quotes control characters and unicode separators escaped in JSON strings",
+        "labels": [
+          "gson/src/main/java/com/google/gson/stream/JsonWriter.java"
+        ],
+        "ms": [
+          10.7453,
+          10.7472,
+          10.6967,
+          10.6549,
+          10.8827,
+          10.7793,
+          11.3328,
+          13.2423,
+          11.9349,
+          12.3525,
+          13.4736,
+          12.8732,
+          13.2372,
+          12.0014
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+        ],
+        "tokens": 1956,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where is an AVL tree rebalanced after insertion or removal",
+        "labels": [
+          "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java"
+        ],
+        "ms": [
+          3.9958,
+          3.4767,
+          3.4703,
+          3.4712,
+          3.5522,
+          3.5396,
+          3.522,
+          3.8585,
+          3.6794,
+          3.7113,
+          4.1223,
+          4.8426,
+          4.2323,
+          3.6296
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java"
+        ],
+        "tokens": 1958,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "why does parsing an empty JSON document return a null element",
+        "labels": [
+          "gson/src/main/java/com/google/gson/internal/Streams.java"
+        ],
+        "ms": [
+          10.5355,
+          10.5074,
+          10.418,
+          10.4745,
+          10.5988,
+          10.4482,
+          10.4721,
+          13.2171,
+          11.6185,
+          11.6025,
+          16.5359,
+          13.0969,
+          12.7952,
+          12.6172
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "gson/src/test/java/com/google/gson/JsonParserTest.java",
+          "gson/src/main/java/com/google/gson/JsonParser.java",
+          "gson/src/main/java/com/google/gson/JsonStreamParser.java",
+          "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "where are trailing JSON tokens rejected after reading an object",
+        "labels": [
+          "gson/src/main/java/com/google/gson/Gson.java"
+        ],
+        "ms": [
+          10.069,
+          10.1335,
+          9.9421,
+          9.959,
+          9.9168,
+          10.0085,
+          28.7213,
+          11.3551,
+          11.2793,
+          11.8336,
+          12.4182,
+          13.2209,
+          12.0729,
+          35.6681
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/internal/sql/SqlDateTypeAdapter.java",
+          "gson/src/main/java/com/google/gson/stream/JsonToken.java",
+          "gson/src/main/java/com/google/gson/TypeAdapter.java"
+        ],
+        "tokens": 1971,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "question",
+        "query": "how does a type token capture and validate its generic superclass argument",
+        "labels": [
+          "gson/src/main/java/com/google/gson/reflect/TypeToken.java"
+        ],
+        "ms": [
+          10.5436,
+          10.5592,
+          10.4566,
+          10.5804,
+          10.5158,
+          10.6694,
+          10.5202,
+          11.88,
+          11.8495,
+          12.369,
+          12.783,
+          13.004,
+          12.5734,
+          13.7839
+        ],
+        "top5": [
+          "gson/src/main/java/com/google/gson/reflect/TypeToken.java",
+          "gson/src/main/java/com/google/gson/internal/TroubleshootingGuide.java",
+          "gson/src/main/java/com/google/gson/internal/GsonTypes.java"
+        ],
+        "tokens": 1988,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "assertFullCon",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::assertFullConsumption"
+        ],
+        "ms": [
+          1.1436,
+          1.1485,
+          1.0973,
+          1.0931,
+          1.1144,
+          1.1307,
+          1.1414,
+          1.2026,
+          1.2028,
+          1.3141,
+          1.3345,
+          2.1743,
+          1.2335,
+          2.0123
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::assertFullConsumption",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::fromJson",
+          "call::peek",
+          "file::gson/src/main/java/com/google/gson/Gson.java::Gson::Gson"
+        ],
+        "tokens": 1998,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "rebala",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rebalance"
+        ],
+        "ms": [
+          1.0554,
+          1.0305,
+          1.0235,
+          1.0521,
+          1.0455,
+          1.0348,
+          1.0805,
+          1.0909,
+          1.1453,
+          1.1583,
+          1.7357,
+          1.9003,
+          1.3655,
+          1.1131
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rebalance",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rotateRight",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::rotateLeft",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap",
+          "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::find"
+        ],
+        "tokens": 1998,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "par",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse"
+        ],
+        "ms": [
+          1.9421,
+          1.9633,
+          1.9059,
+          1.9129,
+          1.9747,
+          1.9074,
+          2.053,
+          2.1752,
+          2.4646,
+          2.5455,
+          2.3244,
+          2.7575,
+          3.0671,
+          2.055
+        ],
+        "top5": [
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::GsonStreamParser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::GsonSkipParser::parse",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser",
+          "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::timeParse"
+        ],
+        "tokens": 1963,
+        "hit1": 0,
+        "recall5": 0.0,
+        "precision5": 0.0
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "getTypeTokenTyp",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::getTypeTokenTypeArgument"
+        ],
+        "ms": [
+          1.1985,
+          1.1709,
+          1.0876,
+          1.085,
+          1.102,
+          1.0965,
+          1.1455,
+          1.8189,
+          1.3454,
+          1.3173,
+          1.1509,
+          2.0544,
+          1.2153,
+          1.1649
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::getTypeTokenTypeArgument",
+          "file::gson/src/main/java/com/google/gson/internal/TroubleshootingGuide.java::TroubleshootingGuide::createUrl",
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::verifyNoTypeVariable",
+          "file::gson/src/main/java/com/google/gson/reflect/TypeToken.java::TypeToken::isCapturingTypeVariablesForbidden",
+          "file::gson/src/main/java/com/google/gson/internal/GsonTypes.java::GsonTypes::canonicalize"
+        ],
+        "tokens": 1986,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "skipVa",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue"
+        ],
+        "ms": [
+          1.2961,
+          1.1733,
+          1.2566,
+          1.1753,
+          1.2073,
+          1.2081,
+          1.5342,
+          1.3276,
+          1.228,
+          1.4865,
+          1.304,
+          1.8902,
+          1.4412,
+          1.9097
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::skipValue",
+          "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+          "file::gson/src/test/java/com/google/gson/stream/JsonReaderTest.java::JsonReaderTest::testCharacterOffset_skipValue",
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::popStack",
+          "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::endObject"
+        ],
+        "tokens": 2000,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "gson-context-development",
+        "kind": "prefix",
+        "query": "stri",
+        "labels": [
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::string"
+        ],
+        "ms": [
+          1.978,
+          1.8971,
+          1.8555,
+          1.9226,
+          1.9177,
+          1.9438,
+          1.9231,
+          2.225,
+          2.1125,
+          2.8161,
+          2.9669,
+          2.5329,
+          3.1418,
+          1.976
+        ],
+        "top5": [
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::string",
+          "file::gson/src/main/java/com/google/gson/Strictness.java::Strictness",
+          "file::gson/src/test/java/com/google/gson/functional/StringTest.java::StringTest",
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter",
+          "file::gson/src/main/java/com/google/gson/stream/JsonWriter.java::JsonWriter::writeDeferredName"
+        ],
+        "tokens": 1975,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "how is an arbitrary precision integer multiplied by a 64 bit factor",
+        "labels": [
+          "double-conversion/bignum.cc"
+        ],
+        "ms": [
+          2.3522,
+          2.3388,
+          2.3426,
+          2.3431,
+          2.3278,
+          2.3423,
+          2.3369,
+          2.3368,
+          2.3464,
+          2.3231,
+          2.3173,
+          2.3461,
+          2.3336,
+          2.3277
+        ],
+        "top5": [
+          "double-conversion/bignum.cc",
+          "double-conversion/strtod.cc",
+          "double-conversion/bignum.h",
+          "double-conversion/ieee.h",
+          "double-conversion/cached-powers.cc"
+        ],
+        "tokens": 2000,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "where is a cached power selected for a requested decimal exponent",
+        "labels": [
+          "double-conversion/cached-powers.cc"
+        ],
+        "ms": [
+          1.9056,
+          1.9015,
+          1.8969,
+          1.8852,
+          1.9044,
+          1.8777,
+          1.8871,
+          1.8972,
+          1.8956,
+          1.8872,
+          1.8895,
+          1.8907,
+          1.876,
+          1.8795
+        ],
+        "top5": [
+          "double-conversion/cached-powers.cc",
+          "double-conversion/strtod.cc",
+          "double-conversion/fast-dtoa.cc",
+          "double-conversion/ieee.h"
+        ],
+        "tokens": 1994,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "how is the shortest decimal representation of a floating point number formatted",
+        "labels": [
+          "double-conversion/double-to-string.cc"
+        ],
+        "ms": [
+          2.4572,
+          2.4334,
+          2.4487,
+          2.4211,
+          3.1123,
+          2.4302,
+          2.4262,
+          2.8103,
+          2.4191,
+          2.4246,
+          2.4113,
+          2.4455,
+          2.4071,
+          2.4364
+        ],
+        "top5": [
+          "double-conversion/double-to-string.cc",
+          "double-conversion/double-to-string.h",
+          "double-conversion/ieee.h"
+        ],
+        "tokens": 1981,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "question",
+        "query": "where are leading zeros trimmed from the input digit buffer",
+        "labels": [
+          "double-conversion/strtod.cc"
+        ],
+        "ms": [
+          1.9802,
+          1.9841,
+          1.9879,
+          1.9871,
+          2.0002,
+          1.9918,
+          1.9866,
+          1.99,
+          1.9716,
+          2.0058,
+          1.9876,
+          1.9744,
+          1.9859,
+          1.9944
+        ],
+        "top5": [
+          "double-conversion/strtod.cc"
+        ],
+        "tokens": 1986,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "MultiplyBy",
+        "labels": [
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt64"
+        ],
+        "ms": [
+          0.4768,
+          0.4747,
+          0.4501,
+          0.4651,
+          0.4723,
+          0.4553,
+          0.4778,
+          0.4689,
+          0.4721,
+          0.4462,
+          0.4745,
+          0.4734,
+          0.4597,
+          0.4762
+        ],
+        "top5": [
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt32",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByUInt64",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::MultiplyByPowerOfTen",
+          "file::double-conversion/bignum.cc::double_conversion::Bignum::RawBigit",
+          "file::double-conversion/bignum.h::double_conversion::Bignum::EnsureCapacity"
+        ],
+        "tokens": 1995,
+        "hit1": 0,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "GetCachedPowerForDec",
+        "labels": [
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache::GetCachedPowerForDecimalExponent"
+        ],
+        "ms": [
+          0.2961,
+          0.3041,
+          0.3149,
+          0.2909,
+          0.3202,
+          0.3204,
+          0.3118,
+          0.2997,
+          0.2991,
+          0.3171,
+          0.2962,
+          0.3124,
+          0.3165,
+          0.313
+        ],
+        "top5": [
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache::GetCachedPowerForDecimalExponent",
+          "file::double-conversion/cached-powers.cc::double_conversion::PowersOfTenCache",
+          "file::double-conversion/strtod.cc::double_conversion::DiyFpStrtod",
+          "call::DOUBLE_CONVERSION_ASSERT",
+          "call::DiyFp"
+        ],
+        "tokens": 1974,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "ToShortestIe",
+        "labels": [
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::ToShortestIeeeNumber"
+        ],
+        "ms": [
+          0.3997,
+          0.3914,
+          0.403,
+          0.3973,
+          0.3903,
+          0.4067,
+          0.41,
+          0.4022,
+          0.3966,
+          0.4046,
+          0.3882,
+          0.3939,
+          0.4041,
+          0.3992
+        ],
+        "top5": [
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::ToShortestIeeeNumber",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::CreateExponentialRepresentation",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::CreateDecimalRepresentation",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::DoubleToAscii",
+          "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::HandleSpecialValues"
+        ],
+        "tokens": 1982,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      },
+      {
+        "repo": "double-conversion",
+        "kind": "prefix",
+        "query": "TrimLeadin",
+        "labels": [
+          "file::double-conversion/strtod.cc::double_conversion::TrimLeadingZeros"
+        ],
+        "ms": [
+          0.3176,
+          0.3186,
+          0.2993,
+          0.3134,
+          0.3117,
+          0.3201,
+          0.2949,
+          0.3193,
+          0.3107,
+          0.2993,
+          0.3234,
+          0.3042,
+          0.3202,
+          0.2971
+        ],
+        "top5": [
+          "file::double-conversion/strtod.cc::double_conversion::TrimLeadingZeros",
+          "file::double-conversion/strtod.cc::double_conversion",
+          "file::double-conversion/strtod.cc::double_conversion::TrimAndCut",
+          "call::Vector",
+          "call::start"
+        ],
+        "tokens": 1968,
+        "hit1": 1,
+        "recall5": 1.0,
+        "precision5": 0.2
+      }
+    ],
+    "collisions": [
+      {
+        "repo": "flask",
+        "name": "Config",
+        "target": "file::src/flask/config.py::Config",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "Flask",
+        "target": "file::src/flask/app.py::Flask",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "TagDict",
+        "target": "file::src/flask/json/tag.py::TagDict",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "View",
+        "target": "file::src/flask/views.py::View",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__call__",
+        "target": "file::src/flask/app.py::Flask::__call__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__getattr__",
+        "target": "file::src/flask/ctx.py::__getattr__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__init__",
+        "target": "file::src/flask/app.py::Flask::__init__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "__iter__",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::__iter__",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "after_request",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::after_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "app",
+        "target": "file::src/flask/sansio/app.py::App",
+        "group": "other"
+      },
+      {
+        "repo": "flask",
+        "name": "before_request",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::before_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "check",
+        "target": "file::src/flask/json/tag.py::JSONTag::check",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "context_processor",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::context_processor",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "create_global_jinja_loader",
+        "target": "file::src/flask/sansio/app.py::App::create_global_jinja_loader",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "delete",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::delete",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "dispatch_request",
+        "target": "file::src/flask/app.py::Flask::dispatch_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "generate",
+        "target": "file::src/flask/templating.py::_stream::generate",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::get",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get_cookie_name",
+        "target": "file::src/flask/sessions.py::SessionInterface::get_cookie_name",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "get_send_file_max_age",
+        "target": "file::src/flask/app.py::Flask::get_send_file_max_age",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "handle_exception",
+        "target": "file::src/flask/app.py::Flask::handle_exception",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "invoke",
+        "target": "file::src/flask/testing.py::FlaskCliRunner::invoke",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "loads",
+        "target": "file::src/flask/json/__init__.py::loads",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "log_exception",
+        "target": "file::src/flask/app.py::Flask::log_exception",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "open_session",
+        "target": "file::src/flask/sessions.py::SessionInterface::open_session",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "post",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::post",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "record",
+        "target": "file::src/flask/sansio/blueprints.py::Blueprint::record",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "redirect",
+        "target": "file::src/flask/helpers.py::redirect",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "register",
+        "target": "file::src/flask/json/tag.py::TaggedJSONSerializer::register",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "save_session",
+        "target": "file::src/flask/sessions.py::SessionInterface::save_session",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "setdefault",
+        "target": "file::src/flask/ctx.py::_AppCtxGlobals::setdefault",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "teardown_request",
+        "target": "file::src/flask/sansio/scaffold.py::Scaffold::teardown_request",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "to_json",
+        "target": "file::src/flask/json/tag.py::JSONTag::to_json",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "to_python",
+        "target": "file::src/flask/json/tag.py::JSONTag::to_python",
+        "group": "library"
+      },
+      {
+        "repo": "flask",
+        "name": "view",
+        "target": "file::src/flask/views.py::View::as_view::view",
+        "group": "library"
+      },
+      {
+        "repo": "ky",
+        "name": "constructor",
+        "target": "file::source/core/Ky.ts::Ky::constructor",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "Node",
+        "target": "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::Node::Node",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "add",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::add",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "append",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::append",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "arrayOf",
+        "target": "file::gson/src/main/java/com/google/gson/internal/GsonTypes.java::GsonTypes::arrayOf",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "close",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::close",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "create",
+        "target": "file::gson/src/main/java/com/google/gson/GsonBuilder.java::GsonBuilder::create",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "createInstance",
+        "target": "file::gson/src/main/java/com/google/gson/InstanceCreator.java::InstanceCreator::createInstance",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "deserialize",
+        "target": "file::gson/src/main/java/com/google/gson/JsonDeserializer.java::JsonDeserializer::deserialize",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "entrySet",
+        "target": "file::gson/src/main/java/com/google/gson/JsonObject.java::JsonObject::entrySet",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "equals",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::equals",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "flush",
+        "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::AppendableWriter::flush",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "getName",
+        "target": "file::gson/src/main/java/com/google/gson/FieldAttributes.java::FieldAttributes::getName",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "getValue",
+        "target": "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::Node::getValue",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "hashCode",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::hashCode",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "iterator",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::iterator",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "put",
+        "target": "file::gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java::LinkedTreeMap::put",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "read",
+        "target": "file::extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java::UtcDateTypeAdapter::read",
+        "group": "other"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "serialize",
+        "target": "file::gson/src/main/java/com/google/gson/JsonSerializer.java::JsonSerializer::serialize",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "shouldSkipClass",
+        "target": "file::gson/src/main/java/com/google/gson/ExclusionStrategy.java::ExclusionStrategy::shouldSkipClass",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "shouldSkipField",
+        "target": "file::gson/src/main/java/com/google/gson/ExclusionStrategy.java::ExclusionStrategy::shouldSkipField",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "size",
+        "target": "file::gson/src/main/java/com/google/gson/JsonArray.java::JsonArray::size",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "toJson",
+        "target": "file::gson/src/main/java/com/google/gson/Gson.java::Gson::toJson",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "toString",
+        "target": "file::gson/src/main/java/com/google/gson/FieldAttributes.java::FieldAttributes::toString",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "translateName",
+        "target": "file::gson/src/main/java/com/google/gson/FieldNamingStrategy.java::FieldNamingStrategy::translateName",
+        "group": "library"
+      },
+      {
+        "repo": "gson-context-development",
+        "name": "write",
+        "target": "file::extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java::UtcDateTypeAdapter::write",
+        "group": "other"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "AssignDecimalString",
+        "target": "file::double-conversion/bignum.cc::double_conversion::Bignum::AssignDecimalString",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "AssignHexString",
+        "target": "file::double-conversion/bignum.cc::double_conversion::Bignum::AssignHexString",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "DoubleToAscii",
+        "target": "file::double-conversion/double-to-string.cc::double_conversion::DoubleToStringConverter::DoubleToAscii",
+        "group": "library"
+      },
+      {
+        "repo": "double-conversion",
+        "name": "last",
+        "target": "file::double-conversion/utils.h::double_conversion::Vector::last",
+        "group": "library"
+      }
+    ],
+    "search_sha256": "092265de0bc8565583c16edc5d39be9c7bf56cd9cedfde93f9f1c5414d4611f3"
+  }
+}

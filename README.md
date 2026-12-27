@@ -624,6 +624,29 @@ outgoing edges first, `mode=debug` visits incoming edges first, and
 `mode=implement` prioritizes outgoing calls. All modes respect direction and
 edge filters and defer unresolved placeholders.
 
+When you know the caller but only have a bare function or method name,
+pass a qualified name, unique name or node ID in `context_symbol`.
+
+```bash
+graphician tool minimal_context --params '{"target":"send","context_symbol":"file::src/requests/sessions.py::Session::request"}'
+```
+
+Exact targets take precedence. For ambiguous names, Graphician prefers a
+positive-confidence outgoing call, then a definition edge, then a shared
+enclosing scope, then a shared file. The result reports
+`resolution_method=context_match` and `context_reason`. Inferred calls and
+location are hints. Ties return qualified choices. With no supporting
+evidence, normal ranked search applies. An unresolved or ambiguous context
+symbol returns an error when needed for lookup.
+
+If several classes define the same method, pass its owner to `minimal_context`.
+For example, `SecureCookieSessionInterface::open_session` selects Flask’s
+cookie implementation. A unique match returns `resolution_method=owner_match`.
+For multiple definitions, inspect `candidate_count` and `candidates` and retry
+with a full qualified name. The list uses `seed_limit` (default 3, maximum 10).
+Use `Owner::method` for strict lookup. The dotted form `Owner.method` also
+matches owners, but unmatched dotted text can still use ranked file search.
+
 Targets can also be natural-language questions or ambiguous bare names:
 
 ```bash
@@ -635,8 +658,11 @@ behavior. Other targets use hybrid search to select up to `seed_limit` source-ba
 roots (default 3, maximum 10), admitted before their neighbors. Responses expose
 `query`, `resolution_method`, and `resolved_seeds` with scores and search evidence;
 these are ranked candidates rather than a claim of unique symbol resolution.
-For bare identifiers, a matching code symbol with a name starting with the
-query gets first place if it appears in the top ten search results.
+For bare identifiers, Graphician promotes one eligible code symbol from the
+top ten search results. It prefers an exact name over a prefix, then code
+outside common example and test paths, then matching capitalization. Other
+results keep their order. Use a qualified name to select a specific example
+or test directly.
 All roots share the node, edge, and token limits. Unknown qualified names and node
 IDs still return an error. `include_source` remains opt-in, and snippets come from
 the indexed snapshot. Resolution metadata is outside the node-and-edge budget.

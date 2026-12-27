@@ -1,29 +1,8 @@
-"""MCP tool definitions for Graphician.
-
-Defines all MCP tools as first-class objects with name, description, and
-inputSchema — replacing the monolithic single-tool approach used previously.
-
-This module provides:
-- TOOL_DEFS: ordered list of all tool definition dicts (tools/list format)
-- TOOL_MAP: name -> tool_definition lookup
-- OPERATION_ALIASES: advertised tool names mapped to operation names
-
-The tool set is organized into categories:
-  Query tools: search_graph, query_graph, get_code_snippet, etc.
-  Analysis tools: impact, traverse, callers_of, callees_of, etc.
-  Architecture tools: architecture_overview, communities, god_nodes, etc.
-  Maintenance tools: status, diagnostics, detect_changes, etc.
-
-This design matches codebase-memory-mcp's approach of 17+ distinct MCP tools
-with individual schemas, enabling better agent tool selection and IDE integration.
-"""
+"""MCP tool schemas and CLI operation aliases."""
 
 from __future__ import annotations
 
-import logging
 from typing import Any
-
-logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Tool definition schemas
@@ -56,109 +35,6 @@ TOOL_DEFS = [
                 "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20, "description": "Max results"},
             },
             "required": ["query"],
-        },
-    ),
-
-    _tool(
-        "query_graph",
-        "Run a Cypher-like query against the code graph for multi-hop analysis, "
-        "aggregation, or complex patterns. Use for finding specific graph structures.",
-        {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Cypher query string"},
-                "limit": {"type": "integer", "default": 50, "description": "Max rows"},
-            },
-            "required": ["query"],
-        },
-    ),
-
-    _tool(
-        "get_code_snippet",
-        "Read source code for a specific symbol. Returns auto-bounded source with "
-        "outlines for large containers. Use qualified_name like 'src/auth.ts::User'.",
-        {
-            "type": "object",
-            "properties": {
-                "qualified_name": {"type": "string", "description": "Symbol qualified name"},
-                "source_mode": {
-                    "type": "string",
-                    "enum": ["auto", "full", "outline"],
-                    "default": "auto",
-                    "description": "auto=outlines large containers, full=500 lines max, outline=members only"
-                },
-            },
-            "required": ["qualified_name"],
-        },
-    ),
-
-    _tool(
-        "get_file_outline",
-        "Get declaration outline of a repository-relative file in source order. "
-        "Returns functions, classes, and methods with their line ranges.",
-        {
-            "type": "object",
-            "properties": {
-                "file_path": {"type": "string", "description": "Repository-relative file path"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
-                "offset": {"type": "integer", "default": 0},
-            },
-            "required": ["file_path"],
-        },
-    ),
-
-    _tool(
-        "get_graph_schema",
-        "Get node-label and edge-type counts. diagnostics=full lists queryable properties.",
-        {
-            "type": "object",
-            "properties": {
-                "diagnostics": {"type": "string", "enum": ["none", "full"], "default": "none"},
-                "limit": {"type": "integer", "default": 50},
-            },
-        },
-    ),
-
-    _tool(
-        "get_architecture",
-        "Compact counts, languages, packages, entry points, routes, hotspots, "
-        "boundaries, layers, clusters, cycles, or file_tree.",
-        {
-            "type": "object",
-            "properties": {
-                "aspects": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Which aspects to return (all, overview, structure, dependencies, routes, etc.)"
-                },
-                "path": {"type": "string", "description": "Directory scope (e.g., 'apps/hoa')"},
-            },
-        },
-    ),
-
-    # ── Tracing & Path Tools ──────────────────────────────────────────
-
-    _tool(
-        "trace_path",
-        "Trace callers/callees, data flow, or cross-service paths. Shows execution "
-        "chains and argument-aware data flows between symbols.",
-        {
-            "type": "object",
-            "properties": {
-                "function_name": {"type": "string", "description": "Symbol to trace"},
-                "direction": {
-                    "type": "string",
-                    "enum": ["inbound", "outbound", "both"],
-                    "default": "both"
-                },
-                "depth": {"type": "integer", "minimum": 1, "maximum": 15, "default": 3},
-                "mode": {
-                    "type": "string",
-                    "enum": ["calls", "data_flow", "cross_service"],
-                    "default": "calls"
-                },
-            },
-            "required": ["function_name"],
         },
     ),
 
@@ -563,7 +439,9 @@ TOOL_DEFS = [
                                       "default": 2000, "description": "Maximum characters per stored snippet"},
                 "token_budget": {"type": "integer", "minimum": 0, "maximum": 32000, "default": 4000,
                                  "description": "Estimated tokens for node and edge records, excluding metadata"},
-                "target": {"type": "string", "description": "Symbol, file, or question to explore"},
+                "target": {"type": "string", "description": "Symbol, Owner::method, Owner.method, file, or question to explore"},
+                "context_symbol": {"type": "string", "minLength": 1,
+                                   "description": "Optional caller or nearby symbol (qualified name, ID, or unique name) for ambiguous bare methods and functions"},
                 "seed_limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 3,
                                "description": "Maximum ranked roots when the target is not an exact symbol"},
                 "mode": {"type": "string", "enum": ["review", "debug", "implement"], "default": "review",
@@ -678,7 +556,7 @@ TOOL_MAP: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOL_DEFS}
 
 
 def get_tool_names() -> list[str]:
-    """Return sorted list of all tool names."""
+    """Return ordered list of all tool names."""
     return [t["name"] for t in TOOL_DEFS]
 
 
@@ -694,14 +572,10 @@ def get_tool_description(name: str) -> str | None:
     return tool.get("description") if tool else None
 
 
-# Do not advertise schemas for operations that have no implementation yet.
-UNIMPLEMENTED_TOOLS = frozenset({
-    "query_graph", "get_code_snippet", "get_file_outline", "get_graph_schema",
-    "get_architecture", "trace_path",
-})
 OPERATION_ALIASES = {
     "search_graph": "search", "paths_between": "paths",
     "impact_analysis": "impact", "traverse_graph": "traverse",
     "risk_assessment": "risk", "dependency_cycles": "cycles",
     "core_decomposition": "core",
 }
+TOOL_BY_OPERATION = {operation: name for name, operation in OPERATION_ALIASES.items()}

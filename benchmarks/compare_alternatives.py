@@ -65,6 +65,81 @@ def python_gold(files: dict[str, str]) -> list[dict]:
     return result
 
 
+def python_dispatch_case() -> dict:
+    """Closed function pairs including ambiguous names and unrelated library methods."""
+    files = {
+        "left.py": """def render():
+    return 'left'
+
+class Left:
+    def save(self):
+        return render()
+
+    def persist(self):
+        return self.save()
+""",
+        "right.py": """def render():
+    return 'right'
+
+class Right:
+    def save(self):
+        return render()
+
+    def persist(self):
+        return self.save()
+""",
+        "app.py": """import left
+import right as other
+from left import render as draw
+from right import Right
+
+def by_alias():
+    return draw()
+
+def by_module():
+    return left.render()
+
+def by_module_alias():
+    return other.render()
+
+def by_type(item: Right):
+    return item.save()
+
+def by_assignment():
+    item = left.Left()
+    return item.save()
+
+def get(key):
+    return key
+
+def external():
+    return {}.get('key')
+
+def shadow(draw):
+    return draw()
+""",
+    }
+    # A parameter call has no statically known project target. Do not link it
+    # to the shadowed import. Constructors are excluded by the common scorer.
+    pairs = [
+        ("left::Left::persist", "left::Left::save"),
+        ("right::Right::persist", "right::Right::save"),
+        ("left::Left::save", "left::render"),
+        ("right::Right::save", "right::render"),
+        ("app::by_alias", "left::render"),
+        ("app::by_module", "left::render"),
+        ("app::by_module_alias", "right::render"),
+        ("app::by_type", "right::Right::save"),
+        ("app::by_assignment", "left::Left::save"),
+    ]
+
+    def symbol(name: str) -> str:
+        return "file::" + name.replace("::", ".py::", 1)
+
+    edges = [{"source": symbol(a), "target": symbol(b), "kind": "calls"} for a, b in pairs]
+    return {"files": files, "symbols": python_gold(files), "edges": edges, "closed_call_universe": True}
+
+
 def real_case(name: str, root: Path, configs: Path) -> dict:
     config = tomllib.loads((configs / f"{name}.toml").read_text())
     commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
@@ -282,6 +357,7 @@ def run_tool(tool: str, case_name: str, case: dict, workspace: Path, *, measure_
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True, type=Path)
+    parser.add_argument("--python-dispatch", action="store_true", help="Include ambiguous Python call targets")
     parser.add_argument("--requests", type=Path)
     parser.add_argument("--ky", type=Path)
     parser.add_argument("--measure-queries", action="store_true")
@@ -310,6 +386,8 @@ def main() -> None:
     for symbol in controlled["symbols"]:
         symbol["kind"] = "class" if symbol["name"].endswith(("Base", "Child", "Bench")) else "function"
     cases = {"controlled": controlled}
+    if args.python_dispatch:
+        cases["python_dispatch"] = python_dispatch_case()
     configs = Path(__file__).resolve().parents[1] / "evaluate/configs"
     for name in ("requests", "ky"):
         root = getattr(args, name)

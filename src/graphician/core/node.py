@@ -100,3 +100,25 @@ class Node:
         """Attach a property."""
         self.properties[key] = value
         return self
+
+
+class _NameWrites:
+    """Observe renames even for nodes shared by multiple graphs.
+
+    No __get__ is needed. Reads still use the ordinary instance attribute.
+    New nodes do not invalidate indexes. A rare in-place rename invalidates
+    them conservatively without keeping graph references on every node.
+    """
+
+    revision = 0
+
+    def __set__(self, node: Node, value: str) -> None:
+        fields = node.__dict__
+        if "name" in fields and fields["name"] != value:
+            self.revision += 1
+        fields["name"] = value
+
+
+# Install after dataclass processing so name remains a required argument.
+_name_writes = _NameWrites()
+Node.name = _name_writes  # type: ignore[assignment]

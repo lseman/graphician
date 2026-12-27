@@ -1,6 +1,8 @@
 //! High-performance Python code extraction using tree-sitter Rust bindings.
 pub mod analysis;
+mod context;
 pub mod graph;
+mod name_index;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -1216,6 +1218,8 @@ fn graphician_native(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<analysis::bindings::ImportScopes>()?;
     m.add_class::<CommunityOptions>()?;
     m.add_class::<graph::NativeGraph>()?;
+    m.add_class::<name_index::NameIndex>()?;
+    m.add_class::<context::ContextTraversal>()?;
     m.add(
         "__doc__",
         "High-performance multi-language code extraction using tree-sitter Rust bindings",

@@ -36,7 +36,9 @@ plan_edge_cleanup = _mod.plan_edge_cleanup
 plan_type_resolution = _mod.plan_type_resolution
 plan_call_resolution = _mod.plan_call_resolution
 NativeGraph = _mod.NativeGraph
+NameIndex = _mod.NameIndex
+ContextTraversal = _mod.ContextTraversal
 ImportScopes = _mod.ImportScopes
 receiver_bindings = _mod.receiver_bindings
 
-__all__ = [ 'CommunityOptions', 'ImportScopes', 'NativeGraph', 'build_trigram_index', 'community_detection_infomap', 'community_detection_infomap_from_native', 'community_detection_leiden', 'community_detection_leiden_from_native', 'community_detection_louvain', 'community_detection_louvain_from_native', 'dedup_candidate_pairs', 'extract_cpp_file', 'extract_go_file', 'extract_java_file', 'extract_javascript_file', 'extract_python_file', 'extract_python_files', 'extract_rust_file', 'extract_typescript_file', 'fuzzy_score_matrix', 'plan_call_resolution', 'plan_edge_cleanup', 'plan_type_resolution', 'receiver_bindings', 'trigram_candidates', 'version']
+__all__ = ['CommunityOptions', 'ContextTraversal', 'ImportScopes', 'NameIndex', 'NativeGraph', 'build_trigram_index', 'community_detection_infomap', 'community_detection_infomap_from_native', 'community_detection_leiden', 'community_detection_leiden_from_native', 'community_detection_louvain', 'community_detection_louvain_from_native', 'dedup_candidate_pairs', 'extract_cpp_file', 'extract_go_file', 'extract_java_file', 'extract_javascript_file', 'extract_python_file', 'extract_python_files', 'extract_rust_file', 'extract_typescript_file', 'fuzzy_score_matrix', 'plan_call_resolution', 'plan_edge_cleanup', 'plan_type_resolution', 'receiver_bindings', 'trigram_candidates', 'version']

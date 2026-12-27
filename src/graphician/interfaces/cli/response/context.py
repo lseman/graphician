@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 from collections import deque
 from collections.abc import Callable
-from itertools import chain
 from typing import Any
 
+from ...._extract import ContextTraversal
 from ....core.edge import EdgeKind
 from ....core.graph import Graph
 from ....core.id import NodeId
@@ -101,6 +101,66 @@ def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _definitions(graph: Graph, name: str) -> dict[NodeId, Node]:
+    definitions = {}
+    for node_id in graph.find_by_name(name):
+        node = graph.node(node_id)
+        if node is None or node.kind not in {NodeKind.METHOD, NodeKind.FUNCTION}:
+            continue
+        if (node.qualified_name.startswith("file::") and not node.properties.get("_stub")
+                and not node.properties.get("is_stub")):
+            definitions[node_id] = node
+    return definitions
+
+
+def _nearby_definitions(graph: Graph, name: str, anchor: NodeId) -> tuple[list[NodeId], str]:
+    """Prefer direct relationships, then a shared enclosing scope or file."""
+    definitions = _definitions(graph, name)
+    if not definitions:
+        return [], ""
+    calls, defines = set(), set()
+    for neighbor, edge in graph.out_neighbors(anchor):
+        if neighbor not in definitions or edge.kind not in {EdgeKind.CALLS, EdgeKind.DEFINES}:
+            continue
+        if edge.score() > 0:
+            (calls if edge.kind == EdgeKind.CALLS else defines).add(neighbor)
+    for related, reason in ((calls, "calls"), (defines, "defines")):
+        if related:
+            return [nid for nid in definitions if nid in related], reason
+
+    origin = graph.node(anchor)
+    if origin is None or not origin.qualified_name.startswith("file::"):
+        return [], ""
+    scope = origin.qualified_name.split("::")
+    if origin.kind in {NodeKind.FUNCTION, NodeKind.METHOD}:
+        scope.pop()
+    if len(scope) > 2:
+        siblings = [nid for nid, node in definitions.items()
+                    if node.qualified_name.split("::")[:-1] == scope]
+        if siblings:
+            return siblings, "same_scope"
+    local = [nid for nid, node in definitions.items()
+             if node.qualified_name.split("::", 2)[:2] == scope[:2]]
+    return local, "same_file"
+
+
+def _owned_definitions(graph: Graph, target: str) -> list[NodeId]:
+    """Match an owner and member at scope boundaries, including overloads."""
+    separator = "::" if "::" in target else "."
+    parts = target.split(separator)
+    if len(parts) < 2 or not all(part.isidentifier() for part in parts):
+        return []
+    if separator == "::" and parts[0] in {"file", "call", "stub", "type", "module", "doc"}:
+        return []
+    matches = []
+    for node_id, node in _definitions(graph, parts[-1]).items():
+        # Drop the file component and final name (which may carry @line).
+        owners = node.qualified_name.split("::")[2:-1]
+        if owners[-(len(parts) - 1):] == parts[:-1]:
+            matches.append(node_id)
+    return matches
+
+
 def _minimal_context(graph: Graph, params: dict[str, Any], *,
                      node_filter: Callable[[Node], bool] | None = None,
                      report_hop_truncation: bool = False,
@@ -116,6 +176,32 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         raise ValueError("mode must be review, debug, or implement")
     start = _resolve_node(graph, target)
     resolution: dict[str, Any] = {}
+    matches = []
+    if start is None and ("::" in target or "." in target):
+        matches = _owned_definitions(graph, target)
+        if matches:
+            resolution = {"query": target, "resolution_method": "owner_match"}
+    elif start is None and target.isidentifier() and "context_symbol" in params:
+        symbol = _required_str(params, "context_symbol")
+        anchor = _resolve_node(graph, symbol)
+        if anchor is None:
+            return {"operation": "minimal_context", "error": f"unknown or ambiguous context_symbol: {symbol}"}
+        matches, reason = _nearby_definitions(graph, target, anchor)
+        if matches:
+            resolution = {"query": target, "resolution_method": "context_match",
+                          "context_symbol": symbol, "context_reason": reason,
+                          "resolution_note": "Suggested by indexed relationships or location, not a unique name"}
+    if len(matches) > 1:
+        limit = max(1, min(int(params.get("seed_limit", 3)), 10))
+        return {
+            "operation": "minimal_context", **resolution,
+            "error": f"ambiguous target: {target}. Use a full qualified name.",
+            "candidate_count": len(matches),
+            "candidates": [node.qualified_name for nid in matches[:limit]
+                           if (node := graph.node(nid)) is not None],
+        }
+    if matches:
+        start = matches[0]
     seeds = [start] if start is not None else []
     if start is None:
         # Exact IDs and qualified names must not silently become a different
@@ -159,7 +245,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
     queue: deque[tuple[NodeId, int, dict[str, Any] | None]] = deque(
         (seed, 0, None) for seed in seeds[:limit]
     )
-    visited = set(seeds[:limit])
+    traversal = ContextTraversal([seed.value for seed in seeds[:limit]], limit, mode, direction)
     selected: set[NodeId] = set()
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
@@ -266,50 +352,21 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         # Explicitly targeting one remains a way to inspect its potential callers.
         if placeholder_boundary or (depth >= max_hops and not report_hop_truncation):
             continue
-        # Lazy passes prioritize resolved code over shared syntax and stubs.
-        # No complete hub neighborhood is allocated.
-        # Implementation searches visit outgoing calls before other dependencies.
-        priorities = (0, 1, 2) if mode == "implement" else (1, 2)
-        for priority in priorities:
-            outgoing = graph.out_neighbors(node_id) if direction in {"out", "both"} else ()
-            incoming = graph.in_neighbors(node_id) if direction in {"in", "both"} else ()
-            forward = ((n, e, True) for n, e in outgoing)
-            backward = ((n, e, False) for n, e in incoming)
-            neighbors = chain(backward, forward) if mode == "debug" else chain(forward, backward)
-            for neighbor, traversed_edge, is_outgoing in neighbors:
-                if edge_kinds is not None and traversed_edge.kind not in edge_kinds:
-                    continue
-                candidate_node = graph.node(neighbor)
-                if candidate_node is None:
-                    continue
-                boundary = (candidate_node.qualified_name.startswith(("call::", "type::", "stub::"))
-                            or candidate_node.properties.get("_stub")
-                            or candidate_node.properties.get("is_stub"))
-                preferred = mode == "implement" and is_outgoing and traversed_edge.kind == EdgeKind.CALLS
-                if (2 if boundary else 0 if preferred else 1) != priority:
-                    continue
-                if node_filter is not None and not node_filter(candidate_node):
-                    continue
-                if neighbor in visited:
-                    continue
-                if depth >= max_hops:
-                    reasons.add("max_hops")
-                    break
-                if len(visited) >= limit:
-                    reasons.add("node_limit")
-                    break
-                # Identify the direction from the originating iterator rather
-                # than guessing on reciprocal edges.
-                edge_source = node.qualified_name
-                edge_target = candidate_node.qualified_name
-                if not is_outgoing:
-                    edge_source, edge_target = edge_target, edge_source
-                connecting_record: dict[str, Any] = {"source": edge_source, "target": edge_target,
-                                     "kind": traversed_edge.kind.value}
-                if include_evidence and isinstance(traversed_edge.properties.get("flow_evidence"), dict):
-                    connecting_record["flow_evidence"] = traversed_edge.properties["flow_evidence"]
-                visited.add(neighbor)
-                queue.append((neighbor, depth + 1, connecting_record))
+        neighbors, truncated = traversal.expand(
+            graph, node_id, depth >= max_hops, edge_kinds, node_filter,
+        )
+        if truncated:
+            reasons.add("max_hops" if depth >= max_hops else "node_limit")
+        for neighbor_id, candidate_node, traversed_edge, is_outgoing in neighbors:
+            edge_source, edge_target = node.qualified_name, candidate_node.qualified_name
+            if not is_outgoing:
+                edge_source, edge_target = edge_target, edge_source
+            connecting_record: dict[str, Any] = {
+                "source": edge_source, "target": edge_target, "kind": traversed_edge.kind.value,
+            }
+            if include_evidence and isinstance(traversed_edge.properties.get("flow_evidence"), dict):
+                connecting_record["flow_evidence"] = traversed_edge.properties["flow_evidence"]
+            queue.append((NodeId(neighbor_id), depth + 1, connecting_record))
 
     stop = False
     for node_id in sorted(selected, key=lambda item: item.value):

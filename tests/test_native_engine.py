@@ -352,3 +352,20 @@ def test_batched_fuzzy_refinement_preserves_python_scores(query, names):
     from graphician.analysis.search.trigram_index import _fuzzy_batch
 
     assert _fuzzy_batch(query, names) == [_fuzzy_score(query, name) for name in names]
+
+
+def test_bounded_bfs_shortest_layers_and_filters():
+    graph = NativeGraph(list(range(5)), [
+        (0, 1, "calls", "inferred", 0.2),
+        (0, 2, "calls", "extracted", 1.0),
+        (0, 1, "imports", "extracted", 1.0),
+        (1, 2, "calls", "extracted", 1.0),
+        (2, 3, "calls", "extracted", 1.0),
+        (3, 0, "calls", "extracted", 1.0),
+    ])
+    for hops, expected in enumerate([[], [1, 2], [1, 2, 3], [1, 2, 3]]):
+        assert graph.traverse(0, max_hops=hops) == expected
+        assert graph.max_depth(0, hops) == min(hops, 2)
+    assert graph.traverse(0, "calls", min_confidence=0.5) == [2, 3]
+    assert graph.traverse(0, reverse=True, max_hops=2) == [3, 2]
+    assert graph.max_depth(4) == 0

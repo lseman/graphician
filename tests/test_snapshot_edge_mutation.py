@@ -91,3 +91,25 @@ def test_assigning_equivalent_edge_values_keeps_the_cached_snapshot():
     edge.kind = EdgeKind.CALLS
     edge.confidence = Confidence.EXTRACTED
     assert native_graph(graph) is snapshot
+
+
+def test_direct_snapshot_matches_explicit_edge_records():
+    from graphician._extract import NativeGraph
+
+    graph, _, _, source, target = fixture()
+    other = graph.add_node(Node.new(NodeKind.FUNCTION, "other"))
+    graph.add_edge(source, other, Edge.inferred(EdgeKind.IMPORTS, 0.4))
+    graph.add_edge(other, target, Edge(kind=EdgeKind.CALLS, confidence=Confidence.AMBIGUOUS))
+    expected = NativeGraph(
+        [node.value for node, _ in graph.nodes()],
+        [(src, dst, edge.kind.value, edge.confidence.value, edge.score())
+         for _, src, dst, edge in graph.edge_records()],
+    )
+    actual = native_graph(graph)
+    assert actual.edge_count == expected.edge_count == 3
+    assert actual.pagerank(0.85, 20) == expected.pagerank(0.85, 20)
+    for threshold in (0.0, 0.3, 0.5):
+        for node in (source, other):
+            assert actual.traverse(node.value, min_confidence=threshold) == expected.traverse(
+                node.value, min_confidence=threshold
+            )

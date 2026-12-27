@@ -1,0 +1,155 @@
+{
+  "commits": {
+    "requests": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+    "click": "8abb77a8432e03ed14a95f972b44f905279415a7",
+    "express": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+  },
+  "baseline_528d186": {
+    "question": {
+      "count": 28,
+      "hit1": 0.8929,
+      "recall5": 0.9643,
+      "precision5": 0.1929,
+      "tokens": 1989.1429,
+      "median_ms": 3.5734500000000002,
+      "p95_ms": 6.6766
+    },
+    "prefix": {
+      "count": 28,
+      "hit1": 0.7143,
+      "recall5": 0.8929,
+      "precision5": 0.1786,
+      "tokens": 1986.5714,
+      "median_ms": 1.158,
+      "p95_ms": 1.7409
+    }
+  },
+  "candidate": {
+    "question": {
+      "count": 28,
+      "hit1": 0.8929,
+      "recall5": 0.9643,
+      "precision5": 0.1929,
+      "tokens": 1989.1429,
+      "median_ms": 4.42445,
+      "p95_ms": 8.8969
+    },
+    "prefix": {
+      "count": 28,
+      "hit1": 0.8571,
+      "recall5": 0.8929,
+      "precision5": 0.1786,
+      "tokens": 1986.6071,
+      "median_ms": 1.4119000000000002,
+      "p95_ms": 2.525
+    }
+  },
+  "changed_rankings": [
+    {
+      "repo": "click",
+      "query": "resolve_c",
+      "labels": [
+        "file::src/click/core.py::Group::resolve_command"
+      ],
+      "before": [
+        "file::examples/aliases/aliases.py::AliasedGroup::resolve_command",
+        "file::src/click/core.py::Group::resolve_command",
+        "file::src/click/shell_completion.py::_resolve_context",
+        "file::examples/aliases/aliases.py::AliasedGroup",
+        "doc::CHANGES.md::version-8-0-1"
+      ],
+      "after": [
+        "file::src/click/core.py::Group::resolve_command",
+        "file::examples/aliases/aliases.py::AliasedGroup::resolve_command",
+        "file::src/click/shell_completion.py::_resolve_context",
+        "file::src/click/exceptions.py::NoSuchCommand",
+        "file::src/click/core.py::Group::parse_args"
+      ]
+    },
+    {
+      "repo": "click",
+      "query": "conve",
+      "labels": [
+        "file::src/click/types.py::File::convert",
+        "file::src/click/types.py::Path::convert"
+      ],
+      "before": [
+        "file::examples/validation/validation.py::URL::convert",
+        "file::src/click/types.py::ParamType::convert",
+        "file::src/click/types.py::FuncParamType::convert",
+        "file::examples/validation/validation.py::URL",
+        "doc::CHANGES.md::version-8-5-1"
+      ],
+      "after": [
+        "file::src/click/types.py::ParamType::convert",
+        "file::examples/validation/validation.py::URL::convert",
+        "file::src/click/types.py::FuncParamType::convert",
+        "file::src/click/types.py::ParamType",
+        "file::src/click/types.py::ParamType::__call__"
+      ]
+    },
+    {
+      "repo": "express",
+      "query": "form",
+      "labels": [
+        "file::lib/response.js::res::format"
+      ],
+      "before": [
+        "file::examples/content-negotiation/index.js::format",
+        "file::lib/response.js::res::format",
+        "file::test/res.format.js",
+        "file::examples/content-negotiation/index.js::format::callback_35_10",
+        "file::examples/content-negotiation/index.js"
+      ],
+      "after": [
+        "file::lib/response.js::res::format",
+        "file::examples/content-negotiation/index.js::format",
+        "file::test/res.format.js",
+        "file::lib/response.js::res::format::callback_594_39",
+        "file::lib/response.js::res::format::callback_579_13"
+      ]
+    },
+    {
+      "repo": "express",
+      "query": "jso",
+      "labels": [
+        "file::lib/response.js::res::json"
+      ],
+      "before": [
+        "file::examples/content-negotiation/users.js::exports::json",
+        "file::lib/response.js::res::json",
+        "file::lib/response.js::res::jsonp",
+        "file::examples/content-negotiation/users.js",
+        "call::json"
+      ],
+      "after": [
+        "file::lib/response.js::res::json",
+        "file::examples/content-negotiation/users.js::exports::json",
+        "file::lib/response.js::res::jsonp",
+        "file::lib/response.js::res::send",
+        "file::lib/response.js::res::set"
+      ]
+    },
+    {
+      "repo": "express",
+      "query": "sendF",
+      "labels": [
+        "file::lib/response.js::res::sendFile"
+      ],
+      "before": [
+        "file::lib/response.js::sendfile",
+        "file::lib/response.js::res::sendFile",
+        "file::test/res.sendFile.js",
+        "file::lib/response.js::sendfile::callback_999_24",
+        "file::lib/response.js::sendfile::onstream"
+      ],
+      "after": [
+        "file::lib/response.js::res::sendFile",
+        "file::lib/response.js::sendfile",
+        "file::test/res.sendFile.js",
+        "file::lib/response.js::res::sendFile::callback_408_29",
+        "file::lib/response.js"
+      ]
+    }
+  ]
+}

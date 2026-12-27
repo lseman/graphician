@@ -1,7 +1,7 @@
 """MCP (Model Context Protocol) stdio server.
 
 Exposes the Graphician code graph as an MCP tool with:
-- Named tools and the graphician operation + params envelope
+- Named tools with JSON argument schemas
 - Five prompt templates for structured agent workflows
 - JSON-RPC 2.0 over stdio
 
@@ -18,6 +18,7 @@ import json
 import logging
 import sys
 from functools import cache
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import fastjsonschema
@@ -27,6 +28,11 @@ from . import mcp_tools
 from .prompts import PROMPT_DEFINITIONS, PROMPT_HANDLERS
 
 logger = logging.getLogger(__name__)
+
+try:
+    SERVER_VERSION = version("graphician")
+except PackageNotFoundError:
+    SERVER_VERSION = "unknown"
 
 
 @cache
@@ -94,8 +100,8 @@ class GraphicianMCP:
             return self._handle_prompts_list(msg_id)
         elif method == "prompts/get":
             return self._handle_prompt_get(params, msg_id)
-        elif method == "notifications/initialized":
-            return {"jsonrpc": "2.0", "result": {}}
+        elif method == "ping":
+            return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
         else:
             return self._send_error(-32601, f"Method not found: {method}", msg_id)
 
@@ -108,7 +114,7 @@ class GraphicianMCP:
                 "protocolVersion": "2024-11-05",
                 "serverInfo": {
                     "name": "graphician",
-                    "version": "0.1.0",
+                    "version": SERVER_VERSION,
                 },
                 "capabilities": {
                     "tools": {"listChanged": False},
@@ -123,8 +129,7 @@ class GraphicianMCP:
             "jsonrpc": "2.0",
             "id": msg_id,
             "result": {
-                "tools": [tool for tool in mcp_tools.TOOL_DEFS
-                          if tool["name"] not in mcp_tools.UNIMPLEMENTED_TOOLS],
+                "tools": mcp_tools.TOOL_DEFS,
             },
         }
 
@@ -140,7 +145,7 @@ class GraphicianMCP:
         """
         tool_name = params.get("name")
         tool_params = params.get("arguments", {})
-        if not isinstance(tool_name, str) or tool_name not in mcp_tools.TOOL_MAP or tool_name in mcp_tools.UNIMPLEMENTED_TOOLS:
+        if not isinstance(tool_name, str) or tool_name not in mcp_tools.TOOL_MAP:
             return self._send_error(-32602, f"Unknown tool: {tool_name}", msg_id)
         if not isinstance(tool_params, dict):
             return self._send_error(-32602, "Tool arguments must be an object", msg_id)
@@ -153,7 +158,7 @@ class GraphicianMCP:
         try:
             result = self._dispatch_tool(tool_name, tool_params)
             # The shared dispatcher names CLI operations; MCP hints name tools.
-            named_tools = {operation: name for name, operation in mcp_tools.OPERATION_ALIASES.items()}
+            named_tools = mcp_tools.TOOL_BY_OPERATION
             for step in result.get("_hints", {}).get("next_steps", []):
                 if isinstance(step, dict) and step.get("tool") in named_tools:
                     step["tool"] = named_tools[step["tool"]]
@@ -196,6 +201,10 @@ class GraphicianMCP:
         name = params.get("name", "")
         args = params.get("arguments", {})
 
+        if not isinstance(name, str) or not isinstance(args, dict) or not all(
+            isinstance(value, str) for value in args.values()
+        ):
+            return self._send_error(-32602, "Expected a prompt name and string arguments", msg_id)
         handler = PROMPT_HANDLERS.get(name)
         if handler:
             messages = handler(args)

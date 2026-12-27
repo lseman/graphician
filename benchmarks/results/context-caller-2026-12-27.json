@@ -1,0 +1,146 @@
+[
+  {
+    "repo": "requests",
+    "caller": "file::src/requests/sessions.py::Session::request",
+    "expected": "file::src/requests/sessions.py::Session::prepare_request",
+    "bare": "file::src/requests/sessions.py::Session::prepare_request",
+    "contextual": "file::src/requests/sessions.py::Session::prepare_request",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "requests",
+    "caller": "file::src/requests/sessions.py::Session::request",
+    "expected": "file::src/requests/sessions.py::Session::send",
+    "bare": "file::src/requests/adapters.py::BaseAdapter::send",
+    "contextual": "file::src/requests/sessions.py::Session::send",
+    "reason": "calls",
+    "error": null
+  },
+  {
+    "repo": "express",
+    "caller": "file::lib/application.js::app::set",
+    "expected": "file::lib/utils.js::exports::compileETag",
+    "bare": "file::lib/utils.js::exports::compileETag",
+    "contextual": "file::lib/utils.js::exports::compileETag",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "express",
+    "caller": "file::lib/application.js::app::set",
+    "expected": "file::lib/utils.js::exports::compileQueryParser",
+    "bare": "file::lib/utils.js::exports::compileQueryParser",
+    "contextual": "file::lib/utils.js::exports::compileQueryParser",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "express",
+    "caller": "file::lib/application.js::app::set",
+    "expected": "file::lib/utils.js::exports::compileTrust",
+    "bare": "file::lib/utils.js::exports::compileTrust",
+    "contextual": "file::lib/utils.js::exports::compileTrust",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/app.py::Flask::full_dispatch_request",
+    "expected": "file::src/flask/app.py::Flask::dispatch_request",
+    "bare": "file::src/flask/app.py::Flask::dispatch_request",
+    "contextual": "file::src/flask/app.py::Flask::dispatch_request",
+    "reason": "calls",
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/app.py::Flask::full_dispatch_request",
+    "expected": "file::src/flask/app.py::Flask::finalize_request",
+    "bare": "file::src/flask/app.py::Flask::finalize_request",
+    "contextual": "file::src/flask/app.py::Flask::finalize_request",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/app.py::Flask::finalize_request",
+    "expected": "file::src/flask/app.py::Flask::make_response",
+    "bare": "file::src/flask/app.py::Flask::make_response",
+    "contextual": "file::src/flask/app.py::Flask::make_response",
+    "reason": "calls",
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/app.py::Flask::finalize_request",
+    "expected": "file::src/flask/app.py::Flask::process_response",
+    "bare": "file::src/flask/app.py::Flask::process_response",
+    "contextual": "file::src/flask/app.py::Flask::process_response",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+    "expected": "file::src/flask/sessions.py::SessionInterface::get_cookie_name",
+    "bare": "file::src/flask/sessions.py::SessionInterface::get_cookie_name",
+    "contextual": "file::src/flask/sessions.py::SessionInterface::get_cookie_name",
+    "reason": "calls",
+    "error": null
+  },
+  {
+    "repo": "flask",
+    "caller": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+    "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan",
+    "bare": "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan",
+    "contextual": "file::src/flask/json/tag.py::TaggedJSONSerializer::_untag_scan",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "ky",
+    "caller": "file::source/utils/is.ts::isNonArrayObject",
+    "expected": "file::source/utils/is.ts::isObject",
+    "bare": "file::source/utils/is.ts::isObject",
+    "contextual": "file::source/utils/is.ts::isObject",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "ky",
+    "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+    "expected": "file::source/utils/is.ts::isNonArrayObject",
+    "bare": "file::source/utils/is.ts::isNonArrayObject",
+    "contextual": "file::source/utils/is.ts::isNonArrayObject",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "ky",
+    "caller": "file::source/utils/normalize.ts::normalizeRetryOptions",
+    "expected": "file::source/utils/is.ts::isNonNegativeNumber",
+    "bare": "file::source/utils/is.ts::isNonNegativeNumber",
+    "contextual": "file::source/utils/is.ts::isNonNegativeNumber",
+    "reason": null,
+    "error": null
+  },
+  {
+    "repo": "ky",
+    "caller": "file::source/index.ts::createRequest",
+    "expected": "file::source/core/Ky.ts::Ky::create",
+    "bare": "file::source/core/Ky.ts::Ky::create",
+    "contextual": "file::source/core/Ky.ts::Ky::create",
+    "reason": "calls",
+    "error": null
+  },
+  {
+    "repo": "ky",
+    "caller": "file::source/index.ts",
+    "expected": "file::source/index.ts::createInstance",
+    "bare": "file::source/index.ts::createInstance",
+    "contextual": "file::source/index.ts::createInstance",
+    "reason": null,
+    "error": null
+  }
+]

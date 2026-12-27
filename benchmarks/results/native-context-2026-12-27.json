@@ -1,0 +1,92 @@
+{
+  "python": [
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 1.2292,
+        "Graph.find_by_name": 2.3198,
+        "how are function calls resolved": 9.1056,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.823
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 311504
+    },
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 1.2327,
+        "Graph.find_by_name": 2.3559,
+        "how are function calls resolved": 9.1735,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.8443
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 310384
+    }
+  ],
+  "with_index": [
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 0.3708,
+        "Graph.find_by_name": 0.6625,
+        "how are function calls resolved": 8.1876,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.8908
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 312192
+    },
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 0.3596,
+        "Graph.find_by_name": 0.6527,
+        "how are function calls resolved": 8.1398,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.8765
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 312036
+    }
+  ],
+  "with_index_and_traversal": [
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 0.2337,
+        "Graph.find_by_name": 0.1915,
+        "how are function calls resolved": 6.7803,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.2705
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 311916
+    },
+    {
+      "nodes": 6071,
+      "edges": 32687,
+      "repeats": 40,
+      "median_ms": {
+        "GraphicianMCP": 0.2372,
+        "Graph.find_by_name": 0.193,
+        "how are function calls resolved": 6.5706,
+        "file::src/graphician/core/graph.py::Graph::find_by_name": 0.2693
+      },
+      "cases": 216,
+      "digest": "48a66627316148a19fb1c324d72fb38bcf88d368ce23ae7f347f0746db5771e0",
+      "peak_rss": 312028
+    }
+  ]
+}

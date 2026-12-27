@@ -2,7 +2,9 @@
 
 use crate::analysis::traversal::{ImpactRow, PathQuery, RankedPath};
 use pyo3::exceptions::PyValueError;
+use pyo3::intern;
 use pyo3::prelude::*;
+use pyo3::pybacked::PyBackedStr;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -22,13 +24,20 @@ pub struct NativeGraph {
     pub(crate) node_index: HashMap<u64, usize>,
     pub(crate) adjacency: Vec<Vec<NativeEdge>>,
     pub(crate) reverse_adjacency: Vec<Vec<NativeEdge>>,
+    edge_count: usize,
     pub(crate) skipped_edges: usize,
 }
 
-#[pymethods]
 impl NativeGraph {
-    #[new]
     pub fn new(node_ids: Vec<u64>, edges: Vec<(u64, u64, String, String, f32)>) -> PyResult<Self> {
+        Self::build(node_ids, edges)
+    }
+
+    fn build<S: AsRef<str>>(
+        node_ids: Vec<u64>,
+        edges: Vec<(u64, u64, S, S, f32)>,
+    ) -> PyResult<Self> {
+        let edge_count = edges.len();
         let node_index: HashMap<u64, usize> = node_ids
             .iter()
             .enumerate()
@@ -38,28 +47,50 @@ impl NativeGraph {
             return Err(PyValueError::new_err("node_ids must be unique"));
         }
 
-        let mut adjacency = vec![Vec::new(); node_ids.len()];
+        // Count degrees while translating external IDs once. Reserve both
+        // directions exactly, including for high fan-in symbols.
+        let mut degrees = vec![(0usize, 0usize); node_ids.len()];
+        // A translated index can never equal u64::MAX. Mark missing endpoints
+        // but still validate their confidence in input order below.
+        let mut edges = edges;
+        for (source, target, ..) in &mut edges {
+            if let (Some(&out), Some(&incoming)) = (node_index.get(source), node_index.get(target))
+            {
+                degrees[out].0 += 1;
+                degrees[incoming].1 += 1;
+                *source = out as u64;
+                *target = incoming as u64;
+            } else {
+                *source = u64::MAX;
+            }
+        }
+        let mut adjacency: Vec<_> = degrees
+            .iter()
+            .map(|&(n, _)| Vec::with_capacity(n))
+            .collect();
         // Both directions and all edges of a kind share one label.
         let mut kinds: HashSet<Arc<str>> = HashSet::new();
         let mut skipped_edges = 0usize;
-        let mut reverse_adjacency = vec![Vec::new(); node_ids.len()];
+        let mut reverse_adjacency: Vec<_> = degrees
+            .into_iter()
+            .map(|(_, n)| Vec::with_capacity(n))
+            .collect();
         for (source, target, kind, confidence, score) in edges {
-            let ambiguous = match confidence.as_str() {
+            let ambiguous = match confidence.as_ref() {
                 "extracted" if score == 1.0 => false,
                 "inferred" if (0.0..=1.0).contains(&score) => false,
                 "ambiguous" if score == 0.0 => true,
                 _ => return Err(PyValueError::new_err("invalid edge confidence or score")),
             };
-            let (Some(&source_index), Some(&target_index)) =
-                (node_index.get(&source), node_index.get(&target))
-            else {
+            if source == u64::MAX {
                 skipped_edges += 1;
                 continue;
-            };
-            let kind = match kinds.get(kind.as_str()) {
+            }
+            let (source_index, target_index) = (source as usize, target as usize);
+            let kind = match kinds.get(kind.as_ref()) {
                 Some(shared) => Arc::clone(shared),
                 None => {
-                    let shared = Arc::<str>::from(kind);
+                    let shared = Arc::<str>::from(kind.as_ref());
                     kinds.insert(Arc::clone(&shared));
                     shared
                 }
@@ -89,8 +120,45 @@ impl NativeGraph {
             node_index,
             adjacency,
             reverse_adjacency,
+            edge_count: edge_count - skipped_edges,
             skipped_edges,
         })
+    }
+}
+
+#[pymethods]
+impl NativeGraph {
+    // Keep Python labels alive without allocating two Rust Strings per edge.
+    #[new]
+    fn from_python(
+        node_ids: Vec<u64>,
+        edges: Vec<(u64, u64, PyBackedStr, PyBackedStr, f32)>,
+    ) -> PyResult<Self> {
+        Self::build(node_ids, edges)
+    }
+
+    /// Consume Graph's existing storage without materializing Python edge rows.
+    #[staticmethod]
+    fn from_graph(graph: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let py = graph.py();
+        let records = graph.getattr("_edges")?;
+        let mut edges = Vec::with_capacity(records.len()?);
+        for item in records.call_method0("items")?.try_iter()? {
+            let (id, (source, target, edge)): (Bound<'_, PyAny>, (u64, u64, Bound<'_, PyAny>)) =
+                item?.extract()?;
+            edge.call_method1(intern!(py, "_watch_native_snapshot"), (graph, id))?;
+            // Both labels are StrEnums. Keep score validation on Edge.
+            let kind: PyBackedStr = edge.getattr(intern!(py, "kind"))?.extract()?;
+            let confidence: PyBackedStr = edge.getattr(intern!(py, "confidence"))?.extract()?;
+            let score = edge.call_method0(intern!(py, "score"))?.extract()?;
+            edges.push((source, target, kind, confidence, score));
+        }
+        let nodes = graph.getattr("_nodes")?.call_method0("keys")?;
+        let ids = nodes
+            .try_iter()?
+            .map(|id| id?.extract())
+            .collect::<PyResult<_>>()?;
+        Self::build(ids, edges)
     }
 
     #[getter]
@@ -100,7 +168,7 @@ impl NativeGraph {
 
     #[getter]
     pub fn edge_count(&self) -> usize {
-        self.adjacency.iter().map(Vec::len).sum()
+        self.edge_count
     }
     #[getter]
     pub fn skipped_edges(&self) -> usize {
@@ -232,5 +300,30 @@ pub fn edge_kind_weight(kind: &str) -> f32 {
         "tested_by" | "TestedBy" => 0.3,
         "member_of" | "MemberOf" | "entry_of" | "EntryOf" => 0.05,
         _ => 0.5,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn indexed_edges_preserve_max_id_loops_and_multiplicity() {
+        let graph = NativeGraph::build(
+            vec![42, u64::MAX],
+            vec![
+                (u64::MAX, 42, "calls", "extracted", 1.0),
+                (42, 9, "calls", "extracted", 1.0),
+                (u64::MAX, 42, "calls", "extracted", 1.0),
+                (42, 42, "calls", "extracted", 1.0),
+                (9, 42, "calls", "extracted", 1.0),
+            ],
+        )
+        .unwrap();
+        assert_eq!(graph.edge_count(), 3);
+        assert_eq!(graph.skipped_edges(), 2);
+        assert_eq!(graph.adjacency[1].len(), 2);
+        assert_eq!(graph.reverse_adjacency[0].len(), 3);
+        assert_eq!(graph.reverse_adjacency[0][0].target, 0);
     }
 }

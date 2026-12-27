@@ -14,7 +14,7 @@ from collections.abc import Iterable, Iterator
 
 from .edge import Edge, EdgeKind
 from .id import EdgeId, NodeId
-from .node import Node
+from .node import Node, _name_writes
 from .normalize import _normalize_identifier
 
 
@@ -41,6 +41,8 @@ class Graph:
         self._by_qname: dict[str, int] = {}
         self._out: dict[int, list[tuple[int, int]]] = defaultdict(list)  # src → [(dst, edge_id)]
         self._in: dict[int, list[tuple[int, int]]] = defaultdict(list)  # dst → [(src, edge_id)]
+        self._name_index_key: tuple[int, int, int] | None = None
+        self._name_scans = 0
         self._next_node_id: int = 0
         self._next_edge_id: int = 0
         # Native analysis snapshots are cached by ``analysis.native``.  Keep
@@ -51,6 +53,11 @@ class Graph:
         self._native_snapshot: object | None = None
         self._native_snapshot_key: object | None = None
         self._community_results: dict[tuple, dict[NodeId, int]] = {}
+
+    def __getstate__(self):
+        # Rebuild native caches on demand after copying or unpickling.
+        return {**self.__dict__, "_name_index": None, "_name_index_key": None,
+                "_native_snapshot": None, "_native_snapshot_key": None}
 
     def _invalidate_native_snapshot(self) -> None:
         """Invalidate the native analysis snapshot."""
@@ -313,7 +320,23 @@ class Graph:
 
     def find_by_name(self, name: str) -> list[NodeId]:
         """Return exact bare-name matches in canonical node order."""
-        return [nid for nid, node in self.nodes() if node.name == name]
+        # IDs only increase. Together these counters detect both insertions
+        # and removals, including remove-then-add at unchanged cardinality.
+        key = (self._next_node_id, len(self._nodes), _name_writes.revision)
+        if self._name_index_key != key:
+            self._name_index_key = key
+            self._name_scans = 0
+            self._name_index = None
+        if self._name_index is None:
+            # Avoid building an index for one-shot CLI queries. Owner lookup
+            # may probe both the complete query and its final component.
+            if self._name_scans < 2:
+                self._name_scans += 1
+                return [NodeId(i) for i, node in self._nodes.items() if node.name == name]
+            from .._extract import NameIndex
+
+            self._name_index = NameIndex(self._nodes)
+        return [NodeId(i) for i in self._name_index.lookup(name)]
 
     def node(self, id: NodeId) -> Node | None:
         return self._nodes.get(id.value)

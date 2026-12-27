@@ -16,6 +16,13 @@ if TYPE_CHECKING:
     from ....persistence.store import GraphStore
 
 
+def _example_or_test(source_uri: str) -> bool:
+    *directories, filename = source_uri.replace("\\", "/").casefold().split("/")
+    if any(part in {"example", "examples", "test", "tests", "__tests__"} for part in directories):
+        return True
+    return filename.startswith("test_") or bool(re.search(r"(?:_test|[.](?:test|spec))[.]", filename))
+
+
 def context_seeds(
     graph: Graph, query: str, params: dict[str, Any], *, store: GraphStore | None = None,
 ) -> tuple[list[NodeId], list[dict[str, Any]]]:
@@ -24,17 +31,12 @@ def context_seeds(
 
     seed_limit = max(1, min(int(params.get("seed_limit", 3)), 10))
     results = hybrid_search(graph, query, limit=50, store=store)["results"]
-    # For bare identifiers, give one matching code symbol first place while
-    # preserving the other ranks, including documentation and diagrams.
-    if query.isidentifier():
-        for index, hit in enumerate(results[:10]):
-            if (hit["kind"] in {"function", "method", "class", "trait", "type"}
-                    and hit["name"].casefold().startswith(query.casefold())):
-                results = [hit, *results[:index], *results[index + 1:]]
-                break
     seeds: list[NodeId] = []
     hits: list[dict[str, Any]] = []
-    for hit in results:
+    # Promote only one eligible symbol. Keep the remaining hybrid order.
+    prefix = query.casefold() if query.isidentifier() else None
+    candidates = []
+    for rank, hit in enumerate(results):
         node_id = graph.find_by_qname(hit["qualified_name"])
         node = graph.node(node_id) if node_id is not None else None
         if (node_id is None or node is None or not node.source_uri or node.source_uri == "."
@@ -42,11 +44,21 @@ def context_seeds(
                 or node.properties.get("is_stub")
                 or node.qualified_name.startswith(("call::", "stub::", "type::"))):
             continue
+        if (prefix and rank < 10 and hit["kind"] in {"function", "method", "class", "trait", "type"}
+                and hit["name"].casefold().startswith(prefix)):
+            auxiliary = _example_or_test(node.source_uri)
+            # An exact name in examples still outranks a longer library name.
+            key = (hit["name"].casefold() != prefix, auxiliary, not hit["name"].startswith(query))
+            candidates.append((key, len(hits)))
         seeds.append(node_id)
         hits.append(hit)
-        if len(seeds) == seed_limit:
+        if len(seeds) >= seed_limit and (not prefix or rank >= 9):
             break
-    return seeds, hits
+    if candidates:
+        _, best = min(candidates)
+        seeds.insert(0, seeds.pop(best))
+        hits.insert(0, hits.pop(best))
+    return seeds[:seed_limit], hits[:seed_limit]
 
 
 def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:

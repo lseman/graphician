@@ -1,0 +1,638 @@
+{
+  "before": [
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "iter_content",
+      "target": "file::src/requests/models.py::Response::iter_content@907",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "Response.iter_content",
+      "target": "file::src/requests/models.py::Response::iter_content@907",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "Response::iter_content",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Response::iter_content"
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "resolve_command",
+      "target": "file::src/click/core.py::Group::resolve_command",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "Group.resolve_command",
+      "target": "file::tests/typing/typing_aliased_group.py::AliasedGroup::resolve_command",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "Group::resolve_command",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Group::resolve_command"
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "type_cast_value",
+      "target": "file::src/click/core.py::Parameter::type_cast_value",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "Parameter.type_cast_value",
+      "target": "file::src/click/core.py::Parameter::type_cast_value",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "Parameter::type_cast_value",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Parameter::type_cast_value"
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "convert",
+      "target": "file::src/click/types.py::ParamType::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "File.convert",
+      "target": "file::examples/validation/validation.py::URL::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "File::convert",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: File::convert"
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "convert",
+      "target": "file::src/click/types.py::ParamType::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "Path.convert",
+      "target": "file::src/click/types.py::Path::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "Path::convert",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Path::convert"
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "format",
+      "target": "file::lib/response.js::res::format",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "res.format",
+      "target": "file::lib/response.js::res::format",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "res::format",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: res::format"
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "json",
+      "target": "file::lib/response.js::res::json",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "res.json",
+      "target": "file::lib/response.js::res::json",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "res::json",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: res::json"
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "make_response",
+      "target": "file::src/flask/app.py::Flask::make_response",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "Flask.make_response",
+      "target": "file::src/flask/app.py::Flask::make_response",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "Flask::make_response",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Flask::make_response"
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "loads",
+      "target": "file::src/flask/json/__init__.py::loads",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "TaggedJSONSerializer.loads",
+      "target": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "TaggedJSONSerializer::loads",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: TaggedJSONSerializer::loads"
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "open_session",
+      "target": "file::src/flask/sessions.py::SessionInterface::open_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "SecureCookieSessionInterface.open_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "SecureCookieSessionInterface::open_session",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: SecureCookieSessionInterface::open_session"
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "save_session",
+      "target": "file::src/flask/sessions.py::SessionInterface::save_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "SecureCookieSessionInterface.save_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "SecureCookieSessionInterface::save_session",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: SecureCookieSessionInterface::save_session"
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "parse",
+      "target": "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser::parse",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "Streams.parse",
+      "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "Streams::parse",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: Streams::parse"
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "skipValue",
+      "target": "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::skipValue",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "JsonReader.skipValue",
+      "target": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "JsonReader::skipValue",
+      "target": null,
+      "candidates": [],
+      "error": "target not found: JsonReader::skipValue"
+    }
+  ],
+  "after": [
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "iter_content",
+      "target": "file::src/requests/models.py::Response::iter_content@907",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "Response.iter_content",
+      "target": null,
+      "candidates": [
+        "file::src/requests/models.py::Response::iter_content@907",
+        "file::src/requests/models.py::Response::iter_content@911",
+        "file::src/requests/models.py::Response::iter_content"
+      ],
+      "error": "ambiguous target: Response.iter_content. Use a full qualified name."
+    },
+    {
+      "repo": "requests",
+      "expected": "file::src/requests/models.py::Response::iter_content",
+      "query": "Response::iter_content",
+      "target": null,
+      "candidates": [
+        "file::src/requests/models.py::Response::iter_content@907",
+        "file::src/requests/models.py::Response::iter_content@911",
+        "file::src/requests/models.py::Response::iter_content"
+      ],
+      "error": "ambiguous target: Response::iter_content. Use a full qualified name."
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "resolve_command",
+      "target": "file::src/click/core.py::Group::resolve_command",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "Group.resolve_command",
+      "target": "file::src/click/core.py::Group::resolve_command",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Group::resolve_command",
+      "query": "Group::resolve_command",
+      "target": "file::src/click/core.py::Group::resolve_command",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "type_cast_value",
+      "target": "file::src/click/core.py::Parameter::type_cast_value",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "Parameter.type_cast_value",
+      "target": "file::src/click/core.py::Parameter::type_cast_value",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/core.py::Parameter::type_cast_value",
+      "query": "Parameter::type_cast_value",
+      "target": "file::src/click/core.py::Parameter::type_cast_value",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "convert",
+      "target": "file::src/click/types.py::ParamType::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "File.convert",
+      "target": "file::src/click/types.py::File::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::File::convert",
+      "query": "File::convert",
+      "target": "file::src/click/types.py::File::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "convert",
+      "target": "file::src/click/types.py::ParamType::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "Path.convert",
+      "target": "file::src/click/types.py::Path::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "click",
+      "expected": "file::src/click/types.py::Path::convert",
+      "query": "Path::convert",
+      "target": "file::src/click/types.py::Path::convert",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "format",
+      "target": "file::lib/response.js::res::format",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "res.format",
+      "target": "file::lib/response.js::res::format",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::format",
+      "query": "res::format",
+      "target": "file::lib/response.js::res::format",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "json",
+      "target": "file::lib/response.js::res::json",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "res.json",
+      "target": "file::lib/response.js::res::json",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "express",
+      "expected": "file::lib/response.js::res::json",
+      "query": "res::json",
+      "target": "file::lib/response.js::res::json",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "make_response",
+      "target": "file::src/flask/app.py::Flask::make_response",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "Flask.make_response",
+      "target": "file::src/flask/app.py::Flask::make_response",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/app.py::Flask::make_response",
+      "query": "Flask::make_response",
+      "target": "file::src/flask/app.py::Flask::make_response",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "loads",
+      "target": "file::src/flask/json/__init__.py::loads",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "TaggedJSONSerializer.loads",
+      "target": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "query": "TaggedJSONSerializer::loads",
+      "target": "file::src/flask/json/tag.py::TaggedJSONSerializer::loads",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "open_session",
+      "target": "file::src/flask/sessions.py::SessionInterface::open_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "SecureCookieSessionInterface.open_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "query": "SecureCookieSessionInterface::open_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::open_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "save_session",
+      "target": "file::src/flask/sessions.py::SessionInterface::save_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "SecureCookieSessionInterface.save_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "flask",
+      "expected": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "query": "SecureCookieSessionInterface::save_session",
+      "target": "file::src/flask/sessions.py::SecureCookieSessionInterface::save_session",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "parse",
+      "target": "file::metrics/src/main/java/com/google/gson/metrics/ParseBenchmark.java::ParseBenchmark::Parser::parse",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "Streams.parse",
+      "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "query": "Streams::parse",
+      "target": "file::gson/src/main/java/com/google/gson/internal/Streams.java::Streams::parse",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "skipValue",
+      "target": "file::gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java::JsonTreeReader::skipValue",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "JsonReader.skipValue",
+      "target": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "candidates": [],
+      "error": null
+    },
+    {
+      "repo": "gson-context-development",
+      "expected": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "query": "JsonReader::skipValue",
+      "target": "file::gson/src/main/java/com/google/gson/stream/JsonReader.java::JsonReader::skipValue",
+      "candidates": [],
+      "error": null
+    }
+  ]
+}

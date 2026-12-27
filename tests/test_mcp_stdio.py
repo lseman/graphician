@@ -64,7 +64,12 @@ def test_advertised_aliases_route_and_unimplemented_tools_are_hidden(tmp_path, m
         return {'operation': operation}
     monkeypatch.setattr(mcp, 'tool_response_cached', respond)
     advertised = {tool['name'] for tool in server._handle_tools_list(1)['result']['tools']}
-    assert not advertised.intersection(mcp_tools.UNIMPLEMENTED_TOOLS)
+    assert advertised == set(mcp_tools.TOOL_MAP) == set(mcp_tools.get_tool_names())
+    assert len(advertised) == len(mcp_tools.TOOL_DEFS)
+    assert advertised.isdisjoint({
+        "query_graph", "get_code_snippet", "get_file_outline", "get_graph_schema",
+        "get_architecture", "trace_path",
+    })
     for name, operation in mcp_tools.OPERATION_ALIASES.items():
         assert name in advertised
         schema = mcp_tools.TOOL_MAP[name]['inputSchema']
@@ -137,6 +142,19 @@ def test_advertised_prompts_render_through_protocol_without_loading_graph(tmp_pa
     unknown = server._handle_request({'id': 3, 'method': 'prompts/get', 'params': {'name': 'missing'}})
     assert unknown['error']['code'] == -32602
     assert not (tmp_path / 'unused.db').exists()
+
+
+def test_ping_and_invalid_prompt_arguments_preserve_request_id():
+    from graphician.interfaces.transport.mcp import GraphicianMCP
+    server = GraphicianMCP()
+    request = {"jsonrpc": "2.0", "method": "ping"}
+    assert server._handle_request(request) is None
+    assert server._handle_request(dict(request, id=0)) == {"jsonrpc": "2.0", "id": 0, "result": {}}
+    for params in ({"name": []}, {"name": "debug_issue", "arguments": []},
+                   {"name": "debug_issue", "arguments": {"description": 42}}):
+        reply = server._handle_request(dict(request, id=7, method="prompts/get", params=params))
+        assert reply["id"] == 7
+        assert reply["error"]["code"] == -32602
 
 
 def test_mcp_rejects_invalid_arguments_before_dispatch(tmp_path):

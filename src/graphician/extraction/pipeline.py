@@ -78,6 +78,7 @@ def _path_glob(pattern: str) -> re.Pattern[str]:
                     translated.append(r"\[")
                 else:
                     # Let fnmatch handle ranges, negation and malformed classes.
+                    translated.append("(?!/)")  # Negated classes must stay inside a component.
                     translated.append(fnmatch.translate(part[index:end + 1])[4:-3])
                     index = end
             elif char == "\\" and index + 1 < len(part):

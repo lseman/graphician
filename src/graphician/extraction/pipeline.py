@@ -370,7 +370,9 @@ class ExtractionPipeline:
             relative_dir = os.path.relpath(directory, root).replace(os.sep, "/")
             prefix = "" if relative_dir == "." else relative_dir + "/"
             rules, inherited, last_negated = deciding.pop(prefix)
-            if ".gitignore" in filenames:
+            # Searching for explicit exceptions does not activate rules inside ignored directories.
+            ignored = inherited >= 0 and not rules[inherited].negated
+            if not ignored and ".gitignore" in filenames:
                 local = _read_ignore_rules(Path(directory) / ".gitignore", prefix.count("/"))
                 # Insert deeper Git rules before the global Graphician overrides.
                 split = len(rules) - len(overrides)

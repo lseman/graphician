@@ -14,6 +14,7 @@ from ...core.edge import Edge, EdgeKind
 from ...core.graph import Graph
 from ...core.id import NodeId
 from ...core.node import Node, NodeKind
+from .requirements import requirement_parts
 
 
 def extract_manifest(
@@ -273,26 +274,5 @@ def _split_pep508(req: str) -> tuple[str, str | None]:
     "click" -> ("click", None)
     "foo[bar]>=1.0" -> ("foo", ">=1.0")
     """
-    req = req.split(";")[0].strip()
-    split_at = len(req)
-    for i, c in enumerate(req):
-        if c in "><=!~":
-            split_at = i
-            break
-        if c == "[":
-            # Skip extras
-            j = req.find("]", i)
-            if j != -1:
-                req = req[:i] + req[j + 1:]
-                split_at = len(req)
-                for k, c2 in enumerate(req):
-                    if c2 in "><=!~":
-                        split_at = k
-                        break
-            break
-
-    name = req[:split_at].strip()
-    version = req[split_at:].strip() if split_at < len(req) else None
-    if not version:
-        version = None
-    return (name, version if version else None)
+    name, _, version = requirement_parts(req)
+    return name, version

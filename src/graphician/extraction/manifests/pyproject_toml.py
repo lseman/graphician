@@ -20,6 +20,7 @@ from typing import Any
 from ...core.edge import Edge, EdgeKind
 from ...core.graph import Graph
 from ...core.node import Node, NodeKind
+from .requirements import requirement_parts
 
 logger = logging.getLogger(__name__)
 
@@ -153,21 +154,8 @@ def _parse_dependency(dep: str) -> tuple[str, str | None]:
 
     Returns (package_name, extra_spec) or (package_name, None).
     """
-    dep = dep.strip()
-    if not dep:
-        return ("unknown", None)
-
-    # Remove version specifier
-    name = dep.split(";")[0].split(">")[0].split("<")[0].split("=")[0].split("[")[0].strip()
-
-    # Extract extras
-    extras = None
-    if "[" in dep:
-        start = dep.index("[")
-        end = dep.index("]", start)
-        extras = dep[start + 1:end]
-
-    return (name, extras)
+    name, extras, _ = requirement_parts(dep)
+    return name, extras
 
 
 def _extract_dependencies(

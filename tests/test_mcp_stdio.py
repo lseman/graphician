@@ -67,7 +67,9 @@ def test_advertised_aliases_route_and_unimplemented_tools_are_hidden(tmp_path, m
     assert not advertised.intersection(mcp_tools.UNIMPLEMENTED_TOOLS)
     for name, operation in mcp_tools.OPERATION_ALIASES.items():
         assert name in advertised
-        response = server._handle_tool_call({'name': name, 'arguments': {}}, 2)
+        schema = mcp_tools.TOOL_MAP[name]['inputSchema']
+        args = {key: 'symbol' for key in schema.get('required', [])}
+        response = server._handle_tool_call({'name': name, 'arguments': args}, 2)
         assert response['result']['isError'] is False
         assert calls[-1] == operation
 
@@ -135,3 +137,20 @@ def test_advertised_prompts_render_through_protocol_without_loading_graph(tmp_pa
     unknown = server._handle_request({'id': 3, 'method': 'prompts/get', 'params': {'name': 'missing'}})
     assert unknown['error']['code'] == -32602
     assert not (tmp_path / 'unused.db').exists()
+
+
+def test_mcp_rejects_invalid_arguments_before_dispatch(tmp_path):
+    from graphician.interfaces.transport.mcp import GraphicianMCP
+
+    server = GraphicianMCP(str(tmp_path / "missing.db"))
+    for tool, args in [
+        ("impact_analysis", {}),
+        ("minimal_context", {"target": "x", "mode": "unknown"}),
+        ("minimal_context", {"target": "x", "edge_kinds": [42]}),
+        ("search_graph", {"query": "x", "limit": 0}),
+    ]:
+        reply = server._handle_request({
+            "id": 7, "method": "tools/call", "params": {"name": tool, "arguments": args},
+        })
+        assert reply["id"] == 7
+        assert reply["error"]["code"] == -32602

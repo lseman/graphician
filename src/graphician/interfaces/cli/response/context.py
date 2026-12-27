@@ -111,6 +111,9 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
     metadata is excluded. Edges connect returned nodes only.
     """
     target = _required_str(params, "target")
+    mode = params.get("mode", "review")
+    if mode not in ("review", "debug", "implement"):
+        raise ValueError("mode must be review, debug, or implement")
     start = _resolve_node(graph, target)
     resolution: dict[str, Any] = {}
     seeds = [start] if start is not None else []
@@ -118,7 +121,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         # Exact IDs and qualified names must not silently become a different
         # symbol. Questions and ambiguous bare names can have several roots;
         # expose the retrieval evidence rather than claiming a unique match.
-        if len(target.split()) > 1 or ("::" not in target and not target.lstrip("+-").isdecimal()):
+        if "::" not in target and not target.lstrip("+-").isdecimal():
             from .search import context_seeds
 
             seeds, hits = context_seeds(graph, target, params, store=store)
@@ -263,14 +266,17 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         # Explicitly targeting one remains a way to inspect its potential callers.
         if placeholder_boundary or (depth >= max_hops and not report_hop_truncation):
             continue
-        # Two lazy passes prioritize resolved code over shared syntax and stubs.
+        # Lazy passes prioritize resolved code over shared syntax and stubs.
         # No complete hub neighborhood is allocated.
-        for deferred in (False, True):
+        # Implementation searches visit outgoing calls before other dependencies.
+        priorities = (0, 1, 2) if mode == "implement" else (1, 2)
+        for priority in priorities:
             outgoing = graph.out_neighbors(node_id) if direction in {"out", "both"} else ()
             incoming = graph.in_neighbors(node_id) if direction in {"in", "both"} else ()
-            for neighbor, traversed_edge, is_outgoing in chain(
-                ((n, e, True) for n, e in outgoing), ((n, e, False) for n, e in incoming),
-            ):
+            forward = ((n, e, True) for n, e in outgoing)
+            backward = ((n, e, False) for n, e in incoming)
+            neighbors = chain(backward, forward) if mode == "debug" else chain(forward, backward)
+            for neighbor, traversed_edge, is_outgoing in neighbors:
                 if edge_kinds is not None and traversed_edge.kind not in edge_kinds:
                     continue
                 candidate_node = graph.node(neighbor)
@@ -279,7 +285,8 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
                 boundary = (candidate_node.qualified_name.startswith(("call::", "type::", "stub::"))
                             or candidate_node.properties.get("_stub")
                             or candidate_node.properties.get("is_stub"))
-                if bool(boundary) != deferred:
+                preferred = mode == "implement" and is_outgoing and traversed_edge.kind == EdgeKind.CALLS
+                if (2 if boundary else 0 if preferred else 1) != priority:
                     continue
                 if node_filter is not None and not node_filter(candidate_node):
                     continue
@@ -350,7 +357,7 @@ def _minimal_context(graph: Graph, params: dict[str, Any], *,
         "operation": "minimal_context",
         **resolution,
         "target": start_node.qualified_name if start_node is not None else target,
-        "mode": params.get("mode", "review"),
+        "mode": mode,
         **({"direction": direction, "edge_kinds": sorted(kind.value for kind in edge_kinds)
             if edge_kinds is not None else None} if direction != "both" or edge_kinds is not None else {}),
         "nodes": nodes,

@@ -73,3 +73,39 @@ def test_external_stub_is_visible_without_bridging_its_users(name, properties):
     assert {node["qualified_name"] for node in direct["nodes"]} == {
         name, "file::a.py::owner", "file::b.py::unrelated",
     }
+
+
+@pytest.mark.parametrize("mode,first", [
+    ("review", "module"), ("debug", "caller"), ("implement", "callee"),
+])
+def test_mode_prioritizes_neighbors_under_limit(mode, first):
+    graph = Graph()
+    ids = {name: graph.add_node(Node.new(NodeKind.FUNCTION, name))
+           for name in ("root", "module", "caller", "callee")}
+    graph.add_edge(ids["root"], ids["module"], Edge.extracted(EdgeKind.IMPORTS))
+    graph.add_edge(ids["root"], ids["callee"], Edge.extracted(EdgeKind.CALLS))
+    graph.add_edge(ids["caller"], ids["root"], Edge.extracted(EdgeKind.CALLS))
+    result = _minimal_context(graph, {"target": "root", "mode": mode, "limit": 2})
+    assert [node["name"] for node in result["nodes"]] == ["root", first]
+
+
+def test_unknown_qualified_path_with_spaces_never_falls_back(monkeypatch):
+    def unexpected_search(*args, **kwargs):
+        pytest.fail("qualified names must resolve exactly")
+
+    monkeypatch.setattr("graphician.interfaces.cli.response.search.context_seeds", unexpected_search)
+    result = _minimal_context(make_graph(), {"target": "file::missing file.py::start"})
+    assert "target not found" in result["error"]
+
+
+def test_identifier_promotes_code_but_preserves_question_ranking(monkeypatch):
+    graph = Graph()
+    hits = []
+    for kind, name in [(NodeKind.DIAGRAM, "widget.svg"), (NodeKind.CLASS, "WidgetFactory")]:
+        graph.add_node(Node.new(kind, name).with_source(name, 1, 1))
+        hits.append({"qualified_name": name, "name": name, "kind": kind.value})
+
+    monkeypatch.setattr("graphician.analysis.search.hybrid_search",
+                        lambda *args, **kwargs: {"results": hits})
+    assert _minimal_context(graph, {"target": "widget"})["target"] == "WidgetFactory"
+    assert _minimal_context(graph, {"target": "widget diagram"})["target"] == "widget.svg"

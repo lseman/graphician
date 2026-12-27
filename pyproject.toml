@@ -27,6 +27,7 @@ dependencies = [
     "markdown-it-py>=3",
     "watchfiles>=1",
     "tomlkit>=0.13",
+    "fastjsonschema>=2.20",
 ]
 
 [project.scripts]

@@ -17,13 +17,22 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from functools import cache
 from typing import Any
+
+import fastjsonschema
 
 from ..cli.response import tool_response_cached
 from . import mcp_tools
 from .prompts import PROMPT_DEFINITIONS, PROMPT_HANDLERS
 
 logger = logging.getLogger(__name__)
+
+
+@cache
+def _tool_validator(name: str):
+    # Compile only trusted server schemas. Defaults belong to the dispatcher.
+    return fastjsonschema.compile(mcp_tools.TOOL_MAP[name]["inputSchema"], use_default=False)
 
 
 class GraphicianMCP:
@@ -135,6 +144,11 @@ class GraphicianMCP:
             return self._send_error(-32602, f"Unknown tool: {tool_name}", msg_id)
         if not isinstance(tool_params, dict):
             return self._send_error(-32602, "Tool arguments must be an object", msg_id)
+
+        try:
+            _tool_validator(tool_name)(tool_params)
+        except fastjsonschema.JsonSchemaValueException as exc:
+            return self._send_error(-32602, exc.message, msg_id)
 
         try:
             result = self._dispatch_tool(tool_name, tool_params)

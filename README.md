@@ -619,6 +619,11 @@ node and edge records from JSON bytes / 4; response metadata is additional.
 For repeated queries, use `graphician worker` or the MCP server to reuse the
 in-process graph and search indexes.
 
+When several neighbors compete for space, `mode=review` (the default) visits
+outgoing edges first, `mode=debug` visits incoming edges first, and
+`mode=implement` prioritizes outgoing calls. All modes respect direction and
+edge filters and defer unresolved placeholders.
+
 Targets can also be natural-language questions or ambiguous bare names:
 
 ```bash
@@ -630,6 +635,8 @@ behavior. Other targets use hybrid search to select up to `seed_limit` source-ba
 roots (default 3, maximum 10), admitted before their neighbors. Responses expose
 `query`, `resolution_method`, and `resolved_seeds` with scores and search evidence;
 these are ranked candidates rather than a claim of unique symbol resolution.
+For bare identifiers, a matching code symbol with a name starting with the
+query gets first place if it appears in the top ten search results.
 All roots share the node, edge, and token limits. Unknown qualified names and node
 IDs still return an error. `include_source` remains opt-in, and snippets come from
 the indexed snapshot. Resolution metadata is outside the node-and-edge budget.

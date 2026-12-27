@@ -24,6 +24,14 @@ def context_seeds(
 
     seed_limit = max(1, min(int(params.get("seed_limit", 3)), 10))
     results = hybrid_search(graph, query, limit=50, store=store)["results"]
+    # For bare identifiers, give one matching code symbol first place while
+    # preserving the other ranks, including documentation and diagrams.
+    if query.isidentifier():
+        for index, hit in enumerate(results[:10]):
+            if (hit["kind"] in {"function", "method", "class", "trait", "type"}
+                    and hit["name"].casefold().startswith(query.casefold())):
+                results = [hit, *results[:index], *results[index + 1:]]
+                break
     seeds: list[NodeId] = []
     hits: list[dict[str, Any]] = []
     for hit in results:

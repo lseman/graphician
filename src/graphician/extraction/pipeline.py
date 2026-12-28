@@ -181,6 +181,9 @@ def _compile_ignore_patterns(patterns: list[str]) -> list[_IgnoreRule]:
     """Compile raw .gitignore/.graphicianignore lines into matchers."""
     rules: list[_IgnoreRule] = []
     for raw in patterns:
+        # An unpaired final escape makes the entire ignore rule invalid.
+        if (len(raw) - len(raw.rstrip("\\"))) % 2:
+            continue
         negated = raw.startswith("!")
         pattern = raw[1:] if negated else raw
         anchored = pattern.startswith("/")

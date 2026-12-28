@@ -11,6 +11,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from .parameters import resolve_target
+
 logger = logging.getLogger(__name__)
 
 
@@ -122,7 +124,7 @@ def traverse_json(
     if not 0 <= max_depth <= 8 or token_budget < 0 or not 1 <= limit <= 500:
         raise ValueError("Invalid traversal limits")
     # Resolve target to node ID
-    seed = _resolve(graph, target)
+    seed = resolve_target(graph, target)
     if seed is None:
         return {
             "operation": "traverse",
@@ -214,7 +216,7 @@ def counterfactual_json(
     Returns:
         Counterfactual analysis with before/after reachability.
     """
-    target_id = _resolve(graph, target)
+    target_id = resolve_target(graph, target)
     if target_id is None:
         return {
             "operation": "counterfactual",
@@ -354,30 +356,6 @@ def file_snippet(path: str, max_lines: int = 200) -> str:
 
 
 # ── Internal helpers ───────────────────────────────────────────────
-
-
-def _resolve(graph, target: str) -> Any:
-    """Resolve a target string to a node ID.
-
-    Tries exact qname match, then name match.
-    """
-    # Try exact qname
-    nid = graph.find_by_qname(target) if hasattr(graph, "find_by_qname") else None
-    if nid is not None:
-        return nid
-
-    # Try as integer node ID
-    try:
-        return int(target)
-    except (ValueError, TypeError):
-        pass
-
-    # Try substring match
-    for node_id, node in graph.nodes():
-        if node.qualified_name == target or node.name == target:
-            return node_id
-
-    return None
 
 
 def _ids_match(node: Any, node_id: Any) -> bool:

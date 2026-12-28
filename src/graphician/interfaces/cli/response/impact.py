@@ -8,6 +8,8 @@ from __future__ import annotations
 from collections import deque
 from typing import Any
 
+from .parameters import resolve_target
+
 
 def handle_impact(graph, params: dict[str, Any]) -> dict[str, Any]:
     """Compute impact of a node on the rest of the graph.
@@ -26,7 +28,7 @@ def handle_impact(graph, params: dict[str, Any]) -> dict[str, Any]:
     if not target:
         return {"operation": "impact", "impacted": [], "total": 0}
 
-    nid = _resolve(graph, target)
+    nid = resolve_target(graph, target)
     if nid is None:
         return {
             "operation": "impact",
@@ -168,21 +170,6 @@ def hub_nodes_json(graph, limit: int = 25) -> dict[str, Any]:
 
 
 # ── Helpers ────────────────────────────────────────────────────────
-
-
-def _resolve(graph, target: str) -> Any:
-    """Resolve a target string to a node ID."""
-    nid = graph.find_by_qname(target) if hasattr(graph, "find_by_qname") else None
-    if nid is not None:
-        return nid
-
-    try:
-        return int(target)
-    except (ValueError, TypeError):
-        pass
-
-    matches = graph.find_by_name(target)
-    return matches[0] if matches else None
 
 
 def _out_ids(graph, node_id: Any) -> list[Any]:

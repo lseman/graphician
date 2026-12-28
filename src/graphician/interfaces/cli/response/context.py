@@ -14,23 +14,11 @@ from ....core.node import Node, NodeKind
 from ....extraction.on_demand import data_flow_graph, data_flow_owner
 from ....persistence.store import GraphStore
 from .formatting import DetailLevel
-from .parameters import _limit_param, _required_str, integer_param
+from .parameters import _limit_param, _required_str, integer_param, resolve_target
 
 
 def _resolve_node(graph: Graph, target: str) -> NodeId | None:
-    """Resolve an exact qname, integer ID, or unambiguous symbol name."""
-    exact = graph.find_by_qname(target)
-    if exact is not None:
-        return exact
-    try:
-        candidate = NodeId(int(target))
-    except (TypeError, ValueError):
-        candidate = None
-    if candidate is not None and graph.node(candidate) is not None:
-        return candidate
-
-    matches = graph.find_by_name(target)
-    return matches[0] if len(matches) == 1 else None
+    return resolve_target(graph, target, unique=True)
 
 
 def _data_flow_slice(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:

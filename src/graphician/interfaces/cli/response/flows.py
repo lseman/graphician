@@ -11,6 +11,7 @@ from typing import Any
 from ....analysis.reach_from_tests import nearest_tests
 from ....core.node import NodeKind
 from ....extraction.flows import flow_index
+from .parameters import resolve_target
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +150,7 @@ def handle_test_coverage(graph, db_path: str, params: dict[str, Any]) -> dict[st
         })
     elif target:
         # Coverage for a specific target
-        nid = _resolve(graph, target)
+        nid = resolve_target(graph, target)
         covered: list[dict[str, Any]] = []
         missing: list[dict[str, Any]] = []
 
@@ -197,21 +198,6 @@ def handle_test_coverage(graph, db_path: str, params: dict[str, Any]) -> dict[st
 
 
 # ── Helpers ────────────────────────────────────────────────────────
-
-
-def _resolve(graph, target: str) -> Any | None:
-    """Resolve a target string to a node ID."""
-    nid = graph.find_by_qname(target) if hasattr(graph, "find_by_qname") else None
-    if nid is not None:
-        return nid
-    try:
-        return int(target)
-    except (ValueError, TypeError):
-        pass
-    for node_id, node in graph.nodes():
-        if node.qualified_name == target or node.name == target:
-            return node_id
-    return None
 
 
 def _ids_match(node: Any, node_id: Any) -> bool:

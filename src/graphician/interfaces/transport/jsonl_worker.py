@@ -171,7 +171,9 @@ def _handle_query(request: dict[str, Any]) -> dict[str, Any]:
 
 def _handle_refresh(request: dict[str, Any]) -> dict[str, Any]:
     db = request.get("db")
-    root = request.get("root") or "."
+    root = request.get("root")
+    if root is None:
+        root = "."
     if not isinstance(db, str) or not db:
         raise ValueError("refresh.db must be a non-empty string")
     if not isinstance(root, str) or not root:

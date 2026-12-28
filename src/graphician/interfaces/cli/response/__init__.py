@@ -221,7 +221,7 @@ def _dispatch(
                 graph,
                 _required_str(params, "target"),
                 params.get("direction", "out"),
-                _limit_param(params, 5),
+                int(params["max_depth"]) if "max_depth" in params else _limit_param(params, 5),
             ),
             detail,
         ),

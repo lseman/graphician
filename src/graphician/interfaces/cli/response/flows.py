@@ -53,12 +53,12 @@ def handle_flows(graph, params: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[str, Any]:
-    """Find flows affected by recent changes.
+    """Find flows containing explicit targets or affected by recent changes.
 
     Args:
         graph: The code graph.
         db_path: Path to the database.
-        params: Parameters (base, limit).
+        params: Parameters (targets, base, limit).
 
     Returns:
         Affected flows with base and hits.
@@ -67,6 +67,25 @@ def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[s
 
     base = params.get("base", "HEAD~1")
     limit = int(params.get("limit", 10))
+
+    if "targets" in params:
+        targets = params["targets"]
+        if isinstance(targets, str):
+            targets = [targets]
+        if not isinstance(targets, list) or not all(isinstance(t, str) for t in targets):
+            raise ValueError("targets must be a symbol or a list of symbols")
+        seeds = {resolve_target(graph, target, unique=True) for target in targets}
+        seeds.discard(None)
+        hits = [
+            {"qualified_name": flow.qualified_name, "entry": flow.properties.get("entry_qualified_name")}
+            for flow in flow_index(graph).flows if seeds.intersection(flow.members)
+        ] if seeds else []
+        return {
+            "operation": "affected_flows",
+            "base": None,
+            "hits": hits[:max(0, limit)],
+            "total": len(hits),
+        }
 
     analysis = analysis_for_params(graph, db_path, params)
     payload = analysis.get("affected_flows", {

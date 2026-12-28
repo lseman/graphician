@@ -618,13 +618,23 @@ def cmd_architecture(args: argparse.Namespace) -> None:
     store.close()
 
 
+def _print_collections(result: dict, top: int | None) -> None:
+    """Limit each top-level list independently, retaining aggregate fields."""
+    if top is not None:
+        result = {
+            key: value[:max(0, top)] if isinstance(value, list) else value
+            for key, value in result.items()
+        }
+    print(json.dumps(result, indent=2))
+
+
 def cmd_communities(args: argparse.Namespace) -> None:
     """Community detection."""
     store = _load_store(args)
     graph = store.load_graph()
 
     result = detect_communities(graph, algorithm=args.algorithm)
-    print(json.dumps(result, indent=2))
+    _print_collections(result, args.top)
     store.close()
 
 
@@ -828,7 +838,7 @@ def cmd_graph_diff(args: argparse.Namespace) -> None:
     with _load_store(args) as store:
         base = args.base_pos or args.base
         head = args.head_pos or args.head
-        print(json.dumps(graph_diff(store.load_graph_at(base), store.load_graph_at(head)), indent=2))
+        _print_collections(graph_diff(store.load_graph_at(base), store.load_graph_at(head)), args.top)
 
 
 def cmd_snapshot_diff(args: argparse.Namespace) -> None:
@@ -839,7 +849,7 @@ def cmd_snapshot_diff(args: argparse.Namespace) -> None:
     else:
         raise ValueError("snapshot-diff expects HEAD_DB or BASE_DB HEAD_DB")
     with GraphStore(base_db) as base, GraphStore(head_db) as head:
-        print(json.dumps(graph_diff(base.load_graph(), head.load_graph()), indent=2))
+        _print_collections(graph_diff(base.load_graph(), head.load_graph()), args.top)
 
 
 def cmd_snapshots(args: argparse.Namespace) -> None:

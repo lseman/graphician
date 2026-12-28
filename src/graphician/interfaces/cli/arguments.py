@@ -160,7 +160,7 @@ def create_parser() -> argparse.ArgumentParser:
     # communities
     comm_p = subparsers.add_parser("communities", help="Community detection")
     comm_p.add_argument("--algorithm", default="louvain", choices=["louvain", "leiden", "infomap"])
-    comm_p.add_argument("--top", type=int, default=20)
+    comm_p.add_argument("--top", type=int, help="Maximum entries per list (default: all)")
 
     # bridge-nodes
     bridge_p = subparsers.add_parser("bridge-nodes", help="Find bridge/chokepoint nodes")
@@ -274,11 +274,11 @@ def create_parser() -> argparse.ArgumentParser:
     diff_p.add_argument("head_pos", nargs="?")
     diff_p.add_argument("--base", default="HEAD~1")
     diff_p.add_argument("--head", default="HEAD")
-    diff_p.add_argument("--top", type=int, default=50)
+    diff_p.add_argument("--top", type=int, help="Maximum entries per list (default: all)")
 
     snapshot_p = subparsers.add_parser("snapshot-diff", help="Diff two graph databases")
     snapshot_p.add_argument("databases", nargs="+")
-    snapshot_p.add_argument("--top", type=int, default=50)
+    snapshot_p.add_argument("--top", type=int, help="Maximum entries per list (default: all)")
 
     subparsers.add_parser("snapshots", help="List stored graph snapshots")
     subparsers.add_parser("rebuild-fts", help="Rebuild the FTS index")

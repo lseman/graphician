@@ -127,7 +127,7 @@ def _get_trigram_index(graph: Graph, *, scoring_only: bool = False) -> dict[str,
             label = node.normalized_name or node.name.lower()
             row = (label, label.rstrip("()"), " ".join(_search_tokens(node.name)),
                    (node.source_uri or "").lower(),
-                   node.normalized_qname or _normalize_identifier(node.qualified_name),
+                   getattr(node, "normalized_qname", None) or _normalize_identifier(node.qualified_name),
                    str(_nid).lower())
             fields[_nid.value] = row
             sort_fields[_nid.value] = (

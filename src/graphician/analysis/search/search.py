@@ -47,7 +47,7 @@ def ranked_search(
         # Add specific reason based on match quality
         qn = _normalize_identifier(query)
         if qn and qn in (
-            node.normalized_qname or _normalize_identifier(node.qualified_name)
+            getattr(node, "normalized_qname", None) or _normalize_identifier(node.qualified_name)
         ):
             reasons.append("qname_match")
         if node.name.lower() == qn:

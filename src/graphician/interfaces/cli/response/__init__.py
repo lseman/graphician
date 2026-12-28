@@ -178,7 +178,7 @@ def _dispatch(
                 graph,
                 _required_str(params, "target"),
                 params.get("direction", "both"),
-                integer_param(params, "max_depth", 3, maximum=8),
+                integer_param(params, "max_depth" if "max_depth" in params else "max_hops", 3, maximum=8),
                 integer_param(params, "token_budget", 1200),
                 limit=integer_param(params, "limit", 50, minimum=1, maximum=500),
             ),

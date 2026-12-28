@@ -630,7 +630,7 @@ def cmd_bridge_nodes(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = find_bridge_nodes(graph)
+    result = find_bridge_nodes(graph, top=max(0, args.top))
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -640,7 +640,7 @@ def cmd_god_nodes(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = find_god_nodes(graph)
+    result = find_god_nodes(graph, top=max(0, args.top))
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -650,7 +650,7 @@ def cmd_cycles(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = find_cycles(graph)
+    result = find_cycles(graph, max_cycles=max(0, args.top))
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -661,6 +661,7 @@ def cmd_articulation(args: argparse.Namespace) -> None:
     graph = store.load_graph()
 
     result = find_articulation_points(graph)
+    result["articulation_points"] = result["articulation_points"][:max(0, args.top)]
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -671,6 +672,7 @@ def cmd_large_functions(args: argparse.Namespace) -> None:
     graph = store.load_graph()
 
     result = find_large_functions(graph, min_lines=args.min_lines)
+    result["large_functions"] = result["large_functions"][:max(0, args.top)]
     print(json.dumps(result, indent=2))
     store.close()
 
@@ -714,7 +716,7 @@ def cmd_motifs(args: argparse.Namespace) -> None:
     store = _load_store(args)
     graph = store.load_graph()
 
-    result = _motifs(graph, {"built_in": args.pattern})
+    result = _motifs(graph, {"built_in": args.pattern, "limit": max(0, args.limit)})
     print(json.dumps(result, indent=2))
     store.close()
 

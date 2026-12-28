@@ -219,7 +219,7 @@ def create_parser() -> argparse.ArgumentParser:
             defaults["base"] = "HEAD~1"
             operation_p.add_argument("--base")
         if name in {"affected-flows", "blast-radius", "core", "gaps", "diagnostics", "surprises", "suggested-questions"}:
-            operation_p.add_argument("--top", type=int)
+            operation_p.add_argument("--top", dest="limit", type=int, metavar="TOP")
         if name == "traverse":
             defaults["direction"] = "both"
             operation_p.add_argument("--direction")

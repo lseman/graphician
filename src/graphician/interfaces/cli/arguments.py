@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 
 from ...extraction.languages import Language
 
@@ -56,6 +57,18 @@ GENERIC_OPERATIONS = {
     "token-savings": "Estimate token savings",
     "token-benchmark": "Compare retrieval token costs",
 }
+
+
+def _json_object(raw: str) -> str:
+    """Validate --params while preserving the CLI handlers' string input."""
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise argparse.ArgumentTypeError(f"invalid JSON at column {error.colno}: {error.msg}") from error
+    if not isinstance(value, dict):
+        raise argparse.ArgumentTypeError("expected a JSON object")
+    return raw
+
 
 def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -210,7 +223,7 @@ def create_parser() -> argparse.ArgumentParser:
         operation_p = subparsers.add_parser(name, help=help_text, argument_default=argparse.SUPPRESS)
         defaults: dict[str, object] = {}
         operation_p.set_defaults(operation_defaults=defaults)
-        operation_p.add_argument("--params", default="{}", help="JSON operation parameters")
+        operation_p.add_argument("--params", type=_json_object, default="{}", help="JSON operation parameters")
         if name in {"traverse", "rename-preview"}:
             operation_p.add_argument("target")
         if name == "rename-preview":
@@ -311,7 +324,7 @@ def create_parser() -> argparse.ArgumentParser:
     # tool
     tool_p = subparsers.add_parser("tool", help="JSON tool interface")
     tool_p.add_argument("operation", help="Operation name")
-    tool_p.add_argument("--params", help="JSON parameters", default="{}")
+    tool_p.add_argument("--params", type=_json_object, help="JSON parameters", default="{}")
 
     # mcp-server
     subparsers.add_parser("mcp-server", help="Start MCP server")

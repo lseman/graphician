@@ -214,9 +214,9 @@ def export_graphml(graph, output: str) -> dict[str, Any]:
     lines.append("  </graph>")
     lines.append("</graphml>")
 
-    xml = "\n".join(lines)
+    xml = "\n".join(lines).encode("utf-8")
     try:
-        with open(output, "w", encoding="utf-8") as f:
+        with open(output, "wb") as f:
             f.write(xml)
     except OSError as exc:
         return {"operation": "export_graphml", "output": output, "format": "graphml",

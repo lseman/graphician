@@ -52,7 +52,7 @@ def _apply_guardrails(
 ) -> dict[str, Any]:
     """Apply pagination and graph_summary to response."""
     default_limit = {"minimal": 10, "standard": 50, "full": 200}.get(detail, 50)
-    offset = int(params.get("offset", 0))
+    offset = max(0, int(params.get("offset", 0)))
     limit = min(
         max(int(params.get("response_limit", params.get("page_limit", default_limit))), 1),
         HARD_LIMIT,

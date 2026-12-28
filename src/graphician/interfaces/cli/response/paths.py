@@ -7,7 +7,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....core.edge import EdgeKind
 from .parameters import resolve_target
+
+_STRUCTURAL = (
+    EdgeKind.DEFINES, EdgeKind.CALLS, EdgeKind.IMPORTS, EdgeKind.INHERITS,
+    EdgeKind.IMPLEMENTS, EdgeKind.DATA_FLOW, EdgeKind.READS_WRITES, EdgeKind.TESTED_BY,
+    EdgeKind.MEMBER_OF, EdgeKind.ENTRY_OF, EdgeKind.DEPENDS_ON,
+)
 
 
 def handle_paths(graph, params: dict[str, Any]) -> dict[str, Any]:
@@ -34,7 +41,11 @@ def handle_paths(graph, params: dict[str, Any]) -> dict[str, Any]:
     limit = int(params.get("limit", 10))
 
     from ....analysis.paths import PathQuery, find_top_paths
-    paths = find_top_paths(graph, PathQuery(from_id=from_id, to_id=to_id, max_hops=max_hops), limit=limit)
+    query = PathQuery(
+        from_id=from_id, to_id=to_id, max_hops=max_hops,
+        edge_kinds=_STRUCTURAL if params.get("structural_only") is True else None,
+    )
+    paths = find_top_paths(graph, query, limit=limit)
 
     result_paths: list[dict[str, Any]] = []
     for path in paths:

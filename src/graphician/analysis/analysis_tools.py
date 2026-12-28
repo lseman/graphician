@@ -109,11 +109,13 @@ def find_articulation_points(
 def find_god_nodes(
     graph: Graph,
     top: int = 20,
+    *,
+    seed: NodeId | None = None,
 ) -> dict[str, Any]:
     """Top nodes by PageRank, filtered to exclude synthetic noise."""
-    from .centrality import is_rank_noise, pagerank
+    from .centrality import is_rank_noise, pagerank, personalized_pagerank
 
-    scores = pagerank(graph, damping=0.85)
+    scores = pagerank(graph) if seed is None else personalized_pagerank(graph, [(seed, 1.0)])
 
     gods: list[dict[str, Any]] = []
     for nid, score in sorted(scores.items(), key=lambda x: x[1], reverse=True):
@@ -157,15 +159,11 @@ def find_large_functions(
 def find_counterfactual(
     graph: Graph,
     target_qname: str,
+    *,
+    direction: str = "both",
+    max_depth: int = 5,
 ) -> dict[str, Any]:
-    """What breaks if a node or edge is removed?
-
-    Simulates removal and reports:
-    - Nodes that become unreachable
-    - Broken paths
-    - Affected flows
-    """
-    from .graph_algorithms import _to_nx
+    """Report incident links and neighbors lost in a bounded directional walk."""
     from .utilities import _qname_or_placeholder
 
     target_id = graph.find_by_qname(target_qname)
@@ -176,36 +174,34 @@ def find_counterfactual(
     if node is None:
         return {"error": f"Node not found: {target_qname}"}
 
-    nx_graph = _to_nx(graph)
-    original_reachable = set(nx_graph.nodes())
+    if direction not in {"in", "out", "both"} or max_depth < 0:
+        raise ValueError("Invalid counterfactual direction or depth")
+    neighbors = []
+    if direction in ("in", "both"):
+        neighbors.append(graph.in_neighbors)
+    if direction in ("out", "both"):
+        neighbors.append(graph.out_neighbors)
 
-    # Remove the node and find what becomes unreachable
-    nx_graph.remove_node(target_id.value)
-    if original_reachable:
-        new_reachable = set(nx_graph.nodes())
-        affected = original_reachable - new_reachable
-    else:
-        affected = set()
-
-    # Find incoming edges that are broken
-    broken_incoming: list[dict[str, Any]] = []
-    for _, src, dst, edge in graph.edges():
-        if dst.value == target_id.value:
-            src_node = graph.node(src)
-            broken_incoming.append({
-                "source": src_node.qualified_name if src_node else "?",
-                "edge_kind": edge.kind.value,
-            })
-
-    # Find outgoing edges that are broken
-    broken_outgoing: list[dict[str, Any]] = []
-    for _, src, dst, edge in graph.edges():
-        if src.value == target_id.value:
-            dst_node = graph.node(dst)
-            broken_outgoing.append({
-                "target": dst_node.qualified_name if dst_node else "?",
-                "edge_kind": edge.kind.value,
-            })
+    # Dropping every first-hop link disconnects the entire reachable set.
+    seen = {target_id}
+    frontier = {target_id}
+    for _ in range(max_depth):
+        frontier = {
+            peer for current in frontier for adjacent in neighbors
+            for peer, _edge in adjacent(current) if peer not in seen
+        }
+        if not frontier:
+            break
+        seen.update(frontier)
+    affected = sorted(peer.value for peer in seen if peer != target_id)
+    broken_incoming = [
+        {"source": _qname_or_placeholder(graph, src.value), "edge_kind": edge.kind.value}
+        for src, edge in graph.in_neighbors(target_id)
+    ] if direction in ("in", "both") else []
+    broken_outgoing = [
+        {"target": _qname_or_placeholder(graph, dst.value), "edge_kind": edge.kind.value}
+        for dst, edge in graph.out_neighbors(target_id)
+    ] if direction in ("out", "both") else []
 
     return {
         "target": target_qname,
@@ -213,7 +209,7 @@ def find_counterfactual(
         "affected_node_count": len(affected),
         "affected_nodes": [
             _qname_or_placeholder(graph, nid)
-            for nid in sorted(affected)[:50]
+            for nid in affected[:50]
         ],
         "broken_incoming_edges": broken_incoming,
         "broken_outgoing_edges": broken_outgoing,

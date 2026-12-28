@@ -190,7 +190,7 @@ def create_parser() -> argparse.ArgumentParser:
     # counterfactual
     cf_p = subparsers.add_parser("counterfactual", help="What breaks if removed?")
     cf_p.add_argument("target", help="Target symbol")
-    cf_p.add_argument("--direction", default="out")
+    cf_p.add_argument("--direction", choices=["in", "out", "both"], default="out")
     cf_p.add_argument("--max-depth", type=int, default=5)
 
     # context (minimal_context)

@@ -505,18 +505,18 @@ def cmd_impact(args: argparse.Namespace) -> None:
 
 def cmd_paths(args: argparse.Namespace) -> None:
     """Find paths between symbols."""
-    store = _load_store(args)
-    graph = store.load_graph()
+    with _load_store(args) as store:
+        graph = store.load_graph()
 
     result = handle_paths(graph, {
         "from": args.source,
         "to": args.target,
         "max_hops": args.max_hops,
         "limit": args.top,
+        "structural_only": args.structural_only,
     })
 
     print(json.dumps(result, indent=2))
-    store.close()
 
 
 def cmd_callers(args: argparse.Namespace) -> None:
@@ -650,12 +650,18 @@ def cmd_bridge_nodes(args: argparse.Namespace) -> None:
 
 def cmd_god_nodes(args: argparse.Namespace) -> None:
     """Find god nodes."""
-    store = _load_store(args)
-    graph = store.load_graph()
+    with contextlib.closing(_load_store(args)) as store:
+        graph = store.load_graph()
 
-    result = find_god_nodes(graph, top=max(0, args.top))
+    from .response.parameters import resolve_target
+
+    seed = None
+    if args.seed is not None:
+        seed = resolve_target(graph, args.seed, unique=True)
+        if seed is None:
+            raise SystemExit(f"Unknown or ambiguous PageRank seed: {args.seed}")
+    result = find_god_nodes(graph, top=max(0, args.top), seed=seed)
     print(json.dumps(result, indent=2))
-    store.close()
 
 
 def cmd_cycles(args: argparse.Namespace) -> None:
@@ -702,12 +708,13 @@ def cmd_dead_code(args: argparse.Namespace) -> None:
 
 def cmd_counterfactual(args: argparse.Namespace) -> None:
     """Counterfactual analysis."""
-    store = _load_store(args)
-    graph = store.load_graph()
+    with _load_store(args) as store:
+        graph = store.load_graph()
 
-    result = find_counterfactual(graph, args.target)
+    if args.max_depth < 0:
+        raise SystemExit("--max-depth must be nonnegative")
+    result = find_counterfactual(graph, args.target, direction=args.direction, max_depth=args.max_depth)
     print(json.dumps(result, indent=2))
-    store.close()
 
 
 def cmd_context(args: argparse.Namespace) -> None:

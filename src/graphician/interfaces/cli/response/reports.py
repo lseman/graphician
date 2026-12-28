@@ -172,15 +172,10 @@ def export_graphml(graph, output: str) -> dict[str, Any]:
     Returns:
         Export result dict.
     """
-    from ....analysis.communities import detect_communities
+    from ....analysis.communities import louvain
 
-    communities = detect_communities(graph)
-    comm_map: dict[int, int] = {}
-    for comm in communities.get("communities", []):
-        for item in comm.get("nodes", []):
-            node_id = graph.find_by_qname(item.get("qualified_name", ""))
-            if node_id is not None:
-                comm_map[node_id] = comm.get("id", 0)
+    # Community reports contain only a sample of each group's members.
+    comm_map = louvain(graph)
 
     lines: list[str] = []
     lines.append('<?xml version="1.0" encoding="UTF-8"?>')

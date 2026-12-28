@@ -376,51 +376,6 @@ def _detect_communities(graph) -> dict[Any, int]:
     return leiden_with_options(graph, CommunityOptions())
 
 
-def _find_cycles(graph, limit: int = 100) -> list[dict[str, Any]]:
-    """Find simple cycles using DFS."""
-    adj: dict[Any, set] = {}
-    for _, src, dst, _ in graph.edges():
-        adj.setdefault(src, set()).add(dst)
-
-    cycles: list[dict[str, Any]] = []
-    visited: set[Any] = set()
-
-    def _dfs(node: Any, path: list[Any]) -> None:
-        if len(cycles) >= limit:
-            return
-        for neighbor in adj.get(node, set()):
-            if neighbor in path:
-                cycle_start = path.index(neighbor)
-                cycle = path[cycle_start:]
-                members = []
-                for nid in cycle:
-                    n = graph.node(nid) if hasattr(graph, "node") else None
-                    if n is None:
-                        for _, nd in graph.nodes():
-                            if _ids_match(nd, nid):
-                                n = nd
-                                break
-                    if n:
-                        members.append(n.qualified_name)
-                if members:
-                    cycles.append({
-                        "length": len(cycle),
-                        "members": members,
-                    })
-            elif neighbor not in visited:
-                visited.add(neighbor)
-                _dfs(neighbor, [*path, neighbor])
-
-    for nid, _node in graph.nodes():
-        if nid not in visited:
-            visited.add(nid)
-            _dfs(nid, [nid])
-            if len(cycles) >= limit:
-                break
-
-    return cycles
-
-
 def _ids_match(node: Any, node_id: Any) -> bool:
     """Check if a node matches a node ID."""
     if not hasattr(node, "id"):

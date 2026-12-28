@@ -226,7 +226,7 @@ def _dispatch(
             detail,
         ),
         "motifs": lambda: _compact_for_detail(_motifs(graph, params), detail),
-        "dedup": lambda: _compact_for_detail(_dedup(graph), detail),
+        "dedup": lambda: _compact_for_detail(_dedup(graph, params), detail),
         "patterns": lambda: _compact_for_detail(_patterns(graph), detail),
         "control_flow": lambda: _compact_for_detail(
             handle_control_flow(graph, params), detail
@@ -403,10 +403,21 @@ def _motifs(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _dedup(graph: Graph) -> dict[str, Any]:
-    from ....analysis.dedup import deduplicate_nodes
+def _dedup(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
+    from ....analysis.dedup import DedupOptions, deduplicate_nodes
 
-    return {"operation": "dedup", **deduplicate_nodes(graph.clone())}
+    def score(key: str, default: float) -> float:
+        value = params.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise ValueError(f"{key} must be a number between 0 and 1")
+        return float(value)
+
+    options = DedupOptions(
+        jw_threshold=score("threshold", DedupOptions.jw_threshold),
+        community_boost=score("community_boost", DedupOptions.community_boost),
+    )
+
+    return {"operation": "dedup", **deduplicate_nodes(graph.clone(), options)}
 
 
 def _patterns(graph: Graph) -> dict[str, Any]:

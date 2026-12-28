@@ -69,6 +69,8 @@ def main() -> None:
     """Entry point for the graphician CLI."""
     parser = create_parser()
     args = parser.parse_args()
+    if args.command == "risk" and args.base and not 1 <= args.top <= 500:
+        parser.error("risk --top must be between 1 and 500 when using --base")
     if args.command != "install" and args.db is None:
         args.db = "graphician.db"
 

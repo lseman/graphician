@@ -6,6 +6,7 @@ Mirrors the Rust ``search.rs`` module.
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING, Any
 
 from ....core.graph import Graph
@@ -85,9 +86,28 @@ def handle_search(graph, params: dict[str, Any], store=None) -> dict[str, Any]:
 
     from ....analysis.search import hybrid_search
 
-    result = hybrid_search(graph, query, limit=limit, store=store)
-    return {"operation": "search", "hits": result["results"],
-            "total": len(result["results"])}
+    label = params.get("label")
+    path = params.get("file_pattern")
+    try:
+        name = re.compile(params["name_pattern"]) if "name_pattern" in params else None
+    except re.error as exc:
+        raise ValueError(f"invalid name_pattern: {exc}") from exc
+
+    # Widen only filtered queries when the first ranked page has too few matches.
+    depth = max(0, limit)
+    while True:
+        rows = hybrid_search(graph, query, limit=depth, store=store)["results"]
+        hits = [
+            row for row in rows
+            if (label is None or row["kind"] == label)
+            and (path is None or (row["source_uri"] and fnmatchcase(row["source_uri"], path)))
+            and (name is None or name.search(row["name"]))
+        ]
+        if len(hits) >= limit or len(rows) < depth or depth >= graph.node_count():
+            break
+        depth = min(graph.node_count(), max(50, depth * 2))
+    hits = hits[:max(0, limit)]
+    return {"operation": "search", "hits": hits, "total": len(hits)}
 
 
 def handle_context_pack(graph, params: dict[str, Any], store=None) -> dict[str, Any]:

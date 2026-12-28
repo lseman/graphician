@@ -731,6 +731,8 @@ def cmd_detect_changes(args: argparse.Namespace) -> None:
     patch = sys.stdin.read() if not sys.stdin.isatty() else ""
     params = {"base": args.base or "HEAD~1", "max_depth": args.max_depth,
               "mode": args.mode}
+    if args.brief:
+        params.update(detail_level="minimal", no_hints=True)
     if patch:
         params["diff"] = patch
     print(json.dumps(tool_response(str(args.db), "detect_changes", params), indent=2))

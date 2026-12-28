@@ -118,7 +118,8 @@ def _nearby_definitions(graph: Graph, name: str, anchor: NodeId) -> tuple[list[N
     definitions = _definitions(graph, name)
     if not definitions:
         return [], ""
-    calls, defines = set(), set()
+    calls: set[NodeId] = set()
+    defines: set[NodeId] = set()
     for neighbor, edge in graph.out_neighbors(anchor):
         if neighbor not in definitions or edge.kind not in {EdgeKind.CALLS, EdgeKind.DEFINES}:
             continue

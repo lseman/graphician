@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 
 from ...extraction.languages import Language
 
@@ -57,6 +58,14 @@ GENERIC_OPERATIONS = {
     "token-savings": "Estimate token savings",
     "token-benchmark": "Compare retrieval token costs",
 }
+
+
+def _count(raw: str) -> int:
+    """Accept counts representable as native sequence lengths."""
+    value = int(raw)
+    if not 0 <= value <= sys.maxsize:
+        raise argparse.ArgumentTypeError(f"expected an integer from 0 to {sys.maxsize}")
+    return value
 
 
 def _json_object(raw: str) -> str:
@@ -135,8 +144,8 @@ def create_parser() -> argparse.ArgumentParser:
     paths_p = subparsers.add_parser("paths", help="Find paths between symbols")
     paths_p.add_argument("source", help="Source symbol")
     paths_p.add_argument("target", help="Target symbol")
-    paths_p.add_argument("--max-hops", type=int, default=5)
-    paths_p.add_argument("--top", type=int, default=10)
+    paths_p.add_argument("--max-hops", type=_count, default=5)
+    paths_p.add_argument("--top", type=_count, default=10)
     paths_p.add_argument("--structural-only", action="store_true")
 
     # callers
@@ -149,7 +158,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     # flows
     flows_p = subparsers.add_parser("flows", help="List execution flows")
-    flows_p.add_argument("--top", type=int, default=20)
+    flows_p.add_argument("--top", type=_count, default=20)
 
     # architecture
     architecture_p = subparsers.add_parser("architecture", help="Architecture overview")
@@ -214,7 +223,7 @@ def create_parser() -> argparse.ArgumentParser:
     # risk
     risk_p = subparsers.add_parser("risk", help="Risk assessment")
     risk_p.add_argument("--base", help="Git base reference")
-    risk_p.add_argument("--top", type=int, default=25)
+    risk_p.add_argument("--top", type=_count, default=25)
 
     # test-coverage
     coverage_p = subparsers.add_parser("test-coverage", help="Test coverage analysis")

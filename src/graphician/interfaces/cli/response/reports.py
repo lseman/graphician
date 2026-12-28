@@ -223,18 +223,16 @@ def export_graphml(graph, output: str) -> dict[str, Any]:
     try:
         with open(output, "w", encoding="utf-8") as f:
             f.write(xml)
-        written = True
-        size = len(xml)
-    except OSError:
-        written = False
-        size = 0
+    except OSError as exc:
+        return {"operation": "export_graphml", "output": output, "format": "graphml",
+                "written": False, "size": 0, "error": str(exc)}
 
     return {
         "operation": "export_graphml",
         "output": output,
         "format": "graphml",
-        "written": written,
-        "size": size,
+        "written": True,
+        "size": len(xml),
     }
 
 

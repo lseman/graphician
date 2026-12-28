@@ -415,7 +415,11 @@ TOOL_DEFS = [
         "Export the full graph as GraphML XML for external visualization or analysis.",
         {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "output": {"type": "string", "minLength": 1,
+                           "description": "Destination file path. An existing file will be overwritten."},
+            },
+            "required": ["output"],
         },
     ),
 

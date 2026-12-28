@@ -151,7 +151,9 @@ def _handle_ping(request: dict[str, Any]) -> dict[str, Any]:
 def _handle_query(request: dict[str, Any]) -> dict[str, Any]:
     db = request.get("db")
     operation = request.get("operation")
-    params = request.get("params") or {}
+    params = request.get("params")
+    if params is None:
+        params = {}
     if not isinstance(db, str) or not db:
         raise ValueError("query.db must be a non-empty string")
     if not isinstance(operation, str) or not operation:

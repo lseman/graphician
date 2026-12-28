@@ -265,10 +265,10 @@ def large_functions_json(graph, min_lines: int = 80, limit: int = 50) -> dict[st
     large = []
     for _, node in graph.nodes():
         if node.kind in ("function", "method") or str(node.kind) in ("FUNCTION", "METHOD"):
-            length = 0
+            length = node.properties.get("line_count", 0)
             if node.line_start is not None and node.line_end is not None:
                 length = node.line_end - node.line_start
-            if length >= min_lines:
+            if isinstance(length, (int, float)) and length >= min_lines:
                 large.append({
                     "qualified_name": node.qualified_name,
                     "kind": str(node.kind),

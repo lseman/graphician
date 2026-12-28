@@ -138,7 +138,9 @@ def find_large_functions(
     large: list[dict[str, Any]] = []
     for _nid, node in graph.nodes():
         if node.kind in (NodeKind.FUNCTION, NodeKind.METHOD):
-            lines = node.properties.get("line_count", 0)
+            lines = node.properties.get("line_count")
+            if lines is None and node.line_start is not None and node.line_end is not None:
+                lines = node.line_end - node.line_start
             if isinstance(lines, (int, float)) and lines >= min_lines:
                 large.append({
                     "qualified_name": node.qualified_name,

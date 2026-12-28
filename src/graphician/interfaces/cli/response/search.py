@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from ....core.graph import Graph
 from ....core.id import NodeId
 from ....core.node import NodeKind
+from .parameters import resolve_target
 
 if TYPE_CHECKING:
     from ....persistence.store import GraphStore
@@ -114,13 +115,7 @@ def find_related_json(graph, target: str, line: int | None = None, limit: int = 
     Returns:
         Related nodes.
     """
-    nid = graph.find_by_qname(target) if hasattr(graph, "find_by_qname") else None
-    if nid is None:
-        for node_id, node in graph.nodes():
-            if node.qualified_name == target:
-                nid = node_id
-                break
-
+    nid = resolve_target(graph, target, unique=True)
     if nid is None:
         return {"operation": "find_related", "related": [], "total": 0}
 

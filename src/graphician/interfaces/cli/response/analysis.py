@@ -5,7 +5,7 @@ Mirrors the Rust ``analysis.rs`` module.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any
 
 from ....core.edge import Confidence
@@ -297,7 +297,6 @@ def diagnostics_json(db_path: str, limit: int = 25) -> dict[str, Any]:
         Health diagnostics with warnings and metrics.
     """
     from ....persistence.store import GraphStore
-    from .impact import hub_nodes_json
 
     store = GraphStore(db_path)
     try:
@@ -308,12 +307,12 @@ def diagnostics_json(db_path: str, limit: int = 25) -> dict[str, Any]:
         warnings: list[dict[str, Any]] = []
         health = "healthy"
 
-        # Check for dead code
-        dead = _find_dead_code(graph, 100)
-        if len(dead) > 10:
+        degrees = Counter(endpoint for _, src, dst, _ in graph.edges() for endpoint in (src, dst))
+        isolated = sum(nid not in degrees and node.kind != "file" for nid, node in graph.nodes())
+        if isolated > 10:
             warnings.append({
                 "kind": "dead_code",
-                "message": f"{len(dead)} potentially dead nodes detected",
+                "message": f"{isolated} potentially dead nodes detected",
             })
 
         # Check for large functions
@@ -325,11 +324,11 @@ def diagnostics_json(db_path: str, limit: int = 25) -> dict[str, Any]:
             })
 
         # Check for god nodes
-        god = hub_nodes_json(graph, limit)
-        if god["hits"]:
+        hubs = sum(degree > 50 for degree in degrees.values())
+        if hubs:
             warnings.append({
                 "kind": "high_degree_nodes",
-                "message": f"{len(god['hits'])} nodes with degree > 50",
+                "message": f"{hubs} nodes with degree > 50",
             })
 
         if warnings:
@@ -420,26 +419,6 @@ def _find_cycles(graph, limit: int = 100) -> list[dict[str, Any]]:
                 break
 
     return cycles
-
-
-def _find_dead_code(graph, limit: int = 100) -> list[dict[str, Any]]:
-    """Find nodes with no incoming or outgoing edges."""
-    connected: set[Any] = set()
-    for _, src, dst, _ in graph.edges():
-        connected.add(src)
-        connected.add(dst)
-
-    dead = []
-    for nid, node in graph.nodes():
-        if nid not in connected and node.kind not in ("file",):
-            dead.append({
-                "qualified_name": node.qualified_name,
-                "kind": str(node.kind),
-                "source_uri": node.source_uri,
-            })
-            if len(dead) >= limit:
-                break
-    return dead
 
 
 def _ids_match(node: Any, node_id: Any) -> bool:

@@ -257,14 +257,14 @@ class Graph:
             if src in (loser, winner):
                 continue
             _, _, edge = self._edges[eid]
-            if not self._has_edge_kind(src, winner, edge.kind):
+            if not self._has_equivalent_edge(src, winner, edge):
                 self.add_edge(NodeId(src), NodeId(winner), edge)
 
         for dst, eid in self._out.get(loser, []):
             if dst in (loser, winner):
                 continue
             _, _, edge = self._edges[eid]
-            if not self._has_edge_kind(winner, dst, edge.kind):
+            if not self._has_equivalent_edge(winner, dst, edge):
                 self.add_edge(NodeId(winner), NodeId(dst), edge)
 
         self.remove_node(NodeId(loser))
@@ -507,12 +507,11 @@ class Graph:
                     del self._edges[eid]
                     return
 
-    def _has_edge_kind(self, src: int, dst: int, kind: EdgeKind) -> bool:
-        for d, eid in self._out.get(src, []):
-            _, _, edge = self._edges[eid]
-            if d == dst and edge.kind == kind:
-                return True
-        return False
+    def _has_equivalent_edge(self, src: int, dst: int, edge: Edge) -> bool:
+        return any(
+            target == dst and self._edges[eid][2] == edge
+            for target, eid in self._out.get(src, [])
+        )
 
 
 def scope_key(graph: Graph, function_id: NodeId) -> str:

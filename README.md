@@ -454,18 +454,57 @@ a quarter of the tokens. MCP results are always compact.
 
 ## CLI Reference
 
+Append `--help` to any command for arguments and options.
+
+### Build and maintain an index
+
 | Subcommand | Description |
-|------------|-------------|
+|---|---|
 | `build` | Full extraction and graph build |
 | `update` | Incremental update from last build |
+| `rebuild` | Apply pending hook changes to the graph |
+| `watch` | Watch mode — incremental rebuilds |
 | `status` | Graph statistics (nodes, edges, call resolution) |
 | `coverage` | Graph extraction and relationship coverage |
+| `compact` | Shrink the index file by reclaiming unused space |
+| `rebuild-fts` | Rebuild full-text search index |
+| `snapshots` | List stored graph snapshots |
+| `snapshot-diff` | Snapshot comparison |
+| `graph-diff` | Graph-level diff |
+
+### Search and navigate
+
+| Subcommand | Description |
+|---|---|
 | `search` | Hybrid semantic + keyword search |
 | `tool` | Generic tool operation interface |
+| `context` | Bounded bidirectional neighborhood |
+| `traverse` | Budgeted graph traversal |
 | `impact` | Symbol change blast radius |
 | `paths` | Execution paths between two symbols |
 | `callers` / `callees` | Caller / callee chains |
 | `flows` | Ranked execution flows |
+| `motifs` | Subgraph motif matching |
+| `patterns` | Detect framework patterns |
+
+### Review changes
+
+| Subcommand | Description |
+|---|---|
+| `detect-changes` | Diff-aware change detection |
+| `review-context` | Token-budgeted review context |
+| `affected-flows` | Flows affected by changes |
+| `blast-radius` | Compact impact summary |
+| `risk` | Change risk scoring |
+| `test-coverage` | Test coverage gaps |
+| `counterfactual` | Estimate the impact of removing a symbol |
+| `rename-preview` | Preview a symbol rename |
+| `suggested-questions` | Suggested review questions |
+
+### Explore structure and graph health
+
+| Subcommand | Description |
+|---|---|
 | `architecture` | Communities, coupling, bottlenecks |
 | `communities` | Community detection (Louvain, Leiden, Infomap) |
 | `bridge-nodes` | Chokepoint / bridge nodes |
@@ -474,16 +513,36 @@ a quarter of the tokens. MCP results are always compact.
 | `articulation` | Articulation points |
 | `large-functions` | Oversized functions |
 | `dead-code` | Unreachable symbols |
-| `detect-changes` | Diff-aware change detection |
-| `risk` | Change risk scoring |
-| `test-coverage` | Test coverage gaps |
-| `graph-diff` | Graph-level diff |
-| `snapshot-diff` | Snapshot comparison |
+| `core` | Rank nodes by graph coreness |
+| `gaps` | Structural weaknesses |
+| `diagnostics` | Graph health diagnostics |
+| `surprises` | Unexpected relationships |
+| `dedup` | Deduplicate semantic nodes |
+
+### Enrich and evaluate
+
+| Subcommand | Description |
+|---|---|
 | `embed` | Build local embeddings |
 | `embed-external` | Fetch embeddings from external API |
-| `rebuild-fts` | Rebuild full-text search index |
-| `compact` | Shrink the index file by reclaiming unused space |
-| `watch` | Watch mode — incremental rebuilds |
+| `rust-analyzer-enrich` | Enrich Rust calls using rust-analyzer |
+| `jedi-enrich` | Enrich Python call edges using Jedi |
+| `spring-di-resolve` | Resolve Spring dependency injection |
+| `eval` | Run evaluation benchmarks |
+| `token-savings` | Estimate token savings |
+| `token-benchmark` | Compare retrieval token costs |
+
+### Run services and generate reports
+
+| Subcommand | Description |
+|---|---|
+| `install` | Register Graphician as an MCP server |
+| `serve` | Start graph explorer HTTP server |
+| `mcp-server` | Start MCP server |
+| `worker` | Start the persistent JSONL worker (stdin/stdout) |
+| `daemon` | Multi-repo daemon |
+| `wiki` | Generate markdown wiki from communities |
+| `report` | Write a Markdown report to a file |
 
 ## Architecture
 

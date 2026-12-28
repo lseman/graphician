@@ -756,12 +756,33 @@ def cmd_risk(args: argparse.Namespace) -> None:
 
 def cmd_test_coverage(args: argparse.Namespace) -> None:
     """Test coverage analysis."""
-    store = _load_store(args)
-    graph = store.load_graph()
+    from .response.parameters import resolve_target
+    from .response.temporal import analysis_for_params
 
-    result = compute_test_coverage(graph, base=args.base)
+    with _load_store(args) as store:
+        graph = store.load_graph()
+
+    symbols = None
+    if args.target is not None:
+        target = resolve_target(graph, args.target, unique=True)
+        node = graph.node(target) if target is not None else None
+        if node is None:
+            raise SystemExit(f"Unknown or ambiguous coverage target: {args.target}")
+        symbols = {node.qualified_name}
+
+    if args.base is not None:
+        changes = analysis_for_params(graph, str(args.db), {"base": args.base, "limit": 500})
+        if changes.get("error"):
+            raise SystemExit(changes["error"])
+        changed = {row["qualified_name"] for row in changes["changed_symbols"]}
+        if changes.get("changed_symbols_count", 0) > len(changed):
+            raise SystemExit("Too many changed symbols for a complete coverage report")
+        for warning in changes.get("warnings", []):
+            print(warning, file=sys.stderr)
+        symbols = changed if symbols is None else symbols & changed
+
+    result = compute_test_coverage(graph, symbols=symbols)
     print(json.dumps(result, indent=2))
-    store.close()
 
 
 def cmd_tool(args: argparse.Namespace) -> None:

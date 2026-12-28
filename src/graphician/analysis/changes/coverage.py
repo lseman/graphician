@@ -12,16 +12,21 @@ from ..reach_from_tests import distances_from_tests, is_stand_in, is_test
 def compute_test_coverage(
     graph: Graph,
     base: str | None = None,
+    *,
+    symbols: set[str] | None = None,
 ) -> dict[str, Any]:
     """Compute test coverage for symbols.
 
     A symbol counts as tested when a test calls it directly or through other
     functions; see ``reach_from_tests``. The two are counted separately.
     """
+    # Keep paths through tests and intermediate callers outside the report scope.
     distances = distances_from_tests(graph)
     direct = indirect = 0
     untested: list[dict[str, Any]] = []
     for nid, node in graph.nodes():
+        if symbols is not None and node.qualified_name not in symbols:
+            continue
         if (node.kind not in (NodeKind.FUNCTION, NodeKind.METHOD, NodeKind.CLASS)
                 or is_test(node) or is_stand_in(node)):
             continue

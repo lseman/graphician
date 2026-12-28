@@ -21,7 +21,7 @@ def integer_param(
 
 
 def _limit_param(params: dict[str, Any], default: int = 50) -> int:
-    return int(params.get("limit", default))
+    return max(0, int(params.get("limit", default)))
 
 
 def _required_str(params: dict[str, Any], key: str) -> str:

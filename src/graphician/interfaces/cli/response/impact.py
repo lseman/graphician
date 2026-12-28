@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import deque
 from typing import Any
 
-from .parameters import resolve_target
+from .parameters import _limit_param, resolve_target
 
 
 def handle_impact(graph, params: dict[str, Any]) -> dict[str, Any]:
@@ -73,7 +73,7 @@ def handle_impact(graph, params: dict[str, Any]) -> dict[str, Any]:
                     queue.append((next_id, depth + 1))
 
     impacted.sort(key=lambda x: -x["score"])
-    limit = max(0, int(params.get("limit", len(impacted))))
+    limit = _limit_param(params, len(impacted))
     return {
         "operation": "impact",
         "target": target,
@@ -93,7 +93,7 @@ def handle_god_nodes(graph, params: dict[str, Any]) -> dict[str, Any]:
         God nodes with degree info.
     """
     min_degree = int(params.get("min_degree", 20))
-    limit = int(params.get("limit", 25))
+    limit = _limit_param(params, 25)
 
     degrees: dict[int, tuple[int, int]] = {}  # node_id -> (in_degree, out_degree)
     for _, src, dst, _ in graph.edges():

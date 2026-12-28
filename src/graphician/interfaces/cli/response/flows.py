@@ -11,7 +11,7 @@ from typing import Any
 from ....analysis.reach_from_tests import nearest_tests
 from ....core.node import NodeKind
 from ....extraction.flows import flow_index
-from .parameters import resolve_target
+from .parameters import _limit_param, resolve_target
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ def handle_flows(graph, params: dict[str, Any] | None = None) -> dict[str, Any]:
     """
     if params is None:
         params = {}
-    limit = int(params.get("limit", 25))
+    limit = _limit_param(params, 25)
 
     hits: list[dict[str, Any]] = []
     for flow in flow_index(graph).flows:
@@ -66,7 +66,7 @@ def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[s
     from .temporal import analysis_for_params
 
     base = params.get("base", "HEAD~1")
-    limit = int(params.get("limit", 10))
+    limit = _limit_param(params, 10)
 
     if "targets" in params:
         targets = params["targets"]
@@ -83,7 +83,7 @@ def handle_affected_flows(graph, db_path: str, params: dict[str, Any]) -> dict[s
         return {
             "operation": "affected_flows",
             "base": None,
-            "hits": hits[:max(0, limit)],
+            "hits": hits[:limit],
             "total": len(hits),
         }
 
@@ -118,7 +118,7 @@ def handle_blast_radius(graph, db_path: str, params: dict[str, Any]) -> dict[str
     from .temporal import analysis_for_params
 
     base = params.get("base", "HEAD~1")
-    limit = int(params.get("limit", 25))
+    limit = _limit_param(params, 25)
 
     analysis = analysis_for_params(graph, db_path, params)
 

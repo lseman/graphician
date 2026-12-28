@@ -120,6 +120,8 @@ class Graph:
             for source, target, edge in edges:
                 if source is None or target is None:
                     continue
+                if source not in self._nodes or target not in self._nodes:
+                    continue
                 stored[edge_id] = source, target, edge
                 outgoing[source].append((target, edge_id))
                 incoming[target].append((source, edge_id))

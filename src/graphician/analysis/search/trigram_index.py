@@ -295,6 +295,9 @@ def _score_tiered(
     6. Optionally applies fuzzy scoring as refinement on top candidates
     7. Returns top-N scored (score, node_id) pairs
     """
+    if limit <= 0:
+        return []
+
     # Normalize query and extract terms
     qn = _normalize_identifier(query)
     raw_terms = _extract_query_identifiers(query)

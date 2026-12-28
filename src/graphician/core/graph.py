@@ -246,39 +246,22 @@ class Graph:
 
     def _merge_into(self, loser: int, winner: int) -> NodeId:
         """Rewire loser's edges onto winner, then remove loser."""
-        self._invalidate_native_snapshot()
-        incoming: list[tuple[int, int]] = list(self._in.get(loser, []))
-        outgoing: list[tuple[int, int]] = list(self._out.get(loser, []))
-
-        for src, eid in incoming:
-            new_src = winner if src == loser else src
-            if new_src == winner:
+        # Transfer external links before removing all original incident edges.
+        for src, eid in self._in.get(loser, []):
+            if src in (loser, winner):
                 continue
             _, _, edge = self._edges[eid]
-            if not self._has_edge_kind(new_src, winner, edge.kind):
-                self.add_edge(NodeId(new_src), NodeId(winner), edge)
-            # Remove loser's original edge from all adjacency lists
-            self._edges.pop(eid, None)
-            self._in[winner] = [(s, e) for s, e in self._in[winner] if e != eid]
-            self._out[src] = [(d, e) for d, e in self._out[src] if e != eid]
+            if not self._has_edge_kind(src, winner, edge.kind):
+                self.add_edge(NodeId(src), NodeId(winner), edge)
 
-        for dst, eid in outgoing:
-            new_dst = winner if dst == loser else dst
-            if winner == new_dst:
+        for dst, eid in self._out.get(loser, []):
+            if dst in (loser, winner):
                 continue
             _, _, edge = self._edges[eid]
-            if not self._has_edge_kind(winner, new_dst, edge.kind):
-                self.add_edge(NodeId(winner), NodeId(new_dst), edge)
-            # Remove loser's original edge from all adjacency lists
-            self._edges.pop(eid, None)
-            self._out[winner] = [(d, e) for d, e in self._out[winner] if e != eid]
-            self._in[dst] = [(s, e) for s, e in self._in[dst] if e != eid]
+            if not self._has_edge_kind(winner, dst, edge.kind):
+                self.add_edge(NodeId(winner), NodeId(dst), edge)
 
-        loser_qn = self._nodes[loser].qualified_name
-        del self._nodes[loser]
-        self._by_qname.pop(loser_qn, None)
-        self._out.pop(loser, None)
-        self._in.pop(loser, None)
+        self.remove_node(NodeId(loser))
         return NodeId(winner)
 
     # ── Edge operations ──────────────────────────────────────────────

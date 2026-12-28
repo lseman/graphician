@@ -63,6 +63,8 @@ def _json_object(raw: str) -> str:
     """Validate --params while preserving the CLI handlers' string input."""
     try:
         value = json.loads(raw)
+    except RecursionError as error:
+        raise argparse.ArgumentTypeError("JSON nesting is too deep") from error
     except json.JSONDecodeError as error:
         raise argparse.ArgumentTypeError(f"invalid JSON at column {error.colno}: {error.msg}") from error
     if not isinstance(value, dict):

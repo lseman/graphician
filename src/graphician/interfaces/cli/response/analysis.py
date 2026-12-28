@@ -172,25 +172,15 @@ def gaps_json(graph, limit: int = 25) -> dict[str, Any]:
     Returns:
         Gap nodes with weakness info.
     """
-    connected: set[int] = set()
-    for _, src, dst, _ in graph.edges():
-        connected.add(src)
-        connected.add(dst)
-
+    degrees = Counter(endpoint for _, src, dst, _ in graph.edges() for endpoint in (src, dst))
     disconnected = []
     for nid, node in graph.nodes():
-        if nid not in connected:
+        if nid not in degrees:
             disconnected.append({
                 "qualified_name": node.qualified_name,
                 "kind": str(node.kind),
                 "source_uri": node.source_uri,
             })
-
-    # Also find nodes with very few edges
-    degrees: dict[int, int] = {}
-    for _, src, dst, _ in graph.edges():
-        degrees[src] = degrees.get(src, 0) + 1
-        degrees[dst] = degrees.get(dst, 0) + 1
 
     for nid, degree in degrees.items():
         if degree <= 1 and len(disconnected) < limit:

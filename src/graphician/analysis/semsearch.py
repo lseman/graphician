@@ -93,7 +93,7 @@ class EmbeddingIndex:
 
         Returns list of (node_id, similarity_score) sorted by score.
         """
-        if not self._initialized or not self._embeddings:
+        if limit <= 0 or not self._initialized or not self._embeddings:
             return []
 
         query_embedding = self._model.encode(query, normalize_embeddings=True)

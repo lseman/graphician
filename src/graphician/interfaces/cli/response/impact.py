@@ -73,10 +73,11 @@ def handle_impact(graph, params: dict[str, Any]) -> dict[str, Any]:
                     queue.append((next_id, depth + 1))
 
     impacted.sort(key=lambda x: -x["score"])
+    limit = max(0, int(params.get("limit", len(impacted))))
     return {
         "operation": "impact",
         "target": target,
-        "impacted": impacted,
+        "impacted": impacted[:limit],
         "total": len(impacted),
     }
 

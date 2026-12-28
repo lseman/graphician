@@ -577,6 +577,7 @@ OPERATION_ALIASES = {
     "impact_analysis": "impact", "traverse_graph": "traverse",
     "risk_assessment": "risk", "dependency_cycles": "cycles",
     "core_decomposition": "core",
+    "articulation_points": "articulation", "surprise_scoring": "surprises",
 }
 TOOL_BY_OPERATION = {operation: name for name, operation in OPERATION_ALIASES.items()}
 

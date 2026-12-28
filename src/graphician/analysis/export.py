@@ -126,6 +126,7 @@ def _xml_escape(s: str) -> str:
     """Minimal XML escaping for attribute-safe strings."""
     return (
         _INVALID_XML.sub("�", s).replace("&", "&amp;")
+        .replace("\r", "&#13;")  # XML readers normalize literal carriage returns.
         .replace("<", "&lt;")
         .replace(">", "&gt;")
         .replace('"', "&quot;")

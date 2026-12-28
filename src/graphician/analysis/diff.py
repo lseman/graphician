@@ -72,12 +72,9 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
     for nid, node in head.nodes():
         head_by_qname[node.qualified_name] = nid.value
 
-    base_qnames = set(base_by_qname.keys())
-    head_qnames = set(head_by_qname.keys())
-
     # Added nodes: in head but not in base
     for qname, head_id in head_by_qname.items():
-        if qname not in base_qnames:
+        if qname not in base_by_qname:
             node = head.node_by_value(head_id)
             if node is not None:
                 diff.added_nodes.append(DiffNode(
@@ -89,7 +86,7 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
 
     # Removed nodes: in base but not in head
     for qname, base_id in base_by_qname.items():
-        if qname not in head_qnames:
+        if qname not in head_by_qname:
             node = base.node_by_value(base_id)
             if node is not None:
                 diff.removed_nodes.append(DiffNode(
@@ -100,10 +97,11 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
                 ))
 
     # Modified nodes: in both but different
-    for qname in base_qnames & head_qnames:
-        base_id = base_by_qname[qname]
-        head_id = head_by_qname[qname]
-        base_node = base.node_by_value(base_id)
+    for qname, head_id in head_by_qname.items():
+        previous_id = base_by_qname.get(qname)
+        if previous_id is None:
+            continue
+        base_node = base.node_by_value(previous_id)
         head_node = head.node_by_value(head_id)
         if base_node is None or head_node is None:
             continue
@@ -118,6 +116,16 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
                 qualified_name=head_node.qualified_name,
                 kind=head_node.kind.value,
                 source=head_node.source_uri,
+            ))
+
+        old_comm = base_node.properties.get("community")
+        new_comm = head_node.properties.get("community")
+        if old_comm != new_comm:
+            diff.community_changes.append(CommunityChange(
+                node_id=head_id,
+                qualified_name=head_node.qualified_name,
+                old_community=str(old_comm) if old_comm is not None else None,
+                new_community=str(new_comm) if new_comm is not None else None,
             ))
 
     # Build edge keys by (src_qname, dst_qname, kind)
@@ -155,24 +163,6 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
                     dst=dst_id,
                     kind=key[2],
                 ))
-
-    # Community changes
-    for qname in base_qnames & head_qnames:
-        base_id = base_by_qname[qname]
-        head_id = head_by_qname[qname]
-        base_node = base.node_by_value(base_id)
-        head_node = head.node_by_value(head_id)
-        if base_node is None or head_node is None:
-            continue
-        old_comm = base_node.properties.get("community")
-        new_comm = head_node.properties.get("community")
-        if old_comm != new_comm:
-            diff.community_changes.append(CommunityChange(
-                node_id=head_id,
-                qualified_name=head_node.qualified_name,
-                old_community=str(old_comm) if old_comm is not None else None,
-                new_community=str(new_comm) if new_comm is not None else None,
-            ))
 
     return _diff_to_dict(diff)
 

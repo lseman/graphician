@@ -89,19 +89,26 @@ def test_remaining_agent_operations_are_wired_and_write_outputs(tmp_path: Path) 
     db_path = tmp_path / "graph.db"
     _write_graph(db_path)
     report_path = tmp_path / "report.md"
-    wiki_path = tmp_path / "wiki"
 
     patterns = tool_response(str(db_path), "patterns", {})
     dedup = tool_response(str(db_path), "dedup", {})
     report = tool_response(str(db_path), "report", {"output": str(report_path)})
-    wiki = tool_response(str(db_path), "wiki", {"output": str(wiki_path)})
 
     assert "error" not in patterns
     assert dedup["operation"] == "dedup"
     assert report["written"] is True
     assert report_path.read_text().startswith("# Graphician Graph Report")
-    assert wiki["operation"] == "wiki"
-    assert (wiki_path / "index.md").is_file()
+
+
+def test_removed_wiki_operation_cannot_write_pages(tmp_path: Path) -> None:
+    db_path = tmp_path / "graph.db"
+    _write_graph(db_path)
+    output = tmp_path / "wiki"
+
+    response = tool_response(str(db_path), "wiki", {"output": str(output)})
+
+    assert response["error"] == "unknown tool operation wiki"
+    assert not output.exists()
 
 
 def test_graph_merge_preserves_edges_from_sparse_node_ids() -> None:

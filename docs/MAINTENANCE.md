@@ -26,16 +26,11 @@ the extension into the Python package.
    `src/graphician/extraction/patterns/framework_patterns.py` contain parallel
    large catalogs, including matching React and Express definitions. Check
    callers and model differences before choosing a shared source of truth.
-3. **Separate generated documentation from maintained documentation.**
-   `docs/wiki/` contains 1,696 tracked generated Markdown files. Consider
-   publishing these as documentation artifacts and excluding them from the
-   default code-navigation index. Preserve useful documentation and inbound
-   links during any migration.
-4. **Align local validation with CI.** `make test` excludes a golden-test file
+3. **Align local validation with CI.** `make test` excludes a golden-test file
    and a personalized-bias test, while CI runs pytest without those exclusions.
    Confirm whether the exclusions remain necessary, then document or remove
    them. Consider making `make check` check formatting without rewriting files.
-5. **Refactor by responsibility.** The existing index flags the explorer's
+4. **Refactor by responsibility.** The existing index flags the explorer's
    large callback in `static/app.js`, CLI `main`, and native extraction and
    persistence routines. Confirm current sizes and behavior before splitting
    them; catalog construction alone is not a complexity defect.

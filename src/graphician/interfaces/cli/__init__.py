@@ -128,7 +128,6 @@ def main() -> None:
         "eval": cmd_eval,
         "watch": cmd_watch,
         "serve": cmd_serve,
-        "wiki": cmd_wiki,
         "daemon": cmd_daemon,
         "install": cmd_install,
     }
@@ -970,12 +969,6 @@ def cmd_serve(args: argparse.Namespace) -> None:
     """Start graph explorer HTTP server."""
     from .serve import cmd_serve as _serve
     _serve(args.db, args.bind or f"{args.host}:{args.port}", args.algorithm)
-
-
-def cmd_wiki(args: argparse.Namespace) -> None:
-    """Generate markdown wiki from communities."""
-    from .wiki import cmd_wiki as _wiki
-    _wiki(args.db, args.output, args.force)
 
 
 def cmd_daemon(args: argparse.Namespace) -> None:

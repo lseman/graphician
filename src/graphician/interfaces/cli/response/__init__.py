@@ -320,7 +320,6 @@ def _dispatch(
             )),
             detail,
         ),
-        "wiki": lambda: _wiki(graph, params),
     }
 
     handler = handlers.get(operation)
@@ -445,13 +444,6 @@ def _patterns(graph: Graph) -> dict[str, Any]:
         "framework_patterns": framework_matches(graph),
     }
 
-
-def _wiki(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
-    from ..wiki import _generate_wiki
-
-    output = _required_str(params, "output")
-    result = _generate_wiki(graph, output, bool(params.get("force", False)))
-    return {"operation": "wiki", "output_dir": output, **result}
 
 def handle_control_flow(
     graph: Graph,

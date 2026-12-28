@@ -541,7 +541,6 @@ Append `--help` to any command for arguments and options.
 | `mcp-server` | Start MCP server |
 | `worker` | Start the persistent JSONL worker (stdin/stdout) |
 | `daemon` | Multi-repo daemon |
-| `wiki` | Generate markdown wiki from communities |
 | `report` | Write a Markdown report to a file |
 
 ## Architecture

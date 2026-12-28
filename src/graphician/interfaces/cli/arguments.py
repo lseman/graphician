@@ -341,11 +341,6 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("mcp-server", help="Start MCP server")
     subparsers.add_parser("worker", help="Start the persistent JSONL worker (stdin/stdout)")
 
-    # wiki
-    wiki_p = subparsers.add_parser("wiki", help="Generate markdown wiki from communities")
-    wiki_p.add_argument("--output", default="docs/wiki", help="Output directory")
-    wiki_p.add_argument("--force", action="store_true", help="Overwrite existing files")
-
     # daemon
     daemon_p = subparsers.add_parser("daemon", help="Multi-repo daemon")
     daemon_p.add_argument("subcommand", choices=["add", "start", "status"], help="Daemon subcommand")

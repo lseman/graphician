@@ -140,28 +140,21 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
         key = (src_qn, dst_qn, edge.kind.value)
         base_edge_keys.setdefault(key, []).append((edge_id.value, src.value, dst.value))
 
-    base_key_set = set(base_edge_keys.keys())
-    head_key_set = set(head_edge_keys.keys())
-
-    # Added edges: in head but not in base
-    for key in head_key_set - base_key_set:
-        for edge_id, src_id, dst_id in head_edge_keys[key]:
-            diff.added_edges.append(DiffEdge(
-                id=edge_id,
-                src=src_id,
-                dst=dst_id,
-                kind=key[2],
-            ))
-
-    # Removed edges: in base but not in head
-    for key in base_key_set - head_key_set:
-        for edge_id, src_id, dst_id in base_edge_keys[key]:
-            diff.removed_edges.append(DiffEdge(
-                id=edge_id,
-                src=src_id,
-                dst=dst_id,
-                kind=key[2],
-            ))
+    # Match parallel edges by occurrence within each structural group.
+    # IDs are snapshot-local, so only use them when reporting surplus edges.
+    for current, other, changes in (
+        (head_edge_keys, base_edge_keys, diff.added_edges),
+        (base_edge_keys, head_edge_keys, diff.removed_edges),
+    ):
+        for key, records in current.items():
+            matched = len(other.get(key, ()))
+            for edge_id, src_id, dst_id in records[matched:]:
+                changes.append(DiffEdge(
+                    id=edge_id,
+                    src=src_id,
+                    dst=dst_id,
+                    kind=key[2],
+                ))
 
     # Community changes
     for qname in base_qnames & head_qnames:

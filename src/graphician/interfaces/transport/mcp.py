@@ -182,6 +182,8 @@ class GraphicianMCP:
     def _dispatch_tool(self, tool_name: str, params: dict[str, Any]) -> dict[str, Any]:
         """Send every tool through the shared structured response dispatcher."""
         operation = mcp_tools.OPERATION_ALIASES.get(tool_name, tool_name)
+        if tool_name == "motifs":
+            params = {**params, "built_in": params.get("pattern", params.get("built_in", "diamond"))}
         if aliases := mcp_tools.ARGUMENT_ALIASES.get(tool_name):
             params = params.copy()
             for name, internal in aliases.items():

@@ -378,11 +378,14 @@ def _motifs(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
         find_motifs,
         security_audit_motif,
     )
+    from ....analysis.motifs.builtins import bi_fan_motif, feed_forward_loop_motif
 
     built_in = str(params.get("built_in", "security_audit"))
     factories = {
         "security_audit": security_audit_motif,
         "diamond": diamond_inheritance_motif,
+        "ffl": feed_forward_loop_motif,
+        "bi-fan": bi_fan_motif,
         "doc_triangle": doc_function_triangle,
     }
     factory = factories.get(built_in)
@@ -391,7 +394,7 @@ def _motifs(graph: Graph, params: dict[str, Any]) -> dict[str, Any]:
             "operation": "motifs",
             "error": (
                 f"unknown built-in motif {built_in}; expected "
-                "security_audit, diamond, or doc_triangle"
+                + ", ".join(factories)
             ),
         }
     matches = find_motifs(graph, factory(), _limit_param(params, 50))

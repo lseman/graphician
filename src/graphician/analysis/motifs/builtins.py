@@ -46,3 +46,22 @@ def doc_function_triangle() -> Motif:
         .add_edge(0, 1, EdgeKind.DESCRIBES)
         .build()
     )
+
+
+def feed_forward_loop_motif() -> Motif:
+    """A directed two-step path with a direct link to its destination."""
+    motif = Motif.builder()
+    for _ in range(3):
+        motif.add_node(lambda node: node.min_degree(2))
+    return motif.add_edge(0, 1, None).add_edge(1, 2, None).add_edge(0, 2, None).build()
+
+
+def bi_fan_motif() -> Motif:
+    """Two sources each point to both targets, regardless of edge kind."""
+    motif = Motif.builder()
+    for _ in range(4):
+        motif.add_node(lambda node: node.min_degree(2))
+    for source in (0, 2):
+        for target in (1, 3):
+            motif.add_edge(source, target, None)
+    return motif.build()

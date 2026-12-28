@@ -589,6 +589,8 @@ def cmd_flows(args: argparse.Namespace) -> None:
 
 def cmd_architecture(args: argparse.Namespace) -> None:
     """Architecture overview."""
+    from .response.architecture import _limit_for_detail
+
     store = _load_store(args)
     graph = store.load_graph()
 
@@ -596,8 +598,9 @@ def cmd_architecture(args: argparse.Namespace) -> None:
     if not args.include_synthetic:
         graph = architecture_graph(graph)
     comm = detect_communities(graph)
-    hubs = find_hub_nodes(graph)
-    gods = find_god_nodes(graph)
+    top = _limit_for_detail(args.detail_level, 10)
+    hubs = find_hub_nodes(graph, top=top)
+    gods = find_god_nodes(graph, top=top)
 
     result = {
         "projection": "full" if args.include_synthetic else "code",
@@ -607,8 +610,8 @@ def cmd_architecture(args: argparse.Namespace) -> None:
         "original_edge_count": original_edges,
         "communities": comm["community_count"],
         "modularity": comm["quality"],
-        "top_hubs": hubs["hub_nodes"][:10],
-        "top_god_nodes": gods["god_nodes"][:10],
+        "top_hubs": hubs["hub_nodes"],
+        "top_god_nodes": gods["god_nodes"],
     }
 
     print(json.dumps(result, indent=2))

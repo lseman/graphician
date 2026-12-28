@@ -189,6 +189,13 @@ class GraphicianMCP:
             for name, internal in aliases.items():
                 if name in params:
                     params[internal] = params.pop(name)
+        # Shared CLI handlers have their own bounds. Apply the advertised
+        # tool limit only after translating explicit aliases.
+        schema = mcp_tools.get_tool_schema(tool_name)
+        if schema and "limit" not in params:
+            limit = schema["properties"].get("limit", {})
+            if "default" in limit:
+                params = {**params, "limit": limit["default"]}
         return tool_response_cached(self.db_path, operation, params)
 
 

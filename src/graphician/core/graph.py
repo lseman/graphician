@@ -94,19 +94,21 @@ class Graph:
     def extend_nodes(self, nodes: Iterable[Node]) -> None:
         """Add nodes in order, invalidating derived caches once per batch."""
         by_qname, stored, search_names = self._by_qname, self._nodes, self.search_names
-        for node in nodes:
-            qname = node.qualified_name
-            if qname in by_qname:
-                self.add_node(node)
-                continue
-            node_id = self._next_node_id
-            self._next_node_id += 1
-            stored[node_id] = node
-            by_qname[qname] = node_id
-            if search_names and node.normalized_name is None:
-                node.normalized_name = _normalize_identifier(node.name)
-                node.normalized_qname = _normalize_identifier(qname)
-        self._invalidate_native_snapshot()
+        try:
+            for node in nodes:
+                qname = node.qualified_name
+                if qname in by_qname:
+                    self.add_node(node)
+                    continue
+                node_id = self._next_node_id
+                self._next_node_id += 1
+                stored[node_id] = node
+                by_qname[qname] = node_id
+                if search_names and node.normalized_name is None:
+                    node.normalized_name = _normalize_identifier(node.name)
+                    node.normalized_qname = _normalize_identifier(qname)
+        finally:
+            self._invalidate_native_snapshot()
 
     def extend_edges(self, edges: Iterable[tuple[int | None, int | None, Edge]]) -> None:
         """Add edges between node indexes in order, skipping dangling ones.
@@ -114,15 +116,17 @@ class Graph:
         Invalidates derived caches once per batch.
         """
         edge_id, stored, outgoing, incoming = self._next_edge_id, self._edges, self._out, self._in
-        for source, target, edge in edges:
-            if source is None or target is None:
-                continue
-            stored[edge_id] = source, target, edge
-            outgoing[source].append((target, edge_id))
-            incoming[target].append((source, edge_id))
-            edge_id += 1
-        self._next_edge_id = edge_id
-        self._invalidate_native_snapshot()
+        try:
+            for source, target, edge in edges:
+                if source is None or target is None:
+                    continue
+                stored[edge_id] = source, target, edge
+                outgoing[source].append((target, edge_id))
+                incoming[target].append((source, edge_id))
+                edge_id += 1
+        finally:
+            self._next_edge_id = edge_id
+            self._invalidate_native_snapshot()
 
     # ── Node operations ──────────────────────────────────────────────
 

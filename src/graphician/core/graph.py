@@ -454,7 +454,7 @@ class Graph:
     def clone(self) -> Graph:
         """Deep-clone this graph."""
         import copy
-        new = Graph()
+        new = Graph(search_names=self.search_names)
         new._nodes = {idx: copy.deepcopy(node) for idx, node in self._nodes.items()}
         new._edges = {
             eid: (src, dst, copy.deepcopy(edge))

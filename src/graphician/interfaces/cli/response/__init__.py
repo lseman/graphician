@@ -187,7 +187,7 @@ def _dispatch(
         "large_functions": lambda: _compact_for_detail(
             large_functions_json(
                 graph,
-                _limit_param(params, 80),
+                int(params.get("min_lines", 80)),
                 limit_fn(),
             ),
             detail,

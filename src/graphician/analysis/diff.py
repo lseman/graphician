@@ -12,6 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..core.edge import Edge
+from ..core.graph import Graph
+
 
 @dataclass
 class DiffNode:
@@ -49,6 +52,43 @@ class GraphDiff:
     added_edges: list[DiffEdge] = field(default_factory=list)
     removed_edges: list[DiffEdge] = field(default_factory=list)
     community_changes: list[CommunityChange] = field(default_factory=list)
+
+
+_EdgeRecord = tuple[int, int, int, Edge]
+
+
+def _edge_groups(graph: Graph) -> dict[tuple[str, str, str], list[_EdgeRecord]]:
+    groups: dict[tuple[str, str, str], list[_EdgeRecord]] = {}
+    for eid, src, dst, edge in graph.edges():
+        source, target = graph.node(src), graph.node(dst)
+        key = (source.qualified_name if source else "",
+               target.qualified_name if target else "", edge.kind.value)
+        groups.setdefault(key, []).append((eid.value, src.value, dst.value, edge))
+    return groups
+
+
+def _surplus(records: list[_EdgeRecord], other: list[_EdgeRecord]) -> list[_EdgeRecord]:
+    """Prefer identical evidence, then pair changed evidence in occurrence order."""
+    if len(records) <= len(other):
+        return []
+    if not other:
+        return records
+    # Edge properties can contain unhashable lists and dictionaries.
+    remaining = [record[3] for record in reversed(other)]
+    unmatched = []
+    for record in records:
+        if not remaining:
+            unmatched.append(record)
+        elif record[3] == remaining[-1]:
+            remaining.pop()
+        else:
+            for index, edge in enumerate(remaining):
+                if edge == record[3]:
+                    remaining.pop(index)
+                    break
+            else:
+                unmatched.append(record)
+    return unmatched[len(remaining):]
 
 
 def graph_diff(base: Any, head: Any) -> dict[str, Any]:
@@ -128,35 +168,14 @@ def graph_diff(base: Any, head: Any) -> dict[str, Any]:
                 new_community=str(new_comm) if new_comm is not None else None,
             ))
 
-    # Build edge keys by (src_qname, dst_qname, kind)
-    base_edge_keys: dict[tuple[str, str, str], list[tuple[int, int, int]]] = {}
-    head_edge_keys: dict[tuple[str, str, str], list[tuple[int, int, int]]] = {}
-
-    for edge_id, src, dst, edge in head.edges():
-        src_node = head.node(src)
-        dst_node = head.node(dst)
-        src_qn = src_node.qualified_name if src_node else ""
-        dst_qn = dst_node.qualified_name if dst_node else ""
-        key = (src_qn, dst_qn, edge.kind.value)
-        head_edge_keys.setdefault(key, []).append((edge_id.value, src.value, dst.value))
-
-    for edge_id, src, dst, edge in base.edges():
-        src_node = base.node(src)
-        dst_node = base.node(dst)
-        src_qn = src_node.qualified_name if src_node else ""
-        dst_qn = dst_node.qualified_name if dst_node else ""
-        key = (src_qn, dst_qn, edge.kind.value)
-        base_edge_keys.setdefault(key, []).append((edge_id.value, src.value, dst.value))
-
-    # Match parallel edges by occurrence within each structural group.
-    # IDs are snapshot-local, so only use them when reporting surplus edges.
+    base_edge_keys = _edge_groups(base)
+    head_edge_keys = _edge_groups(head)
     for current, other, changes in (
         (head_edge_keys, base_edge_keys, diff.added_edges),
         (base_edge_keys, head_edge_keys, diff.removed_edges),
     ):
         for key, records in current.items():
-            matched = len(other.get(key, ()))
-            for edge_id, src_id, dst_id in records[matched:]:
+            for edge_id, src_id, dst_id, _ in _surplus(records, other.get(key, [])):
                 changes.append(DiffEdge(
                     id=edge_id,
                     src=src_id,

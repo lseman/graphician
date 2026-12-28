@@ -5,3 +5,4 @@
 - Use `impact`, `traverse`, and `review_context` to gather bounded context before broad grep/read.
 - Use `gaps`, `bridge_nodes`, and `large_functions` to find risky areas and review questions.
 - Fall back to direct file reads only after Graphician identifies the relevant files or symbols.
+- After each autoimprove run, merge accepted and verified changes into the local default branch (currently `master`) and rerun the gates there. Push only when explicitly requested.

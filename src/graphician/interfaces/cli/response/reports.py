@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....analysis.export import _xml_escape
 from ....core.id import NodeId
 from .analysis import bridge_nodes_json, diagnostics_json, gaps_json, surprises_json
 from .architecture import architecture_overview_json
@@ -232,17 +233,6 @@ def export_graphml(graph, output: str) -> dict[str, Any]:
 
 
 # ── Helpers ────────────────────────────────────────────────────────
-
-
-def _xml_escape(text: str) -> str:
-    """Escape XML special characters."""
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&apos;")
-    )
 
 
 def _ids_match(node: Any, node_id: Any) -> bool:

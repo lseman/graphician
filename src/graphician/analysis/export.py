@@ -6,6 +6,7 @@ interchange, supported by Gephi, yEd, Cytoscape, and many other tools.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..core.id import NodeId
@@ -117,10 +118,14 @@ def export_graphml(
     return "\n".join(parts)
 
 
+# XML 1.0 Char excludes these code points even in numeric references.
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
 def _xml_escape(s: str) -> str:
     """Minimal XML escaping for attribute-safe strings."""
     return (
-        s.replace("&", "&amp;")
+        _INVALID_XML.sub("�", s).replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
         .replace('"', "&quot;")

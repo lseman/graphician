@@ -207,37 +207,52 @@ def create_parser() -> argparse.ArgumentParser:
     coverage_p.add_argument("--base")
 
     for name, help_text in GENERIC_OPERATIONS.items():
-        operation_p = subparsers.add_parser(name, help=help_text)
+        operation_p = subparsers.add_parser(name, help=help_text, argument_default=argparse.SUPPRESS)
+        defaults: dict[str, object] = {}
+        operation_p.set_defaults(operation_defaults=defaults)
         operation_p.add_argument("--params", default="{}", help="JSON operation parameters")
         if name in {"traverse", "rename-preview"}:
             operation_p.add_argument("target")
         if name == "rename-preview":
             operation_p.add_argument("new_name")
         if name in {"review-context", "affected-flows", "blast-radius", "suggested-questions"}:
-            operation_p.add_argument("--base", default="HEAD~1")
+            defaults["base"] = "HEAD~1"
+            operation_p.add_argument("--base")
         if name in {"affected-flows", "blast-radius", "core", "gaps", "diagnostics", "surprises", "suggested-questions"}:
             operation_p.add_argument("--top", type=int)
         if name == "traverse":
-            operation_p.add_argument("--direction", default="both")
-            operation_p.add_argument("--max-depth", type=int, default=3)
-            operation_p.add_argument("--token-budget", type=int, default=1200)
+            defaults["direction"] = "both"
+            operation_p.add_argument("--direction")
+            defaults["max_depth"] = 3
+            operation_p.add_argument("--max-depth", type=int)
+            defaults["token_budget"] = 1200
+            operation_p.add_argument("--token-budget", type=int)
         if name == "review-context":
-            operation_p.add_argument("--max-lines-per-file", type=int, default=200)
-            operation_p.add_argument("--token-budget", type=int, default=1600)
+            defaults["max_lines_per_file"] = 200
+            operation_p.add_argument("--max-lines-per-file", type=int)
+            defaults["token_budget"] = 1600
+            operation_p.add_argument("--token-budget", type=int)
         if name == "blast-radius":
-            operation_p.add_argument("--max-depth", type=int, default=2)
+            defaults["max_depth"] = 2
+            operation_p.add_argument("--max-depth", type=int)
         if name == "dedup":
-            operation_p.add_argument("--threshold", type=float, default=0.92)
-            operation_p.add_argument("--community-boost", type=float, default=0.05)
+            defaults["threshold"] = 0.92
+            operation_p.add_argument("--threshold", type=float)
+            defaults["community_boost"] = 0.05
+            operation_p.add_argument("--community-boost", type=float)
             operation_p.add_argument("--community-algo")
         if name == "patterns":
-            operation_p.add_argument("--format", default="json")
+            defaults["format"] = "json"
+            operation_p.add_argument("--format")
         if name == "token-savings":
-            operation_p.add_argument("--mode", default="json")
+            defaults["mode"] = "json"
+            operation_p.add_argument("--mode")
+            defaults["include_files"] = False
             operation_p.add_argument("--include-files", action="store_true")
         if name == "token-benchmark":
             operation_p.add_argument("-q", "--question", action="append")
-            operation_p.add_argument("--mode", default="json")
+            defaults["mode"] = "json"
+            operation_p.add_argument("--mode")
 
     diff_p = subparsers.add_parser("graph-diff", help="Diff two stored revisions")
     diff_p.add_argument("base_pos", nargs="?")

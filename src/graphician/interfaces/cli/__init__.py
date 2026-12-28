@@ -784,8 +784,9 @@ def cmd_worker(args: argparse.Namespace) -> None:
 
 def cmd_generic_operation(args: argparse.Namespace) -> None:
     args.operation = args.command.replace("-", "_")
-    params = json.loads(args.params)
-    ignored = {"command", "db", "verbose", "params", "operation"}
+    # Parser defaults fill gaps only. Explicit CLI arguments take precedence.
+    params = {**args.operation_defaults, **json.loads(args.params)}
+    ignored = {"command", "db", "verbose", "params", "operation", "operation_defaults"}
     for key, value in vars(args).items():
         if key not in ignored and value is not None:
             params[key] = value

@@ -579,3 +579,12 @@ OPERATION_ALIASES = {
     "core_decomposition": "core",
 }
 TOOL_BY_OPERATION = {operation: name for name, operation in OPERATION_ALIASES.items()}
+
+ARGUMENT_ALIASES = {
+    "paths_between": {"source": "from", "target": "to"},
+    "rename_preview": {"qname": "target"},
+    "find_related": {"qname": "target"},
+    "callers_of": {"max_callers": "limit"},
+    "callees_of": {"max_callees": "limit"},
+    "flows": {"top": "limit"},
+}

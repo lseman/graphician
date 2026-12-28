@@ -182,6 +182,11 @@ class GraphicianMCP:
     def _dispatch_tool(self, tool_name: str, params: dict[str, Any]) -> dict[str, Any]:
         """Send every tool through the shared structured response dispatcher."""
         operation = mcp_tools.OPERATION_ALIASES.get(tool_name, tool_name)
+        if aliases := mcp_tools.ARGUMENT_ALIASES.get(tool_name):
+            params = params.copy()
+            for name, internal in aliases.items():
+                if name in params:
+                    params[internal] = params.pop(name)
         return tool_response_cached(self.db_path, operation, params)
 
 

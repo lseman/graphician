@@ -112,9 +112,9 @@ Add this to your `AGENTS.md`:
 ```markdown
 # Graphician Agent Instructions
 
-- Start exploration with `graphician tool minimal_context --target "..."`
+- Start exploration with `graphician tool minimal_context --params '{"target":"..."}'`
 - Use `impact`, `traverse`, and `review_context` for bounded context
-- Use `graphician gaps, bridge_nodes, large_functions` to find risky areas
+- Use `graphician gaps`, `graphician bridge-nodes`, and `graphician large-functions` to find risky areas
 - Fall back to direct file reads only after Graphician identifies relevant symbols
 ```
 
@@ -202,10 +202,10 @@ graphician god-nodes --top 10
 
 ```bash
 # Hybrid search
-graphician search "authentication" --detail standard
+graphician search "authentication"
 
 # Impact analysis
-graphician impact "src/auth.rs::User"
+graphician impact "file::src/auth.rs::User"
 
 # Caller / callee chains
 graphician callers "login"
@@ -436,8 +436,8 @@ control dependencies, and does not change the indexed entity graph.
 # Detect what changed since a revision
 graphician detect-changes --base HEAD~3
 
-# Risk score for a symbol
-graphician risk "src/payment.py::charge"
+# Rank risks for changes since the same revision
+graphician risk --base HEAD~3
 
 # Test coverage gaps
 graphician test-coverage
@@ -446,7 +446,7 @@ graphician test-coverage
 ### Tool interface (JSON)
 
 ```bash
-graphician tool --operation minimal_context --target "src/main.rs::App" --detail minimal
+graphician tool minimal_context --params '{"target":"file::src/main.rs::App","detail_level":"minimal"}'
 ```
 
 Output is indented in a terminal and compact when piped, which saves agents about

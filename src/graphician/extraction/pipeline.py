@@ -60,24 +60,38 @@ _POSIX_CLASSES = {
 _NAMED_CLASS = re.compile(r"\[:(" + "|".join(_POSIX_CLASSES) + r"):\]")
 
 
-def _translate_class(content: str) -> str:
-    """Combine POSIX classes with ordinary fnmatch ranges before negating."""
-    negative = content.startswith(("!", "^"))
+def _translate_class(part: str, start: int) -> tuple[str, int]:
+    """Return the class regex and closing index, respecting escaped delimiters."""
+    index = start + 1
+    negative = part[index:index + 1] in ("!", "^")
     if negative:
-        content = content[1:]
-    alternatives = []
-    for i, part in enumerate(_NAMED_CLASS.split(content)):
-        if i % 2:
-            alternatives.append(f"[{_POSIX_CLASSES[part]}]")
-        elif part:
-            # fnmatch treats a leading ! as negation, already handled above.
-            if part.startswith("!"):
-                alternatives.append("!")
-                part = part[1:]
-            if part:
-                alternatives.append(fnmatch.translate(f"[{part}]")[4:-3])
-    union = "(?:" + "|".join(alternatives) + ")"
-    return f"(?!{union})[^/]" if negative else f"(?!/){union}"
+        index += 1
+    members: list[str] = []
+    while index < len(part):
+        if part[index] == "]" and members:
+            prefix = "^" if negative else ""
+            return f"(?!/)[{prefix}{''.join(members)}]", index
+        named = _NAMED_CLASS.match(part, index)
+        if named:
+            members.append(_POSIX_CLASSES[named[1]])
+            index = named.end()
+            continue
+
+        if part[index] == "\\" and index + 1 < len(part):
+            index += 1
+        first = part[index]
+        index += 1
+        members.append(re.escape(first))
+        if index + 1 < len(part) and part[index] == "-" and part[index + 1] != "]":
+            index += 1
+            if part[index] == "\\" and index + 1 < len(part):
+                index += 1
+            last = part[index]
+            index += 1
+            # Git matches the first literal even for a descending range.
+            if first <= last:
+                members.append("-" + re.escape(last))
+    return r"\[", start
 
 
 def _path_glob(pattern: str) -> re.Pattern[str]:
@@ -97,19 +111,8 @@ def _path_glob(pattern: str) -> re.Pattern[str]:
             elif char == "?":
                 translated.append("[^/]")
             elif char == "[":
-                end = index + 1
-                if end < len(part) and part[end] in "!^":
-                    end += 1
-                if end < len(part) and part[end] == "]":
-                    end += 1
-                while end < len(part) and part[end] != "]":
-                    named = _NAMED_CLASS.match(part, end)
-                    end = named.end() if named else end + 1
-                if end == len(part):
-                    translated.append(r"\[")
-                else:
-                    translated.append(_translate_class(part[index + 1:end]))
-                    index = end
+                expression, index = _translate_class(part, index)
+                translated.append(expression)
             elif char == "\\" and index + 1 < len(part):
                 index += 1
                 translated.append(re.escape(part[index]))
